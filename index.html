@@ -22518,8 +22518,11 @@ function _naPaint() {
   if (window._USER_BRANCH)
     scopeAll = scopeAll.filter(function (r) { return r.branch === window._USER_BRANCH; });
 
-  var month = _naSelectedMonth(scopeAll.length ? scopeAll : all);
-  var rows = scopeAll.filter(function (r) { return r.month === month; });
+  var allMonthsSelected = (typeof fMonth === 'undefined' || fMonth === 'ALL');
+  /* All Months must aggregate the full filtered audit history, not only the
+     latest month. Individual month percentages remain in their own columns. */
+  var month = allMonthsSelected ? 'All Months' : _naSelectedMonth(scopeAll.length ? scopeAll : all);
+  var rows = allMonthsSelected ? scopeAll.slice() : scopeAll.filter(function (r) { return r.month === month; });
   window._NA_ROWS = rows;
   window._NA_ALL = all;
   window._NA_MONTH = month;
@@ -22665,12 +22668,12 @@ function _naBranch(rows, monthRows) {
   var monthHead = monthList.map(function (m) {
     var parts = String(m).split(/\s+/);
     var label = (parts[0] || m).slice(0,3).toUpperCase() + (parts[1] ? ' ' + parts[1].slice(-2) : '');
-    var active = m === window._NA_MONTH;
+    var active = window._NA_MONTH !== 'All Months' && m === window._NA_MONTH;
     return '<th class="n" title="' + _naEsc(m) + '" style="' + (active ? 'background:#EAF2FF;color:#1D4ED8;' : '') + '">' + label + '</th>';
   }).join('');
   var h = '<div class="au-month-note">Monthly compliance by branch. Each month is calculated as (Yes + ½ × In Progress) ÷ (Yes + No + In Progress). The selected global month is highlighted; click a percentage to view its checks.</div>' +
     '<div class="au-heat-scroll"><table class="au-tbl"><thead><tr><th>Branch</th>' + monthHead +
-    '<th style="min-width:150px">Selected month · compliance</th>' +
+    '<th style="min-width:150px">' + (window._NA_MONTH === 'All Months' ? 'All months · compliance' : 'Selected month · compliance') + '</th>' +
     '<th class="n">Safety &amp; statutory</th><th class="n">Compliant</th>' +
     '<th class="n">Failed</th><th class="n">In progress</th><th class="n">N/A</th><th class="n">Checks</th></tr></thead><tbody>';
   data.forEach(function (d) {
@@ -22702,7 +22705,7 @@ function _naBranch(rows, monthRows) {
       '<td class="n" style="color:var(--txm)">' + d.n + '</td></tr>';
   });
   h += '</tbody></table>';
-  h += '<p class="au-note">Monthly columns show each branch’s compliance percentage for every month available in the audit sheet. The highlighted month follows the global Month filter. The selected-month bar marker is the group average (' +
+  h += '<p class="au-note">Monthly columns show each branch’s compliance percentage for every month available in the audit sheet. With All Months selected, the scorecard totals and compliance bar use all available audit months; with a specific month selected, they use only that month. The marker on the compliance bar is the group average (' +
     (group === null ? '–' : group.toFixed(1) + '%') + '). <b>Every number here opens only what it counts</b> — ' +
     'In progress shows in-progress checks alone, N/A shows only the checks that do not apply.<br>' +
     'The <b>Risk</b> column in the sheet is not used anywhere on this tab: it was filled at two campuses and ' +
