@@ -20468,6 +20468,14 @@ window.AUDIT = (function () {
   var A = window.AUDIT;
   var D = null;                 // built model
   var VIEW = { month: '', branch: '', cat: '', q: '', miss: '' };
+  /* The top dashboard branch selector contains physical campuses only. The
+     School Audit source also has curriculum-specific rows (for example,
+     "Bachupally CAIE" and "Pocharam CAIE"). Keep a heatmap-local selection
+     for those source branches instead of trying to put them into the global
+     selector, which cannot represent them. Month changes still flow through
+     the global selector; a genuine global branch change clears this override. */
+  var RAIL_BRANCH_OVERRIDE = false;
+  var LAST_GLOBAL_BRANCH = null;
 
   function $(id) { return document.getElementById(id); }
   var esc = A.esc, r1 = A.r1;
@@ -21001,9 +21009,13 @@ window.AUDIT = (function () {
   function wireRail(host){
     host.querySelectorAll('.au-rail button').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var sel = document.getElementById('sel-branch');
-        if (sel) { sel.value = btn.dataset.b || 'ALL'; sel.dispatchEvent(new Event('change')); }
-        else { VIEW.branch = btn.dataset.b || ''; renderAll(); }
+        /* Do not send a CAIE source name to #sel-branch: that dropdown lists
+           only the five physical campuses. Setting its value to an unknown
+           option silently clears the selection and redraws the network view.
+           The rail therefore owns this heatmap's exact source-branch filter. */
+        RAIL_BRANCH_OVERRIDE = true;
+        VIEW.branch = btn.dataset.b || '';
+        renderAll();
       });
     });
   }
@@ -22229,10 +22241,21 @@ window.AUDIT = (function () {
         }
       }
       var b = branch && D.branches.indexOf(branch) >= 0 ? branch : '';
+      /* A month change should not erase a CAIE/CBSE source-branch choice made
+         in the heatmap rail. A change to the global campus selector, however,
+         takes precedence and returns the heatmap to that campus. */
+      if (LAST_GLOBAL_BRANCH === null || b !== LAST_GLOBAL_BRANCH) {
+        RAIL_BRANCH_OVERRIDE = false;
+        VIEW.branch = b;
+      } else if (!RAIL_BRANCH_OVERRIDE) {
+        VIEW.branch = b;
+      }
+      LAST_GLOBAL_BRANCH = b;
       /* a month the filter bar offers but this sheet never collected */
       var miss = (monthName && !m) ? monthName : '';
-      if (b === VIEW.branch && m === VIEW.month && miss === VIEW.miss) return;
-      VIEW.branch = b; VIEW.month = m; VIEW.miss = miss;
+      if (m === VIEW.month && miss === VIEW.miss &&
+          (RAIL_BRANCH_OVERRIDE || b === VIEW.branch)) return;
+      VIEW.month = m; VIEW.miss = miss;
       renderAll();
     };
     if (window.__pushTabScope) window.__pushTabScope();
