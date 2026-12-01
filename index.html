@@ -5048,7 +5048,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <h3>🎖️ Coordinator performance and ranking</h3>
         <div class="sub">Each coordinator scored on the stages they actually hold, from the branch allotment.
           A coordinator covering 6 to 10 is scored on 6–8 and 9–10 together; one holding Prep alone is scored on Prep.
-          Click a row to open the stage detail behind it. These filters work with the global month and branch selections.</div>
+          Click a row to open the stage detail behind it. Prep coordinators appear only under Prep, not in CBSE or CAIE. These filters work with the global month and branch selections.</div>
         <div class="au-coord-switch" id="au-coord-switch" role="group" aria-label="Filter coordinator performance">
           <button type="button" data-co-filter="ALL" class="on" aria-pressed="true">ALL</button>
           <button type="button" data-co-filter="PREP" aria-pressed="false">Prep</button>
@@ -21500,7 +21500,11 @@ window.AUDIT = (function () {
       /* Match both the physical campus and a curriculum-specific CAIE source
          when the audit view is narrowed to one of those source branches. */
       if (only && (c.sourceB || c.b) !== only && c.b !== only) return false;
-      if (COORD_FILTER === 'PREP' && c.g.indexOf(0) < 0) return false;
+      /* Prep is a separate coordinator category. Anyone assigned to the
+         Prep stage is shown under PREP, not duplicated in CBSE or CAIE. */
+      var hasPrepAssignment = c.g.indexOf(0) >= 0;
+      if (COORD_FILTER === 'PREP' && !hasPrepAssignment) return false;
+      if ((COORD_FILTER === 'CBSE' || COORD_FILTER === 'CAIE') && hasPrepAssignment) return false;
       if (COORD_FILTER === 'CBSE' && coordCurriculum(c) !== 'CBSE') return false;
       if (COORD_FILTER === 'CAIE' && coordCurriculum(c) !== 'CAIE') return false;
       return true;
