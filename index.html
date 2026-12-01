@@ -1185,6 +1185,13 @@ table.vckt tr.vck-c td.nm{font-weight:600;color:var(--tx)}
 .au-sec{background:var(--sur);border:1px solid var(--bor);border-radius:14px;box-shadow:var(--sh);padding:18px 20px}
 .au-sec>h3{margin:0 0 3px;font-size:15.5px;font-weight:800;color:var(--tx)}
 .au-sec>.sub{font-size:12.5px;color:var(--txm);margin-bottom:14px;max-width:92ch;line-height:1.5}
+.au-coord-switch{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.au-coord-switch button{appearance:none;border:1px solid var(--bor);background:var(--sur);color:var(--txm);
+  border-radius:999px;padding:7px 16px;font:inherit;font-size:11.5px;font-weight:750;letter-spacing:.04em;
+  cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.au-coord-switch button:hover{border-color:var(--p);color:var(--tx)}
+.au-coord-switch button.on{background:var(--tx);border-color:var(--tx);color:#fff}
+.au-coord-switch button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 .au-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
 @media(max-width:1250px){.au-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.au-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -5041,7 +5048,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         <h3>🎖️ Coordinator performance and ranking</h3>
         <div class="sub">Each coordinator scored on the stages they actually hold, from the branch allotment.
           A coordinator covering 6 to 10 is scored on 6–8 and 9–10 together; one holding Prep alone is scored on Prep.
-          Click a row to open the stage detail behind it.</div>
+          Click a row to open the stage detail behind it. Prep coordinators appear only under Prep, not in CBSE or CAIE. These filters work with the global month and branch selections.</div>
+        <div class="au-coord-switch" id="au-coord-switch" role="group" aria-label="Filter coordinator performance">
+          <button type="button" data-co-filter="ALL" class="on" aria-pressed="true">ALL</button>
+          <button type="button" data-co-filter="PREP" aria-pressed="false">Prep</button>
+          <button type="button" data-co-filter="CBSE" aria-pressed="false">CBSE</button>
+          <button type="button" data-co-filter="CAIE" aria-pressed="false">CAIE</button>
+        </div>
         <div id="au-coord"></div>
       </div>
 
@@ -21296,6 +21309,7 @@ window.AUDIT = (function () {
     'Gowdavalli': 'Ms. Poonam Jha'
   };
   /* stage indices into A.GRADES = ['Prep','1 & 2','3–5','6–8','9–10'] */
+  var COORD_FILTER = 'ALL';
   var COORDS = [
     { n:'Ms. Poornima Raman',           b:'Bachupally', r:'CBSE Coordinator, 6 to 10',       g:[3,4] },
     { n:'Ms. Racha Swetha',             b:'Bachupally', sourceB:'Bachupally CAIE', r:'CAIE Coordinator, Stage 3 and 4', g:[2] },
@@ -21319,6 +21333,14 @@ window.AUDIT = (function () {
     { n:'Ms. Asra Khan',                b:'Gowdavalli', r:'EY Coordinator & Prep',           g:[0]   },
     { n:'Ms. Madhavi Das',              b:'Gowdavalli', r:'Primary Coordinator, 1 to 5',     g:[1,2] }
   ];
+  /* Keesara and Boduppal are CBSE-only campuses. For the mixed campuses,
+     sourceB marks the curriculum-specific CAIE audit source; an unqualified
+     physical branch assignment is CBSE. */
+  function coordCurriculum(c){
+    if (c.b === 'Keesara' || c.b === 'Boduppal') return 'CBSE';
+    return c.sourceB ? 'CAIE' : 'CBSE';
+  }
+
   var AWARDS = [
     { min:95, l:'Gold \u2014 Exemplary',      c:'#B8860B', bg:'#FEF3C7', ic:'\ud83c\udfc6' },
     { min:90, l:'Silver \u2014 Strong',       c:'#475569', bg:'#F1F5F9', ic:'\ud83e\udd48' },
@@ -21440,6 +21462,20 @@ window.AUDIT = (function () {
   function renderAwards(){
     var elP = $('au-prin'), elC = $('au-coord');
     if (!elP || !elC) return;
+    var sw = $('au-coord-switch');
+    if (sw) {
+      sw.querySelectorAll('button[data-co-filter]').forEach(function(btn){
+        var active = btn.getAttribute('data-co-filter') === COORD_FILTER;
+        btn.classList.toggle('on', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.onclick = function(){
+          var next = btn.getAttribute('data-co-filter') || 'ALL';
+          if (next === COORD_FILTER) return;
+          COORD_FILTER = next;
+          renderAwards();
+        };
+      });
+    }
     var only = VIEW.branch || null;
 
     /* ── principals ── */
@@ -21460,7 +21496,19 @@ window.AUDIT = (function () {
        of them. Showing each stage separately makes the comparison honest, and a
        coordinator who is strong in one grade band and weak in another becomes
        visible instead of averaging out to unremarkable. */
-    var C = COORDS.filter(function(c){ return !only || (c.sourceB || c.b) === only || c.b === only; }).map(function(c){
+    var C = COORDS.filter(function(c){
+      /* Match both the physical campus and a curriculum-specific CAIE source
+         when the audit view is narrowed to one of those source branches. */
+      if (only && (c.sourceB || c.b) !== only && c.b !== only) return false;
+      /* Prep is a separate coordinator category. Anyone assigned to the
+         Prep stage is shown under PREP, not duplicated in CBSE or CAIE. */
+      var hasPrepAssignment = c.g.indexOf(0) >= 0;
+      if (COORD_FILTER === 'PREP' && !hasPrepAssignment) return false;
+      if ((COORD_FILTER === 'CBSE' || COORD_FILTER === 'CAIE') && hasPrepAssignment) return false;
+      if (COORD_FILTER === 'CBSE' && coordCurriculum(c) !== 'CBSE') return false;
+      if (COORD_FILTER === 'CAIE' && coordCurriculum(c) !== 'CAIE') return false;
+      return true;
+    }).map(function(c){
       var sourceBranch = c.sourceB || c.b;
       var t = awTally(sourceBranch, c.g);
       /* per-stage figures, computed on that stage's column alone */
@@ -21484,7 +21532,7 @@ window.AUDIT = (function () {
       });
 
     elC.innerHTML = C.length ? renderCoordTable(C) :
-      '<div class="no-data">No audit rows for the selected months.</div>';
+      '<div class="no-data">No coordinators match this filter and the selected global month/branch.</div>';
     window._AW_C = C;
 
     elC.querySelectorAll('td.c[data-gi]').forEach(function(td){
