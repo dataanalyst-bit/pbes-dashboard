@@ -3010,105 +3010,69 @@ document.addEventListener('DOMContentLoaded', async () => {
 @media(max-width:700px){.au-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
-<style id="mobrep-css">
+<style id="pbes-compact-css">
 /* ══════════════════════════════════════════════════════════════════════
-   MOBILE REPORT VIEW  ·  2 December 2026
-   The reports are screenshotted every evening into the PBES Admissions
-   WhatsApp group. A fifteen-column table at min-width:1180px becomes an
-   unreadable grey smear in a chat thumbnail, which is what management was
-   complaining about. This view takes whatever report is on screen and
-   restacks it at phone width: one card per branch, the figures grouped
-   tight under their own headings, big and heavy enough to read on a
-   phone without pinching.
-   It reads the rendered DOM, not the data, so it always shows exactly
-   what the tab shows — filters, period buttons and the Hold rule
-   included — and there is no second code path to keep in step.
+   COMPACT MODE  ·  2 December 2026
+   The evening WhatsApp screenshot is taken from the dashboard itself. The
+   Admissions tables are set at 15px with 11px cell padding, which is right
+   for reading on a desk and puts the branch comparison at 1180px wide — in a
+   chat thumbnail that shrinks to an unreadable grey band.
+   This changes nothing about the tables except their density: same columns,
+   same order, same alignment, same colours. Padding comes down, the figures
+   come up in weight, and the inline min-widths are released so the columns
+   close up to their content. Nothing is hidden, reordered or recalculated.
    ══════════════════════════════════════════════════════════════════════ */
-#mobrep{position:fixed;inset:0;z-index:9000;display:none;background:rgba(15,23,42,.72);
-  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-#mobrep.on{display:block}
-#mobrep .mr-wrap{position:absolute;inset:0;overflow:auto;padding:14px 10px 40px;
-  display:flex;flex-direction:column;align-items:center;gap:12px}
 
-/* the bar is chrome: it must never appear in the screenshot, so it sits
-   above the sheet rather than inside it */
-#mobrep .mr-bar{width:100%;max-width:760px;display:flex;flex-wrap:wrap;gap:8px;
-  align-items:center;background:#0F172A;border:1px solid #334155;border-radius:10px;
-  padding:9px 11px;position:sticky;top:0;z-index:2}
-#mobrep .mr-bar select,#mobrep .mr-bar button{font:inherit;font-size:12.5px;
-  background:#1E293B;color:#E2E8F0;border:1px solid #475569;border-radius:7px;
-  padding:6px 9px;cursor:pointer}
-#mobrep .mr-bar select{max-width:330px}
-#mobrep .mr-bar button:hover{background:#334155}
-#mobrep .mr-bar button.sel{background:#2563EB;border-color:#2563EB;color:#fff;font-weight:700}
-#mobrep .mr-bar .sp{flex:1}
-#mobrep .mr-bar .hint{color:#94A3B8;font-size:11.5px;width:100%;line-height:1.45}
+/* release the fixed widths so columns sit against their own content */
+html.pbes-compact table.au-tbl,
+html.pbes-compact table.au-tbl[style]{min-width:0 !important;width:auto !important}
+html.pbes-compact .au-heat-scroll,
+html.pbes-compact [style*="overflow-x"]{overflow-x:visible !important}
 
-/* ── the sheet: this is the thing being photographed ── */
-#mobrep .mr-sheet{width:420px;max-width:calc(100vw - 20px);background:#fff;color:#0F172A;
-  border-radius:14px;overflow:hidden;font-family:inherit;
-  box-shadow:0 1px 0 rgba(0,0,0,.04)}
-#mobrep .mr-sheet.w380{width:380px}
-#mobrep .mr-sheet.w520{width:520px}
-#mobrep .mr-sheet.dark{background:#0B1220;color:#F1F5F9}
+/* ── the base tables, everywhere ── */
+html.pbes-compact .au-tbl{font-size:12px}
+/* Only the vertical padding and the right-hand gap are forced. padding-left is
+   left exactly as the table set it, because the counsellor rows carry their
+   place in the hierarchy as an inline padding-left:28px — overriding the
+   shorthand flattened every counsellor up against its branch. */
+html.pbes-compact .au-tbl th{padding-top:4px !important;padding-bottom:4px !important;
+  padding-right:6px !important;font-size:9px;letter-spacing:.05em;font-weight:800}
+html.pbes-compact .au-tbl td{padding-top:3px !important;padding-bottom:3px !important;
+  padding-right:6px !important;font-weight:700}
+/* the figures themselves carry the extra weight */
+html.pbes-compact .au-tbl td.n,
+html.pbes-compact .au-tbl td[style*="text-align:center"],
+html.pbes-compact .au-tbl td[style*="text-align:right"]{font-weight:800 !important}
 
-#mobrep .mr-hd{padding:14px 16px 12px;background:#14532D;color:#fff}
-#mobrep .mr-sheet.dark .mr-hd{background:#052E16}
-#mobrep .mr-hd h4{margin:0;font-size:17.5px;font-weight:800;line-height:1.25;letter-spacing:-.2px}
-#mobrep .mr-hd .mr-scope{margin-top:5px;font-size:12px;font-weight:600;color:#BBF7D0;
-  line-height:1.4}
-#mobrep .mr-hd .mr-as{margin-top:2px;font-size:11px;font-weight:600;color:#86EFAC}
+/* ── Admissions 2027-28 is set larger than the rest, so it comes down most ── */
+html.pbes-compact #pane-adm27 .au-tbl{font-size:12.5px}
+html.pbes-compact #pane-adm27 .au-tbl th{padding-top:4px !important;padding-bottom:4px !important;
+  padding-right:6px !important;font-size:9.5px;font-weight:800}
+html.pbes-compact #pane-adm27 .au-tbl td{padding-top:3px !important;padding-bottom:3px !important;
+  padding-right:6px !important;font-weight:700}
+html.pbes-compact #pane-adm27 .au-tbl td.n{font-weight:800 !important}
+html.pbes-compact #pane-adm27 .au-bar{height:8px}
 
-#mobrep .mr-body{padding:10px 10px 14px;display:flex;flex-direction:column;gap:8px}
+/* ── the surrounding chrome gives back its share of the width ── */
+html.pbes-compact .au-sec{margin-bottom:10px !important}
+html.pbes-compact .au-sec > .sub,
+html.pbes-compact .au-sec > .au-note,
+html.pbes-compact .fnote,
+html.pbes-compact .au-note{display:none !important}
+html.pbes-compact .card{margin-bottom:10px !important}
+html.pbes-compact .au-sec h3{font-size:13.5px !important;margin-bottom:5px !important}
 
-#mobrep .mr-card{border:1.5px solid #E2E8F0;border-radius:10px;padding:7px 9px 8px;
-  background:#fff;break-inside:avoid}
-#mobrep .mr-sheet.dark .mr-card{background:#111C33;border-color:#1E3A5F}
-#mobrep .mr-card.tot{border-color:#14532D;border-width:2px;background:#F0FDF4}
-#mobrep .mr-sheet.dark .mr-card.tot{background:#052E16;border-color:#15803D}
+/* The headers carry white-space:nowrap, which is what actually holds a 15-column
+   table at 1,066px once the padding is gone: "Conv % excl. lost" and "Season
+   against the plan" refuse to fold. Letting them wrap over two or three lines
+   costs a little header height and takes about 300px off the width. */
+html.pbes-compact .au-tbl thead th{line-height:1.18;white-space:normal !important;
+  word-break:keep-all;overflow-wrap:normal;hyphens:none;max-width:88px}
+html.pbes-compact .au-tbl thead th:first-child{max-width:none}
+html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 
-#mobrep .mr-nm{font-size:15.5px;font-weight:800;letter-spacing:-.2px;line-height:1.15;
-  display:flex;align-items:center;gap:6px;margin-bottom:5px}
-#mobrep .mr-nm i{width:9px;height:9px;border-radius:2px;flex:none;display:block}
-
-/* ── one line per header group ──
-   The first build stacked each group as its own block of label- over -value
-   pairs. It was legible but ran to 2,500px for six branches, so WhatsApp
-   shrank it back to the smear this view exists to fix. The group name now
-   sits in a narrow left column with its figures inline beside it, which is
-   about a third of the height and keeps every figure full size. */
-#mobrep .mr-row{display:grid;grid-template-columns:52px 1fr;gap:7px;align-items:start;
-  padding:4px 0;border-top:1px dashed #E2E8F0}
-#mobrep .mr-sheet.dark .mr-row{border-top-color:#1E3A5F}
-#mobrep .mr-card > .mr-row:first-of-type{border-top:0;padding-top:1px}
-#mobrep .mr-row > .g{font-style:normal;font-size:9px;font-weight:800;text-transform:uppercase;
-  letter-spacing:.04em;color:#15803D;line-height:1.25;padding-top:5px;
-  overflow-wrap:anywhere;hyphens:auto}
-#mobrep .mr-sheet.dark .mr-row > .g{color:#4ADE80}
-#mobrep .mr-row.solo{grid-template-columns:1fr}
-#mobrep .mr-row > .vv{display:flex;flex-wrap:wrap;gap:2px 6px}
-#mobrep .mr-row > .vv > span{flex:1 1 0;min-width:52px}
-/* the label stays on ONE line, always: a wrapped label pushed its own figure a
-   row lower than its neighbours, so the numbers in a group no longer shared a
-   baseline and the group read as two half-rows. Ellipsis plus the tooltip
-   keeps the full header reachable. */
-#mobrep .mr-row em{display:block;font-style:normal;font-size:8.5px;font-weight:700;
-  text-transform:uppercase;letter-spacing:.02em;color:#64748B;line-height:1.3;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#mobrep .mr-sheet.dark .mr-row em{color:#94A3B8}
-#mobrep .mr-row b{display:block;font-size:17.5px;font-weight:800;line-height:1.15;
-  letter-spacing:-.5px;font-variant-numeric:tabular-nums}
-#mobrep .mr-row b.sm{font-size:13px;letter-spacing:-.1px}
-
-#mobrep .mr-sep{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;
-  color:#475569;background:#F1F5F9;border-radius:6px;padding:5px 9px}
-#mobrep .mr-sheet.dark .mr-sep{color:#CBD5E1;background:#1E293B}
-
-#mobrep .mr-ft{padding:9px 14px 12px;border-top:1.5px solid #E2E8F0;font-size:10.5px;
-  font-weight:600;color:#64748B;line-height:1.45}
-#mobrep .mr-sheet.dark .mr-ft{border-top-color:#1E3A5F;color:#94A3B8}
-#mobrep .mr-none{padding:22px 16px;text-align:center;font-size:13px;color:#64748B;font-weight:600}
-@media print{#mobrep .mr-bar{display:none}}
+/* the button's own state */
+#compactBtn.on{background:#14532D !important;border-color:#14532D !important;color:#fff !important}
 </style>
 </head>
 <body>
@@ -3133,13 +3097,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       <button id="themeBtn" class="theme-btn" type="button" onclick="toggleTheme()"
               title="Switch between light and dark" aria-label="Switch between light and dark">
         <span id="themeIco">🌙</span><span id="themeTxt">Dark</span></button>
-      <!-- Mobile report view. The evening WhatsApp screenshot is taken from
-           here: it restacks whichever report is open at phone width so the
-           figures survive a chat thumbnail. See #mobrep-css. -->
-      <button id="mobRepBtn" class="theme-btn" type="button" onclick="mobRepOpen()"
-              title="Rebuild the open report at phone width, ready to screenshot for WhatsApp"
-              aria-label="Open the mobile report view">
-        <span>📱</span><span>Mobile report</span></button>
+      <!-- Compact mode. The evening WhatsApp screenshot is taken from the
+           dashboard itself, so this tightens the tables in place rather than
+           rebuilding them anywhere else: same columns, same order, same
+           alignment, same colours — denser rows and heavier figures. See
+           #pbes-compact-css. -->
+      <button id="compactBtn" class="theme-btn" type="button" onclick="toggleCompact()"
+              aria-pressed="false"
+              title="Tighten the tables for a screenshot: same columns and alignment, denser rows, bolder figures">
+        <span>⇲</span><span id="compactTxt">Compact</span></button>
       <div id="role-badge" class="role-badge"></div>
       <div class="live-pill"><span class="ldot"></span> Active</div>
       <!-- Staff Operations Portal. Open to every employee at every branch, so it
@@ -44013,304 +43979,41 @@ window.T1 = (function () {
 })();
 </script>
 
-
-<!-- ══ Mobile report view ══ built by #mobrep-js from the open tab -->
-<div id="mobrep" role="dialog" aria-modal="true" aria-label="Mobile report view">
-  <div class="mr-wrap">
-    <div class="mr-bar">
-      <select id="mr-pick" onchange="mobRepPick(this.value)" aria-label="Which report to show"></select>
-      <button class="wbtn" data-w="380" onclick="mobRepWidth(380)">380</button>
-      <button class="wbtn sel" data-w="420" onclick="mobRepWidth(420)">420</button>
-      <button class="wbtn" data-w="520" onclick="mobRepWidth(520)">520</button>
-      <button id="mr-theme" onclick="mobRepTheme()">Dark sheet</button>
-      <span class="sp"></span>
-      <button onclick="mobRepClose()">✕ Close</button>
-      <span class="hint">Screenshot the white sheet only — this bar is not part of it. 380 suits a narrow phone, 520 fits wider tables. Esc closes.</span>
-    </div>
-    <div id="mr-sheet" class="mr-sheet"></div>
-  </div>
-</div>
-<script id="mobrep-js">
-/* ══════════════════════════════════════════════════════════════════════
-   MOBILE REPORT VIEW  ·  2 December 2026   (see #mobrep-css for the why)
-
-   One button in the header. It finds every report table in the tab that is
-   open, lists them, and redraws the chosen one as a stack of phone-width
-   cards: one card per row, the figures sitting tight under their own group
-   heading, in type heavy enough to survive a WhatsApp thumbnail.
-
-   It reads the rendered table, never the underlying arrays. That is
-   deliberate: the branch filter, the month filter, the period buttons and
-   the Hold rule have already been applied by the time a row reaches the
-   DOM, so this view cannot drift from the tab it was opened from, and
-   there is no second calculation to keep in step with the first.
-   ══════════════════════════════════════════════════════════════════════ */
+<script id="pbes-compact-js">
+/* Compact mode toggle — see #pbes-compact-css for what it changes and why.
+   The choice is remembered, because whoever takes the evening screenshot takes
+   it every evening and should not have to find the button each time. */
 (function () {
   'use strict';
+  var KEY = 'pbes.compact';
 
-  var MR = { tables: [], i: 0, w: 420, dark: false };
-
-  function txt(node) {
-    if (!node) return '';
-    return String(node.textContent || '').replace(/\s+/g, ' ').trim();
-  }
-
-  /* A value worth printing. Dashes, blanks and the lone "—" placeholder are
-     dropped rather than given a card slot: on a phone, space spent on an
-     empty cell is space taken from a figure that is actually there. */
-  function has(v) { return v !== '' && v !== '—' && v !== '-' && v !== '–'; }
-
-  /* A chip is about 52px wide, so a few of the longer headers are shortened.
-     Only these: anything not listed keeps the wording the table uses, and the
-     full header is on the chip as a tooltip either way, so nothing is lost. */
-  var SHORT = {
-    'admissions': 'Adm', 'conv %': 'Conv', 'conv % excl. lost': 'Ex-lost',
-    'against plan': 'vs plan', 'against the plan': 'vs plan', 'open leads': 'Open',
-    'last 7 days': '7 days', 'yesterday': 'Yest', 'pending correction': 'Pend corr',
-    'pending to collect': 'To collect', 'corrected %': 'Corr %', 'completion %': 'Done %',
-    'class-sections': 'Sections', 'almanacs checked': 'Almanacs', 'students covered': 'Students',
-    'not corrected': 'Not corr', 'correction done': 'Corr done'
-  };
-  /* group headings, for the 52px left column */
-  var SHORTG = {
-    'season against the plan': 'Plan', 'all sources': 'All', 'walk-in': 'Walk-in',
-    'leads worked \u2014 from the logs': 'Worked', 'leads worked - from the logs': 'Worked',
-    'next follow-up': 'Next', 'notebook': 'Notebook', 'almanac': 'Almanac'
-  };
-  function shortGrp(s) {
-    var k = String(s).toLowerCase().replace(/\s+/g, ' ').trim();
-    return SHORTG[k] || s;
-  }
-  function shortLab(s) {
-    var k = String(s).toLowerCase().replace(/\s+/g, ' ').trim();
-    return SHORT[k] || s;
-  }
-
-  /* Column labels, including the grouped two-row headers the comparison
-     tables use (Walk-in spans 3, Digital spans 5, and so on). The group row
-     is flattened onto the leaf columns through its colspans so each figure
-     carries the heading it was filed under. */
-  function colsOf(tbl) {
-    var head = tbl.tHead;
-    if (!head || !head.rows.length) return null;
-    var rows = [].slice.call(head.rows);
-    var leaf = rows[rows.length - 1];
-    var cols = [].slice.call(leaf.cells).map(function (c) {
-      return { grp: '', lab: txt(c) };
-    });
-    if (rows.length > 1) {
-      var flat = [];
-      [].slice.call(rows[0].cells).forEach(function (c) {
-        var span = c.colSpan || 1, g = txt(c);
-        for (var k = 0; k < span; k++) flat.push(g);
-      });
-      cols.forEach(function (c, i) { c.grp = flat[i] || ''; });
+  function paint(on) {
+    document.documentElement.classList.toggle('pbes-compact', !!on);
+    var b = document.getElementById('compactBtn');
+    if (b) {
+      b.classList.toggle('on', !!on);
+      b.setAttribute('aria-pressed', String(!!on));
+      var t = document.getElementById('compactTxt');
+      if (t) t.textContent = on ? 'Normal' : 'Compact';
     }
-    return cols;
   }
 
-  /* Is this a table of figures, or a layout table / chart shell? */
-  function reportTable(tbl) {
-    if (!tbl || !tbl.tHead || !tbl.tBodies.length) return false;
-    var cols = colsOf(tbl);
-    if (!cols || cols.length < 3) return false;
-    var body = tbl.tBodies[0];
-    if (!body.rows.length) return false;
-    if (tbl.closest('#mobrep')) return false;
-    return true;
-  }
-
-  /* The report blocks of the open tab, in the order they appear on screen. */
-  function collect() {
-    var pane = document.querySelector('.pane.active');
-    MR.tables = [];
-    if (!pane) return;
-    [].slice.call(pane.querySelectorAll('table')).forEach(function (t) {
-      if (!reportTable(t)) return;
-      if (!t.offsetParent && t.getClientRects().length === 0) return;   // hidden
-      var sec = t.closest('.au-sec, .card, section');
-      var hEl = sec ? sec.querySelector('h3, h4, .ch h3') : null;
-      var name = txt(hEl) || 'Report ' + (MR.tables.length + 1);
-      MR.tables.push({ t: t, name: name.replace(/^[^\wऀ-ॿ]+/, '').trim() || name });
-    });
-  }
-
-  /* The scope line: whatever the filter bar is currently showing, so the
-     screenshot carries its own context into the group and nobody has to ask
-     "which branch is this, and which month". */
-  function scopeLine() {
-    var bits = [];
-    var fb = document.querySelector('.fb');
-    if (fb) {
-      [].slice.call(fb.querySelectorAll('select')).forEach(function (s) {
-        var o = s.options[s.selectedIndex];
-        if (o && txt(o)) bits.push(txt(o));
-      });
-    }
-    if (!bits.length) bits.push('All branches');
-    return bits.join(' · ');
-  }
-
-  function asOn() {
-    var d = new Date();
-    var dd = String(d.getDate()).padStart(2, '0');
-    var mm = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
-    var hh = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-    return 'As on ' + dd + ' ' + mm + ' ' + d.getFullYear() + ', ' + hh;
-  }
-
-  function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  /* One table -> a stack of cards. */
-  function build(entry) {
-    var tbl = entry.t, cols = colsOf(tbl), out = [];
-    var bodyRows = [];
-    [].slice.call(tbl.tBodies).forEach(function (tb) {
-      bodyRows = bodyRows.concat([].slice.call(tb.rows));
-    });
-
-    bodyRows.forEach(function (tr) {
-      if (tr.style && tr.style.display === 'none') return;
-      var cells = [].slice.call(tr.cells);
-      if (!cells.length) return;
-
-      /* a spanning row is a group separator, not a record */
-      if (cells.length === 1 || (cells[0].colSpan || 1) >= cols.length) {
-        var sep = txt(cells[0]);
-        if (has(sep)) out.push('<div class="mr-sep">' + esc(sep) + '</div>');
-        return;
-      }
-
-      var name = txt(cells[0]);
-      if (!has(name)) name = '—';
-      /* keep the branch colour swatch if the row carries one */
-      var dot = cells[0].querySelector('i, .dot, span[style*="background"]');
-      var colour = '';
-      if (dot) {
-        var bg = dot.style && dot.style.background ? dot.style.background : '';
-        if (bg) colour = '<i style="background:' + esc(bg) + '"></i>';
-      }
-
-      var isTot = /total|all five|all branches|network|overall/i.test(name) ||
-        (tr.className || '').match(/tot|total|sum/i);
-
-      /* group the figures under their header group, in column order */
-      var groups = [], cur = null;
-      for (var i = 1; i < cells.length && i < cols.length; i++) {
-        var v = txt(cells[i]);
-        if (!has(v)) continue;
-        /* A group row need not span every leaf column (a trailing column such as
-           Overdue can sit outside the groups). An unlabelled column joins the
-           group before it rather than opening a nameless one of its own. */
-        var g = cols[i].grp || '';
-        if (!cur || (g && cur.g !== g)) { cur = { g: g, items: [] }; groups.push(cur); }
-        var lab = shortLab(cols[i].lab || '·');
-        var long = v.length > 7;
-        cur.items.push('<span title="' + esc((cols[i].grp ? cols[i].grp + ' · ' : '') +
-          (cols[i].lab || '') + ': ' + v) + '"><em>' + esc(lab) + '</em><b' +
-          (long ? ' class="sm"' : '') + '>' + esc(v) + '</b></span>');
-      }
-      if (!groups.length) return;
-
-      var html = '<div class="mr-card' + (isTot ? ' tot' : '') + '">' +
-        '<div class="mr-nm">' + colour + '<span>' + esc(name) + '</span></div>';
-      var anyGrp = groups.some(function (g) { return !!g.g; });
-      groups.forEach(function (gr) {
-        if (!anyGrp) {
-          html += '<div class="mr-row solo"><div class="vv">' + gr.items.join('') + '</div></div>';
-        } else {
-          html += '<div class="mr-row"><em class="g" title="' + esc(gr.g || '') + '">' +
-            esc(shortGrp(gr.g || '')) + '</em>' +
-            '<div class="vv">' + gr.items.join('') + '</div></div>';
-        }
-      });
-      html += '</div>';
-      out.push(html);
-    });
-
-    return out.length ? out.join('') :
-      '<div class="mr-none">This report has nothing to show right now.</div>';
-  }
-
-  function render() {
-    var sheet = document.getElementById('mr-sheet');
-    if (!sheet) return;
-    var e = MR.tables[MR.i];
-    sheet.className = 'mr-sheet' + (MR.w === 380 ? ' w380' : MR.w === 520 ? ' w520' : '') +
-      (MR.dark ? ' dark' : '');
-    if (!e) {
-      sheet.innerHTML = '<div class="mr-hd"><h4>Nothing to report</h4></div>' +
-        '<div class="mr-none">This tab has no figure table open. Switch to a tab with a ' +
-        'report table — Admissions, Care Calls, Biometric, Syllabus — and press the button again.</div>';
-      return;
-    }
-    sheet.innerHTML =
-      '<div class="mr-hd"><h4>' + esc(e.name) + '</h4>' +
-      '<div class="mr-scope">' + esc(scopeLine()) + '</div>' +
-      '<div class="mr-as">' + esc(asOn()) + '</div></div>' +
-      '<div class="mr-body">' + build(e) + '</div>' +
-      '<div class="mr-ft">PBES School Analytics · figures as shown on the dashboard</div>';
-  }
-
-  function fillPicker() {
-    var sel = document.getElementById('mr-pick');
-    if (!sel) return;
-    sel.innerHTML = MR.tables.map(function (e, i) {
-      return '<option value="' + i + '">' + esc(e.name) + '</option>';
-    }).join('') || '<option>No report table in this tab</option>';
-    sel.value = String(MR.i);
-  }
-
-  window.mobRepOpen = function () {
-    collect();
-    MR.i = 0;
-    var box = document.getElementById('mobrep');
-    if (!box) return;
-    box.classList.add('on');
-    document.body.style.overflow = 'hidden';
-    fillPicker();
-    render();
+  window.toggleCompact = function () {
+    var on = !document.documentElement.classList.contains('pbes-compact');
+    paint(on);
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
   };
 
-  window.mobRepClose = function () {
-    var box = document.getElementById('mobrep');
-    if (box) box.classList.remove('on');
-    document.body.style.overflow = '';
-  };
-
-  window.mobRepPick = function (v) { MR.i = +v || 0; render(); };
-
-  window.mobRepWidth = function (w) {
-    MR.w = +w;
-    [].slice.call(document.querySelectorAll('#mobrep .mr-bar .wbtn')).forEach(function (b) {
-      b.classList.toggle('sel', +b.dataset.w === MR.w);
-    });
-    render();
-  };
-
-  window.mobRepTheme = function () {
-    MR.dark = !MR.dark;
-    var b = document.getElementById('mr-theme');
-    if (b) b.textContent = MR.dark ? 'Light sheet' : 'Dark sheet';
-    render();
-  };
-
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') {
-      var box = document.getElementById('mobrep');
-      if (box && box.classList.contains('on')) window.mobRepClose();
-    }
-  });
-
-  document.addEventListener('click', function (e) {
-    var box = document.getElementById('mobrep');
-    if (box && box.classList.contains('on') && e.target === box.querySelector('.mr-wrap')) {
-      window.mobRepClose();
-    }
-  });
+  function init() {
+    var on = false;
+    try { on = localStorage.getItem(KEY) === '1'; } catch (e) {}
+    if (on) paint(true);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();
 </script>
 </body>
