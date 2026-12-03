@@ -25288,6 +25288,35 @@ var ADM_FU_MON = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8
 var ADM_FU_RE = /^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4}),\s*(\d{1,2}):(\d{2})\s*([ap]m)\s*·\s*([\s\S]*)$/i;
 var ADM_FU_DONE = /^Done\s*\((\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4}),\s*(\d{1,2}):(\d{2})\s*([ap]m)\)\s*(?:·\s*([\s\S]*))?$/i;
 /* the tasks that fire and complete themselves; see the header */
+/* ── WHAT COUNTS AS A FOLLOW-UP SOMEBODY OWES ── (3 December 2026)
+   Checked against the 2 December register after management asked why
+   Bachupally's overdue count sat so far above the rest. Two faults, and
+   between them most of the gap.
+
+   ONE. The CRM raises tasks of its own — a reminder two hours before a booked
+   visit, a re-engagement nudge, a decision deadline, a win-back. Nobody ticks
+   those off: they are not promises a counsellor made. Only 'whatsapp nudge'
+   and 'silence auto nudge' were treated as automatic, so every other kind aged
+   into Overdue. On 2 December that put 13 leads there on a visit reminder
+   alone, 11 of them Bachupally's, because Bachupally books the campus visits
+   that generate them. The test is now the other way round: a CALL TASK is the
+   only thing a counsellor books by hand, so it is the only thing that can be
+   owed, and a new automatic kind added to the CRM costs nothing.
+
+   TWO. The fallback below reads a date out of a remark when nothing is booked.
+   It had no staleness test, though the task path above has had one since
+   7 November: a lead worked ON OR AFTER that day has been moved past. Without
+   it a lead rung this morning still read as overdue on a fortnight-old note —
+   51 leads on 2 December.
+
+   Together the group's Overdue falls from 263 to 199. Bachupally stays highest
+   at 119, and correctly: 97 of those are call tasks a counsellor booked and
+   let lapse. Boduppal, Keesara and Pocharam show almost none because they book
+   almost no call tasks — their figure is inferred from prose. This column is
+   only comparable between branches that book follow-ups; 'Not scheduled' is
+   where the other three show up. */
+var ADM_FU_HUMAN = { 'call task': 1 };
+function _admFuAuto(kind) { return !ADM_FU_HUMAN[String(kind || '').trim().toLowerCase()]; }
 var ADM_FU_AUTO = { 'whatsapp nudge': 1, 'silence auto nudge': 1 };
 
 function _admFuDate(d, mon, y, hh, mm, ap) {
@@ -25309,10 +25338,10 @@ function _admFuParse(str) {
   var dm = ADM_FU_DONE.exec(tail);
   if (dm) {
     return { due: due, kind: kind, done: _admFuDate(dm[1], dm[2], dm[3], dm[4], dm[5], dm[6]),
-             open: false, note: (dm[7] || '').trim(), auto: !!ADM_FU_AUTO[kind] };
+             open: false, note: (dm[7] || '').trim(), auto: _admFuAuto(kind) };
   }
   return { due: due, kind: kind, done: null, open: /^pending/i.test(tail),
-           note: tail.replace(/^pending\s*·?\s*/i, '').trim(), auto: !!ADM_FU_AUTO[kind] };
+           note: tail.replace(/^pending\s*·?\s*/i, '').trim(), auto: _admFuAuto(kind) };
 }
 /* ══ THE SEVEN STAGES A COUNSELLOR STILL FOLLOWS UP ══ (7 November 2026)
    01 Untouched, 02 Not Connected, 03 Followup, 04 Interested,
@@ -26243,15 +26272,27 @@ function _admNextStep(r) {
     (r.fu || []).forEach(function (raw) {
       var f = _admFuParse(raw); if (f && !f.auto && f.note) ents.push({ at: f.done || f.due, t: f.note }); });
     ents.sort(function (a, b) { return b.at - a.at; });
+    /* the same staleness test the task path applies above: a lead worked on
+       or after the day a remark pointed at is not overdue (3 December 2026) */
+    var _td = _admTouchDays(r), _lastT = _td.length ? _td[_td.length - 1] : '';
+    var _fresh = function (day) { return !(day && _lastT && _lastT >= day); };
     for (var i = 0; i < ents.length && !out; i++) {
       /* a date written out beats a phrase: "next Saturday 14th of November"
          carries both, and the one with the day in it is the one to trust */
       var wd = _admTextDate(ents[i].t, ents[i].at);
-      if (wd) { out = { day: wd, src: 'text', note: 'written in the note' }; break; }
+      if (wd) {
+        out = _fresh(wd)
+          ? { day: wd, src: 'text', note: 'written in the note' }
+          : { day: '', src: 'stale', worked: _lastT,
+              note: 'last worked ' + _lastT + ', after the day the note pointed at' };
+        break; }
       var m = ADM_REL.exec(ents[i].t);
       if (m) {
         var day = _admRelDate(m[0], ents[i].at);
-        if (day) out = { day: day, src: 'text', note: m[0] };
+        if (day) out = _fresh(day)
+          ? { day: day, src: 'text', note: m[0] }
+          : { day: '', src: 'stale', worked: _lastT,
+              note: 'last worked ' + _lastT + ', after "' + m[0] + '"' };
       } else {
         var e2 = ADM_EVENT.exec(ents[i].t);
         if (e2) out = { day: '', src: 'event', note: e2[0] };
