@@ -27673,6 +27673,37 @@ function _admVisitCal() {
   el.innerHTML = h;
 }
 
+/* ══ THE DAY THE DATA ACTUALLY REACHES ══ (4 December 2026)
+
+   Overdue was judged against the wall clock, and the snapshot is not always
+   as current as the clock. On 4 December the newest activity in the file was
+   3 December, and 181 of Bachupally's 216 "overdue" leads were tasks due on
+   the 3rd — branded late purely because the data had not caught up with the
+   calendar. Worse, it libelled the hardest-working branch: completing a call
+   task raises the next one a day or two out, always blank, so every lead a
+   counsellor touches turns overdue within two days of being worked and the
+   busiest book shows the biggest backlog.
+
+   So overdue is measured against the last day the data can actually see. On
+   a live snapshot that is today and nothing changes; on a stale one, work due
+   on the final day it covers counts as due, not late. The panel cannot
+   honestly call a lead late on a day it has no sight of. */
+var _admAsOfCache = null;
+function _admAsOf() {
+  var S = _admSet(), today = _admToday();
+  var sig = S.rows.length + '|' + S.season + '|' + today;
+  if (_admAsOfCache && _admAsOfCache.sig === sig) return _admAsOfCache.d;
+  var latest = '';
+  S.rows.forEach(function (r) {
+    _admTouchDays(r).forEach(function (d) { if (d > latest) latest = d; });
+    var u = String(r.upd || '').slice(0, 10);
+    if (u && u <= today && u > latest) latest = u;
+  });
+  var d = (latest && latest < today) ? latest : today;
+  _admAsOfCache = { sig: sig, d: d };
+  return d;
+}
+
 function _admFollow() {
   var el = document.getElementById('adm-follow'); if (!el) return;
   var S = _admSet();
@@ -27701,7 +27732,7 @@ function _admFollow() {
      Tomorrow and Next 2–3 days are subsets of Planned, marked as such in the
      header, so nobody adds them in twice. */
 
-  var today = _admToday(), yest = _admShiftDay(-1);
+  var today = _admToday(), yest = _admShiftDay(-1), asOf = _admAsOf();
   var tom = _admShiftDay(1), d2 = _admShiftDay(2), d3 = _admShiftDay(3);
   var wkA = _admShiftDay(-7), wkB = _admShiftDay(-1);
 
@@ -27721,7 +27752,7 @@ function _admFollow() {
       var n = _admNextStep(r);
       var day = (n && n.day) ? n.day : '';
       if (!day) out = { k: 'none', day: '' };
-      else if (day < today) out = { k: 'overdue', day: day };
+      else if (day < asOf) out = { k: 'overdue', day: day };   /* not < today */
       else out = { k: 'planned', day: day };
     }
     try { r.__fs = out; } catch (e) {}
@@ -27750,8 +27781,9 @@ function _admFollow() {
             'no follow-up booked',
       sel: function (rows) { return rows.filter(function (r) { return stateOf(r).k === 'untouched'; }); } },
     { k: 'overdue', lab: 'Overdue', grp: 'Owed now', col: '#DC2626',
-      note: 'the next follow-up date has passed and the lead has not been worked since. A lead ' +
-            'touched on or after that date is not counted here — the counsellor has moved past it',
+      note: 'the follow-up date has passed and the lead has not been worked since. '
+            + 'Judged against the last day the data covers, not the clock — work due on the '
+            + 'final day in the file counts as due, not late',
       sel: function (rows) { return rows.filter(function (r) { return stateOf(r).k === 'overdue'; }); } },
 
     { k: 'tom', lab: 'Tomorrow', grp: 'Booked ahead', col: '#1E4FD8', first: 1,
@@ -27861,6 +27893,14 @@ function _admFollow() {
     _admN(nUnt) + ' untouched, <b>' + _admN(nOvd) + ' overdue</b>, ' + _admN(nPlan) +
     ' with a date booked, and ' + _admN(nNone) + ' worked at least once but with nothing booked next' +
     (nNone ? ' — that last group is the quiet one: nothing has lapsed because nothing was ever set.' : '.') +
+    /* say plainly what "overdue" is being measured against whenever the file
+       is behind the calendar, because the figure moves with it */
+    (asOf !== today
+      ? '<br><br><b>Overdue is counted as at ' +
+        _admEsc(_admFmtDay(new Date(asOf + 'T00:00:00'))) + '</b>, the last day this data covers. ' +
+        'Work due on that day is counted as due, not late — the file cannot yet show whether it ' +
+        'was done. Refresh the snapshot and the figure moves with it.'
+      : '') +
     '</div>' +
     '<div class="au-note" style="margin-top:9px"><b>How a lead lands in a column.</b> ' +
     '<b>Worked</b> is read from the Comment and Follow-up columns, the only entries carrying their own ' +
