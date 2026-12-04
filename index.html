@@ -25592,7 +25592,13 @@ var _admFPick = {};
 function _admLeadTable(rows, hiTasks) {
   var e = _admEsc;
   if (!rows.length) return '<div class="au-empty">Nothing in this group.</div>';
-  var cut = rows.slice(0, 200);
+  /* The cap was 200, which quietly broke the promise the panel makes: a cell
+     reading 443 opened a list of 200 and the two did not match. The largest
+     cell on this tab is every open lead in the group, so the ceiling is set
+     above that and the note below still fires if a bigger scope ever arrives.
+     200 rows cost about 10ms to build and 300KB; this stays comfortable. */
+  var LT_MAX = 1500;
+  var cut = rows.slice(0, LT_MAX);
   var body = cut.map(function (r) {
     var ns = _admNextStep(r), tl = _admTimeline(r);
     var today = _admToday();
@@ -25632,7 +25638,7 @@ function _admLeadTable(rows, hiTasks) {
     '<th>Parent / child</th><th>Branch</th><th>Counsellor</th><th>Stage now</th>' +
     '<th>Next follow-up</th><th>Everything written against this lead</th>' +
     '</tr></thead><tbody>' + body + '</tbody></table></div>' +
-    (rows.length > 200 ? '<div class="au-note">Showing 200 of ' + _admN(rows.length) + '.</div>' : '') +
+    (rows.length > LT_MAX ? '<div class="au-note">Showing the first ' + _admN(LT_MAX) + ' of ' + _admN(rows.length) + '.</div>' : '') +
     '<div class="au-note"><b>Next follow-up</b> is a pending task’s own due date where there is one, ' +
     'and otherwise a phrase in the newest note resolved against the day that note was written. The ' +
     'sheet’s Next Action Date column is empty on every row, and the dates people type into their ' +
@@ -26589,7 +26595,11 @@ function _admSource() {
      comparison: one row per source, one column per branch, and a switch for
      which of the three figures fills the cells. Three figures × five branches
      would be fifteen columns and unreadable, so the switch carries the third
-     dimension instead of the table widening to hold it. */
+     dimension instead of the table widening to hold it.
+
+     Every bucket holds the LEADS, not a tally of them. A cell prints
+     rows.length and hands those same rows to the drill-down, so the figure on
+     screen and the list behind it are the same object and cannot disagree. */
 
   var mode = _admSrcMode || 'leads';
   var brs = ADM_BR_ORDER.filter(function (b) {
@@ -26598,71 +26608,79 @@ function _admSource() {
   var m = {}, order = [];
   S.rows.forEach(function (r) {
     var k = r.src || '';
-    if (!m[k]) { m[k] = { k: k, t: { n: 0, won: 0 }, b: {} }; order.push(k);
-      brs.forEach(function (b) { m[k].b[b] = { n: 0, won: 0 }; }); }
-    var C = m[k].b[r.b]; m[k].t.n++; if (C) C.n++;
-    if (_admIsWon(r)) { m[k].t.won++; if (C) C.won++; }
+    if (!m[k]) { m[k] = { k: k, t: [], b: {} }; order.push(k);
+      brs.forEach(function (b) { m[k].b[b] = []; }); }
+    m[k].t.push(r); if (m[k].b[r.b]) m[k].b[r.b].push(r);
   });
   var data = order.map(function (k) { return m[k]; })
-    .sort(function (a, b) { return b.t.n - a.t.n; });
+    .sort(function (a, b) { return b.t.length - a.t.length; });
 
   /* The register carries a dozen sources and half of them brought fewer than
      ten leads all season. As their own rows they are mostly empty cells and
      the odd 100% off a single lead, which buries the four sources that matter.
      They fold into one row, names on hover, so nothing is dropped. */
-  var SRC_MIN = 10, tail = data.filter(function (d) { return d.t.n < SRC_MIN; });
+  var SRC_MIN = 10, tail = data.filter(function (d) { return d.t.length < SRC_MIN; });
   if (tail.length > 1) {
-    data = data.filter(function (d) { return d.t.n >= SRC_MIN; });
-    var oth = { k: null, nm: tail.length + ' smaller sources', t: { n: 0, won: 0 }, b: {},
-      tip: tail.map(function (d) { return _admSrcLab(d.k) + ' (' + d.t.n + ')'; }).join(', ') };
-    brs.forEach(function (b) { oth.b[b] = { n: 0, won: 0 }; });
-    tail.forEach(function (d) { oth.t.n += d.t.n; oth.t.won += d.t.won;
-      brs.forEach(function (b) { oth.b[b].n += d.b[b].n; oth.b[b].won += d.b[b].won; }); });
+    data = data.filter(function (d) { return d.t.length >= SRC_MIN; });
+    var oth = { k: null, nm: tail.length + ' smaller sources', t: [], b: {},
+      tip: tail.map(function (d) { return _admSrcLab(d.k) + ' (' + d.t.length + ')'; }).join(', ') };
+    brs.forEach(function (b) { oth.b[b] = []; });
+    tail.forEach(function (d) { oth.t = oth.t.concat(d.t);
+      brs.forEach(function (b) { oth.b[b] = oth.b[b].concat(d.b[b]); }); });
     data.push(oth);
   }
 
-  var colT = {}; brs.forEach(function (b) { colT[b] = { n: 0, won: 0 }; });
-  var allT = { n: 0, won: 0 };
-  data.forEach(function (d) { brs.forEach(function (b) {
-      colT[b].n += d.b[b].n; colT[b].won += d.b[b].won; });
-    allT.n += d.t.n; allT.won += d.t.won; });
+  var colT = {}; brs.forEach(function (b) { colT[b] = []; });
+  var allT = [];
+  data.forEach(function (d) { brs.forEach(function (b) { colT[b] = colT[b].concat(d.b[b]); });
+    allT = allT.concat(d.t); });
 
-  var val = function (c) {
-    if (mode === 'leads') return c.n;
-    if (mode === 'won') return c.won;
-    return c.n ? 100 * c.won / c.n : null;      /* null = no base to divide by */
-  };
-  var peak = 0;
-  data.forEach(function (d) { brs.forEach(function (b) {
-    var v = val(d.b[b]); if (v !== null && v > peak) peak = v; }); });
+  var wonOf = function (rows) { return rows.filter(_admIsWon); };
 
-  /* colour: counts shade by weight against the heaviest cell, conversion by
-     whether the rate is any good. Both so the eye lands on the figure that
-     matters rather than reading every cell. */
-  var paint = function (c) {
-    var v = val(c);
-    if (v === null || !c.n) return { bg: '', fg: 'var(--txl)', txt: '·' };
+  /* what a click on a cell in this mode should actually list */
+  var listFor = function (rows) { return mode === 'won' ? wonOf(rows) : rows; };
+  var labFor = mode === 'won' ? 'admitted lead' : 'lead';
+
+  _admSrcPick = {}; var pid = 0;
+  var pick = function (title, sub, rows, byBranch) {
+    var id = 's' + (++pid);
+    _admSrcPick[id] = { t: title, s: sub, rows: rows, bb: !!byBranch }; return id; };
+
+  var paint = function (rows) {
+    var n = rows.length, won = wonOf(rows).length;
+    if (!n) return { bg: '', fg: 'var(--txl)', txt: '·', dead: 1 };
     if (mode === 'rate') {
+      var v = 100 * won / n;
       /* A rate off a handful of leads is noise, and colouring it green is a
          lie the eye believes before the footnote can correct it. Under twenty
          leads the figure is still shown, in grey, carrying no colour. */
-      if (c.n < 20) return { bg: '', fg: 'var(--txl)', txt: v.toFixed(0) + '%',
-        tip: 'Only ' + c.n + ' lead' + (c.n === 1 ? '' : 's') + ' \u2014 too few to read as a rate' };
-      var col = v >= 10 ? '#047857' : v >= 5 ? '#B45309' : '#B91C1C';
-      var bg = v >= 10 ? 'rgba(5,150,105,.13)' : v >= 5 ? 'rgba(217,119,6,.12)' : 'rgba(220,38,38,.10)';
-      return { bg: bg, fg: col, txt: v.toFixed(1) + '%' };
+      if (n < 20) return { bg: '', fg: 'var(--txl)', txt: v.toFixed(0) + '%',
+        tip: 'Only ' + n + ' lead' + (n === 1 ? '' : 's') + ' — too few to read as a rate' };
+      return { bg: v >= 10 ? 'rgba(5,150,105,.13)' : v >= 5 ? 'rgba(217,119,6,.12)' : 'rgba(220,38,38,.10)',
+               fg: v >= 10 ? '#047857' : v >= 5 ? '#B45309' : '#B91C1C', txt: v.toFixed(1) + '%' };
     }
-    if (!v) return { bg: '', fg: 'var(--txl)', txt: '0' };
-    var a = peak ? Math.min(.34, .05 + .29 * (v / peak)) : 0;
+    var v2 = mode === 'won' ? won : n;
+    if (!v2) return { bg: '', fg: 'var(--txl)', txt: '0', dead: 1 };
+    var a = peak ? Math.min(.34, .05 + .29 * (v2 / peak)) : 0;
     return { bg: mode === 'won' ? 'rgba(5,150,105,' + a.toFixed(3) + ')'
                                 : 'rgba(99,102,241,' + a.toFixed(3) + ')',
-             fg: 'var(--tx)', txt: _admN(v) };
+             fg: 'var(--tx)', txt: _admN(v2) };
   };
-  var cell = function (c, bold) {
-    var p = paint(c);
+  var peak = 0;
+  data.forEach(function (d) { brs.forEach(function (b) {
+    var v = mode === 'won' ? wonOf(d.b[b]).length : d.b[b].length;
+    if (mode !== 'rate' && v > peak) peak = v; }); });
+
+  var cell = function (rows, title, sub, byBranch, bold, bord) {
+    var p = paint(rows), list = listFor(rows);
+    var style = 'background:' + p.bg + ';color:' + p.fg + ';font-weight:' + (bold ? 800 : 700) +
+      (bord ? ';border-left:1px solid var(--bor)' : '');
+    if (p.dead || !list.length) return '<td class="n" style="' + style + '">' + p.txt + '</td>';
     return '<td class="n"' + (p.tip ? ' title="' + _admEsc(p.tip) + '"' : '') +
-      ' style="background:' + p.bg + ';color:' + p.fg +
-      ';font-weight:' + (bold ? 800 : 700) + '">' + p.txt + '</td>';
+      ' style="' + style + ';padding:0">' +
+      '<button class="na-secbtn" style="width:100%;justify-content:flex-end;padding:7px 10px;' +
+      'font-weight:inherit;color:inherit" onclick="admOpenSrcCell(\'' +
+      pick(title, sub, list, byBranch) + '\')">' + p.txt + '</button></td>';
   };
 
   var MODES = [['leads', 'Total leads'], ['won', 'Admitted'], ['rate', 'Conversion %']];
@@ -26680,36 +26698,41 @@ function _admSource() {
     brs.map(function (b) { return '<th class="n">' + _admDot(b) + ' ' + _admEsc(b) + '</th>'; }).join('') +
     '<th class="n" style="border-left:1px solid var(--bor)">All branches</th></tr></thead><tbody>';
   data.forEach(function (d) {
+    var nm = d.k === null ? d.nm : _admSrcLab(d.k);
+    /* The name opens the same set as the row's All-branches figure, in the
+       mode on screen. It used to call admOpenSource, which always listed every
+       lead from the source — so on the Admitted view the name and the figure
+       beside it opened two different lists. */
+    var nameId = pick(nm + ' \u00b7 all branches', 'every ' + labFor + ' from this source',
+                      listFor(d.t), 1);
     h += '<tr><td>' + (d.k === null
-        ? '<span style="color:var(--txm)" title="' + _admEsc(d.tip) + '">' +
-          _admEsc(d.nm) + '</span>'
-        : '<button class="na-secbtn" onclick="admOpenSource(' +
-          JSON.stringify(d.k).replace(/"/g, '&quot;') + ')">' + _admEsc(_admSrcLab(d.k)) +
-          ' ›</button>') + '</td>' +
-      brs.map(function (b) { return cell(d.b[b], 0); }).join('') +
-      '<td class="n" style="border-left:1px solid var(--bor);font-weight:800">' +
-        (mode === 'rate' ? (d.t.n ? (100 * d.t.won / d.t.n).toFixed(1) + '%' : '·')
-                         : _admN(val(d.t))) + '</td></tr>';
+        ? '<button class="na-secbtn" title="' + _admEsc(d.tip) + '" style="color:var(--txm)" ' +
+          'onclick="admOpenSrcCell(\'' + nameId + '\')">' + _admEsc(d.nm) + ' \u203a</button>'
+        : '<button class="na-secbtn" onclick="admOpenSrcCell(\'' + nameId + '\')">' +
+          _admEsc(nm) + ' \u203a</button>') +
+      '</td>' +
+      brs.map(function (b) { return cell(d.b[b], nm + ' · ' + b,
+        'every ' + labFor + ' this source brought ' + b, 0, 0, 0); }).join('') +
+      cell(d.t, nm + ' · all branches', 'every ' + labFor + ' from this source', 1, 1, 1) +
+      '</tr>';
   });
   h += '</tbody><tfoot><tr style="font-weight:800;border-top:2px solid var(--bor)">' +
     '<td>Every source</td>' +
-    brs.map(function (b) { return '<td class="n">' +
-      (mode === 'rate' ? (colT[b].n ? (100 * colT[b].won / colT[b].n).toFixed(1) + '%' : '·')
-                       : _admN(val(colT[b]))) + '</td>'; }).join('') +
-    '<td class="n" style="border-left:1px solid var(--bor)">' +
-      (mode === 'rate' ? (allT.n ? (100 * allT.won / allT.n).toFixed(1) + '%' : '·')
-                       : _admN(val(allT))) + '</td></tr></tfoot></table></div>';
+    brs.map(function (b) { return cell(colT[b], b + ' · every source',
+      'every ' + labFor + ' at this branch', 0, 1, 0); }).join('') +
+    cell(allT, 'Every source · all branches', 'every ' + labFor + ' in this scope', 1, 1, 1) +
+    '</tr></tfoot></table></div>';
 
   /* the comparison the table exists to make: same source, different branch */
   var best = null;
   data.forEach(function (d) {
-    if (d.k === null || d.t.n < 40) return;
+    if (d.k === null || d.t.length < 40) return;
     var lo = null, hi = null;
     brs.forEach(function (b) {
-      var c = d.b[b]; if (c.n < 20) return;
-      var rt = 100 * c.won / c.n;
-      if (!hi || rt > hi.rt) hi = { b: b, rt: rt, c: c };
-      if (!lo || rt < lo.rt) lo = { b: b, rt: rt, c: c };
+      var c = d.b[b]; if (c.length < 20) return;
+      var rt = 100 * wonOf(c).length / c.length;
+      if (!hi || rt > hi.rt) hi = { b: b, rt: rt, n: c.length, w: wonOf(c).length };
+      if (!lo || rt < lo.rt) lo = { b: b, rt: rt, n: c.length, w: wonOf(c).length };
     });
     if (hi && lo && hi.b !== lo.b) {
       var gap = hi.rt - lo.rt;
@@ -26720,21 +26743,23 @@ function _admSource() {
     'line-height:1.65;background:var(--sur);border:1px solid var(--bor)">' +
     (best
       ? '<b>' + _admEsc(_admSrcLab(best.d.k)) + ' is not one source, it is five.</b> It converts at <b>' +
-        best.hi.rt.toFixed(1) + '%</b> at ' + _admEsc(best.hi.b) + ' (' + _admN(best.hi.c.won) +
-        ' of ' + _admN(best.hi.c.n) + ') and <b>' + best.lo.rt.toFixed(1) + '%</b> at ' +
-        _admEsc(best.lo.b) + ' (' + _admN(best.lo.c.won) + ' of ' + _admN(best.lo.c.n) +
+        best.hi.rt.toFixed(1) + '%</b> at ' + _admEsc(best.hi.b) + ' (' + _admN(best.hi.w) +
+        ' of ' + _admN(best.hi.n) + ') and <b>' + best.lo.rt.toFixed(1) + '%</b> at ' +
+        _admEsc(best.lo.b) + ' (' + _admN(best.lo.w) + ' of ' + _admN(best.lo.n) +
         ') — a ' + best.gap.toFixed(1) + ' point spread on the same source. The lead is the same; ' +
         'what happens to it after it arrives is not, and that is a branch conversation rather than ' +
         'an agency one.'
       : '<b>Read this table down a column, not across a row.</b> A source that converts well group-wide ' +
         'can be carrying one branch and wasting spend at another, and the group total hides it.') +
     '</div>' +
-    '<div class="au-note" style="margin-top:9px"><b>Conversion % is admitted divided by every lead ' +
-    'that source brought that branch</b>, open ones included, so it reads low while a season is still ' +
-    'running and is only fair between two cells of the same age. A cell on fewer than twenty leads is ' +
-    'shown but left out of the comparison above — one admission out of three is 33%, and it means ' +
-    'nothing. Spend should follow the columns that convert, which is not always the columns that are ' +
-    'busiest.</div>';
+    '<div class="au-note" style="margin-top:9px"><b>Every figure in this table opens.</b> Click a cell ' +
+    'for the leads behind it — that branch, that source, and on the Admitted view the admitted ones ' +
+    'only, so the list is always exactly what the cell counted. <b>Conversion %</b> is admitted divided ' +
+    'by every lead that source brought that branch, open ones included, so it reads low while a season ' +
+    'is still running and is only fair between two cells of the same age. A cell on fewer than twenty ' +
+    'leads is shown in grey and left out of the comparison above — one admission out of three is ' +
+    '33%, and it means nothing. Spend should follow the columns that convert, which is not always the ' +
+    'columns that are busiest.</div>';
   el.innerHTML = h;
 }
 function admOpenSource(k) {
@@ -26755,6 +26780,11 @@ function _admClassPanel() {
      says nothing about whether Keesara has enough Grade 1 enquiries to open a
      second section. It is now class down the side, branch across the top, with
      a curriculum switch.
+
+     Every bucket holds the LEADS themselves. A cell prints rows.length and
+     hands those same rows to the drill-down, so the figure and the list behind
+     it cannot disagree — and the list honours the branch column and the stream
+     switch, which the old class drill-down ignored.
 
      On curriculum: the register spells it seven different ways — CAIE, CBSE,
      cbse, Cambridge (IGCSE), cambridge, CAMBRIDGE INTERNATIONAL and one entry
@@ -26791,11 +26821,13 @@ function _admClassPanel() {
   });
   var blanks = S.rows.filter(function (r) {
     return r.lvl !== '' && r.lvl !== null && r.lvl !== undefined && curOf(r) === ''; }).length;
-  var stray = S.rows.filter(function (r) {
-    return curOf(r) === 'caie' && !ADM_CAIE_BR[r.b]; }).length;
+  var strayRows = S.rows.filter(function (r) {
+    return curOf(r) === 'caie' && !ADM_CAIE_BR[r.b]; });
 
   var MODES = [['all', 'All streams'], ['caie', 'CAIE / Cambridge'], ['cbse', 'CBSE'],
                ['none', 'Not recorded']];
+  var STREAM = cur === 'all' ? 'all streams' : cur === 'caie' ? 'the CAIE / Cambridge stream'
+    : cur === 'cbse' ? 'the CBSE stream' : 'leads with no curriculum recorded';
   var cap = cur === 'all' ? 'Every lead that names a single class'
     : cur === 'caie' ? 'Cambridge stream, plus Early Years where the branch runs it'
     : cur === 'cbse' ? 'CBSE stream only'
@@ -26815,31 +26847,43 @@ function _admClassPanel() {
   var m = {}, order = [];
   placed.forEach(function (r) {
     var k = r.cls;
-    if (!m[k]) { m[k] = { k: k, lvl: Number(r.lvl), t: { n: 0, won: 0 }, b: {} }; order.push(k);
-      brs.forEach(function (b) { m[k].b[b] = { n: 0, won: 0 }; }); }
-    var C = m[k].b[r.b]; m[k].t.n++; if (C) C.n++;
-    if (_admIsWon(r)) { m[k].t.won++; if (C) C.won++; }
+    if (!m[k]) { m[k] = { k: k, lvl: Number(r.lvl), t: [], b: {} }; order.push(k);
+      brs.forEach(function (b) { m[k].b[b] = []; }); }
+    m[k].t.push(r); if (m[k].b[r.b]) m[k].b[r.b].push(r);
   });
   var data = order.map(function (k) { return m[k]; })
     .sort(function (a, b) { return a.lvl - b.lvl; });
 
-  var colT = {}; brs.forEach(function (b) { colT[b] = { n: 0, won: 0 }; });
-  var allT = { n: 0, won: 0 }, peak = 0;
+  var colT = {}; brs.forEach(function (b) { colT[b] = []; });
+  var allT = [], peak = 0;
   data.forEach(function (d) { brs.forEach(function (b) {
-      colT[b].n += d.b[b].n; colT[b].won += d.b[b].won;
-      if (d.b[b].n > peak) peak = d.b[b].n; });
-    allT.n += d.t.n; allT.won += d.t.won; });
+      colT[b] = colT[b].concat(d.b[b]); if (d.b[b].length > peak) peak = d.b[b].length; });
+    allT = allT.concat(d.t); });
+
+  _admClsPick = {}; var pid = 0;
+  var pick = function (title, sub, rows, byBranch) {
+    var id = 'k' + (++pid);
+    _admClsPick[id] = { t: title, s: sub, rows: rows, bb: !!byBranch }; return id; };
 
   var na = function (b) { return cur === 'caie' && !ADM_CAIE_BR[b]; };
-  var cell = function (c, b) {
-    if (na(b)) return '<td class="n" style="color:var(--txl);background:repeating-linear-gradient(' +
-      '45deg,transparent,transparent 5px,rgba(148,163,184,.13) 5px,rgba(148,163,184,.13) 10px)" ' +
-      'title="' + _admEsc(b) + ' runs CBSE only">—</td>';
-    if (!c.n) return '<td class="n" style="color:var(--txl)">·</td>';
-    var a = peak ? Math.min(.34, .05 + .29 * (c.n / peak)) : 0;
-    return '<td class="n" style="background:rgba(99,102,241,' + a.toFixed(3) + ');font-weight:700">' +
-      _admN(c.n) + (c.won ? '<span style="font-weight:800;color:#047857"> +' + c.won + '</span>' : '') +
-      '</td>';
+  var inner = function (rows) {
+    var won = rows.filter(_admIsWon).length;
+    return _admN(rows.length) +
+      (won ? '<span style="font-weight:800;color:#047857"> +' + won + '</span>' : ''); };
+
+  var cell = function (rows, b, title, sub, byBranch, bold, bord) {
+    var style = (bold ? 'font-weight:800;' : '') + (bord ? 'border-left:1px solid var(--bor);' : '');
+    if (b && na(b)) return '<td class="n" style="' + style + 'color:var(--txl);' +
+      'background:repeating-linear-gradient(45deg,transparent,transparent 5px,' +
+      'rgba(148,163,184,.13) 5px,rgba(148,163,184,.13) 10px)" title="' + _admEsc(b) +
+      ' runs CBSE only">—</td>';
+    if (!rows.length) return '<td class="n" style="' + style + 'color:var(--txl)">·</td>';
+    var a = peak ? Math.min(.34, .05 + .29 * (rows.length / peak)) : 0;
+    return '<td class="n" style="' + style + 'padding:0' +
+      (bord ? '' : ';background:rgba(99,102,241,' + a.toFixed(3) + ')') + '">' +
+      '<button class="na-secbtn" style="width:100%;justify-content:flex-end;padding:7px 10px;' +
+      'font-weight:' + (bold ? 800 : 700) + ';color:inherit" onclick="admOpenClsCell(\'' +
+      pick(title, sub, rows, byBranch) + '\')">' + inner(rows) + '</button></td>';
   };
 
   h += '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:' +
@@ -26847,35 +26891,34 @@ function _admClassPanel() {
     brs.map(function (b) { return '<th class="n">' + _admDot(b) + ' ' + _admEsc(b) + '</th>'; }).join('') +
     '<th class="n" style="border-left:1px solid var(--bor)">All branches</th></tr></thead><tbody>';
   data.forEach(function (d) {
-    h += '<tr><td><button class="na-secbtn" onclick="admOpenClass(' +
-      JSON.stringify(d.k).replace(/"/g, '&quot;') + ')" style="font-weight:700">' +
-      _admEsc(d.k) + ' ›</button></td>' +
-      brs.map(function (b) { return cell(d.b[b], b); }).join('') +
-      '<td class="n" style="border-left:1px solid var(--bor);font-weight:800">' + _admN(d.t.n) +
-      (d.t.won ? '<span style="color:#047857"> +' + d.t.won + '</span>' : '') + '</td></tr>';
+    h += '<tr><td style="font-weight:700">' + _admEsc(d.k) + '</td>' +
+      brs.map(function (b) { return cell(d.b[b], b, d.k + ' · ' + b,
+        'parents asking for this class at this branch, ' + STREAM, 0, 0, 0); }).join('') +
+      cell(d.t, '', d.k + ' · all branches',
+        'every parent asking for this class, ' + STREAM, 1, 1, 1) + '</tr>';
   });
   h += '</tbody><tfoot><tr style="font-weight:800;border-top:2px solid var(--bor)"><td>Every class</td>' +
-    brs.map(function (b) { return '<td class="n">' + (na(b) ? '—' : _admN(colT[b].n)) +
-      (colT[b].won && !na(b) ? '<span style="color:#047857"> +' + colT[b].won + '</span>' : '') +
-      '</td>'; }).join('') +
-    '<td class="n" style="border-left:1px solid var(--bor)">' + _admN(allT.n) +
-    (allT.won ? '<span style="color:#047857"> +' + allT.won + '</span>' : '') +
-    '</td></tr></tfoot></table></div>';
+    brs.map(function (b) { return cell(colT[b], b, b + ' · every class',
+      'every lead at this branch that names a class, ' + STREAM, 0, 1, 0); }).join('') +
+    cell(allT, '', 'Every class · all branches',
+      'every lead in this scope that names a class, ' + STREAM, 1, 1, 1) +
+    '</tr></tfoot></table></div>';
 
   /* where the sections actually get decided */
   var ey = data.filter(function (d) { return d.lvl < 1; })
-               .reduce(function (t, d) { return t + d.t.n; }, 0);
+               .reduce(function (t, d) { return t + d.t.length; }, 0);
   var topBr = null;
   data.forEach(function (d) { brs.forEach(function (b) {
-    if (!topBr || d.b[b].n > topBr.n) topBr = { n: d.b[b].n, c: d.k, b: b }; }); });
+    if (!topBr || d.b[b].length > topBr.n) topBr = { n: d.b[b].length, c: d.k, b: b }; }); });
   h += '<div style="font-size:14.5px;line-height:1.65;margin-top:13px;border-radius:12px;' +
     'padding:13px 15px;background:var(--sur);border:1px solid var(--bor)">' +
-    'The small green figure is the part already admitted. ' +
+    'The small green figure is the part already admitted, and <b>every figure in this table opens</b> ' +
+    '— click a cell for the parents behind it, filtered to that branch and that stream. ' +
     (topBr ? 'The single heaviest cell is <b>' + _admEsc(topBr.c) + ' at ' + _admEsc(topBr.b) +
       '</b> with ' + _admN(topBr.n) + ' leads. ' : '') +
     'Early years (Nursery to UKG) account for <b>' + _admN(ey) + '</b> on this view, and that is the ' +
     'intake that decides how many sections open next April — read it per branch, because a ' +
-    'section opens at a branch, not across the group. Click a class for the parents asking about it.' +
+    'section opens at a branch, not across the group.' +
     '</div>';
 
   var warn = [];
@@ -26883,9 +26926,13 @@ function _admClassPanel() {
     'only under <b>Not recorded</b>, never silently inside CBSE or CAIE, so the two stream views are ' +
     'both undercounts until the column is filled in. Early Years leads at Pocharam, Gowdavalli and ' +
     'Bachupally are the one exception — EY is CAIE by definition, so a blank there is read as CAIE.');
-  if (stray) warn.push('<b>' + _admN(stray) + ' leads are tagged CAIE or Cambridge against Keesara or ' +
-    'Boduppal, which run CBSE only.</b> Those are data-entry slips in the Curriculum column rather ' +
-    'than a new stream, and they should be corrected at the branch.');
+  if (strayRows.length) warn.push('<b>' + _admN(strayRows.length) + ' leads are tagged CAIE or ' +
+    'Cambridge against Keesara or Boduppal, which run CBSE only.</b> Those are data-entry slips in ' +
+    'the Curriculum column rather than a new stream. ' +
+    '<button class="na-secbtn" onclick="admOpenClsCell(\'' +
+    pick('Tagged CAIE at a CBSE-only branch', 'the Curriculum column needs correcting on these',
+         strayRows, 1) + '\')" style="font-weight:700">See the ' + _admN(strayRows.length) +
+    ' leads ›</button>');
   if (warn.length) h += '<div class="au-note" style="margin-top:9px;background:#FFFBEB;' +
     'border-color:#FDE68A;color:#78350F">' + warn.join('<br><br>') + '</div>';
 
@@ -26981,6 +27028,41 @@ var ADM_BR_ORDER = (typeof ADM_BRANCHES !== 'undefined' && ADM_BRANCHES && ADM_B
 var ADM_CAIE_BR = { Bachupally: 1, Gowdavalli: 1, Pocharam: 1 };
 function admSrcMode(m) { _admSrcMode = m; _admSource(); }
 function admClsCur(c) { _admClsCur = c; _admClassPanel(); }
+
+/* ── drill-downs for the two comparison tables ──────────────────────────────
+   Both tables bucket the LEADS rather than counting them, and each cell
+   registers the very array it printed the length of. A click therefore cannot
+   show a different set from the figure that was clicked.
+
+   This replaces the old behaviour, where clicking a class ran a fresh filter
+   on class alone — so a cell reading "Grade 6 · Boduppal, 53" opened every
+   Grade 6 lead in the group, on every stream, and the list never matched the
+   number above it. */
+var _admSrcPick = {}, _admClsPick = {};
+
+function _admCellOpen(P) {
+  if (!P) return;
+  var rows = P.rows || [];
+  if (!rows.length) return;
+  var won = rows.filter(_admIsWon).length;
+
+  /* what these leads are actually doing, before the list itself */
+  var st = {}, so = [];
+  rows.forEach(function (r) { if (!st[r.st]) { st[r.st] = 0; so.push(r.st); } st[r.st]++; });
+  so.sort(function (a, b) { return st[b] - st[a]; });
+  var head = '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:13px">' +
+    so.map(function (k) {
+      return '<span class="na-pill" style="background:' + _admStageCol(k) + '1A;color:' +
+        _admStageCol(k) + ';font-weight:700">' + _admEsc(_admStageLab(k)) + ' ' + st[k] + '</span>';
+    }).join('') + '</div>';
+
+  _admModal(P.t,
+    _admN(rows.length) + ' lead' + (rows.length === 1 ? '' : 's') + ' \u00b7 ' +
+      _admN(won) + ' admitted \u00b7 ' + P.s,
+    head + (P.bb ? _admByBranchAcc(rows) : _admEnqTable(rows, false)));
+}
+function admOpenSrcCell(id) { _admCellOpen(_admSrcPick[id]); }
+function admOpenClsCell(id) { _admCellOpen(_admClsPick[id]); }
 
 /* ══════════════════════════════════════════════════════════════════════════
    MOST UNSATISFIED PARENTS — in place of "Total leads"       (19 November 2026)
