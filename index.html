@@ -4845,17 +4845,6 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
       </div>
 
       <div class="au-sec">
-        <h3>📅 Parent visits, day by day</h3>
-        <div class="sub">How many parents are coming to campus, and when. <b>Booked</b> is the
-          campus visits a counsellor has scheduled, read from the visit-reminder task each one
-          raises — it runs ahead of today and is what the front desk should expect.
-          <b>Visited</b> is the parents who actually came, read from the stage log, so it stops
-          at the last export. The register has no visit-date column; both are derived. Pick a
-          branch, then click any day for the parents behind it.</div>
-        <div id="adm-visits"></div>
-      </div>
-
-      <div class="au-sec">
         <h3>⏰ Follow-up report as on today</h3>
         <div class="sub">Where the follow-up stands this morning: what was worked today and yesterday, what
           is due today, what is still open, and what has run past its date. Everything on the pending side
@@ -4944,6 +4933,17 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
           where a waiting list will form. Cells naming a range of grades are counted as leads but left
           out of this chart, because placing them on one grade would invent demand that was never stated.</div>
         <div id="adm-class"></div>
+      </div>
+
+      <div class="au-sec">
+        <h3>📅 Parent visits, day by day</h3>
+        <div class="sub">How many parents are coming to campus, and when. <b>Booked</b> is the
+          campus visits a counsellor has scheduled, read from the visit-reminder task each one
+          raises — it runs ahead of today and is what the front desk should expect.
+          <b>Visited</b> is the parents who actually came, read from the stage log, so it stops
+          at the last export. The register has no visit-date column; both are derived. Pick a
+          branch, then click any day for the parents behind it.</div>
+        <div id="adm-visits"></div>
       </div>
 
       <div class="au-sec">
@@ -26407,6 +26407,86 @@ function _admFWindows() {
    15 booked and 0 visited, and that gap is the useful signal, not an error to
    reconcile away. */
 
+/* ── the complete record behind a day in the visit calendar ─────────────────
+   (added 4 December 2026)
+
+   The other drill-downs on this tab answer "which leads are these", so they
+   list a row each and show the newest note. A day in the visit calendar is a
+   different question: the front desk is about to meet these parents, and what
+   matters is everything said to them so far. So this renders the whole file
+   per lead — who they are, where they came from, and every comment and
+   follow-up written against them, oldest context included.
+
+   The history comes from _admTimeline, which merges the Comment and Follow-up
+   columns into one dated sequence. Nothing is filtered out of it: automatic
+   nudges and the ERP migration entries are kept and labelled rather than
+   hidden, because when preparing for a conversation it matters whether the
+   last contact was a person or a timer. */
+
+function _admVisitRecord(rows) {
+  if (!rows.length) return '<div class="au-empty">Nothing on this day.</div>';
+  var e = _admEsc;
+
+  var sorted = rows.slice().sort(function (a, b) {
+    return String(a.b).localeCompare(String(b.b)) ||
+           String(a.name || '').localeCompare(String(b.name || '')); });
+
+  return sorted.map(function (r) {
+    var tl = _admTimeline(r);
+
+    var fact = function (lab, val) {
+      return val ? '<span style="white-space:nowrap"><span style="color:var(--txl)">' + e(lab) +
+        '</span> <b style="font-weight:600">' + e(val) + '</b></span>' : ''; };
+    var facts = [
+      fact('parent', r.parent), fact('phone', r.ph), fact('class', r.cls),
+      fact('curriculum', r.cur), fact('source', _admSrcLab(r.src)),
+      fact('counsellor', _admCName(r)),
+      fact('created', r.d ? _admDate(r.d) : ''),
+      fact('updated', r.upd ? _admDate(String(r.upd).slice(0, 10)) : '')
+    ].filter(Boolean).join('<span style="color:var(--bor)"> · </span>');
+
+    var hist = tl.length
+      ? tl.map(function (x) {
+          var task = x.src === 'task';
+          var col = task ? (x.open ? '#D97706' : '#047857') : (x.sys ? 'var(--txl)' : '#1E4FD8');
+          var tag = e(x.kind) + (task ? (x.open ? ' · pending' : ' · done') : '') +
+                    (task && x.auto ? ' · automatic' : '');
+          return '<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--bor)">' +
+            '<span style="color:var(--txl);white-space:nowrap;min-width:96px;font-size:12.5px;' +
+              'padding-top:1px">' + e(_admFmtDay(x.at)) + '</span>' +
+            '<span style="min-width:132px"><span style="color:' + col + ';font-weight:700;' +
+              'font-size:12.5px">' + tag + '</span>' +
+            (task && x.open && x.due ? '<div style="color:var(--txl);font-size:11.5px">due ' +
+              e(_admFmtDay(x.due)) + '</div>' : '') + '</span>' +
+            '<span style="flex:1;color:' + (x.sys ? 'var(--txl)' : 'var(--tx)') + ';font-size:13.5px;' +
+              'line-height:1.5;white-space:pre-wrap">' +
+              (x.text ? e(x.text) : '<i style="color:var(--txl)">no remark written</i>') +
+            '</span></div>';
+        }).join('')
+      : '<div style="padding:7px 0;color:var(--txl);border-top:1px solid var(--bor)">' +
+        'Nothing has been written against this lead — no comment, no follow-up.</div>';
+
+    return '<div style="border:1px solid var(--bor);border-radius:12px;padding:13px 15px;' +
+      'margin-bottom:11px;background:var(--sur)">' +
+      '<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:5px">' +
+        _admDot(r.b) +
+        '<b style="font-size:16px">' + (e(r.name) || '<i>name not recorded</i>') + '</b>' +
+        '<span class="na-pill" style="background:' + _admStageCol(r.st) + '1A;color:' +
+          _admStageCol(r.st) + ';font-weight:700">' + e(_admStageLab(r.st)) + '</span>' +
+        (r.sub ? '<span style="color:var(--txm);font-size:13px">' + e(r.sub) + '</span>' : '') +
+        '<span style="margin-left:auto;color:var(--txm);font-size:12.5px">' + e(r.b) +
+          (r.id ? ' · ' + e(r.id) : '') + '</span>' +
+      '</div>' +
+      '<div style="font-size:13px;color:var(--txm);line-height:1.9;margin-bottom:9px">' +
+        facts + '</div>' +
+      '<div style="font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;' +
+        'color:var(--txm);font-weight:700">Everything written about this lead' +
+        (tl.length ? ' · ' + tl.length + ' entr' + (tl.length === 1 ? 'y' : 'ies') : '') +
+      '</div>' + hist +
+    '</div>';
+  }).join('');
+}
+
 function _admVisitData() {
   var S = _admSet();
   var sig = S.rows.length + '|' + S.season + '|' + S.scope;
@@ -26451,7 +26531,7 @@ function _admVisitCal() {
   var pick = function (day, rows) {
     var id = 'v' + (++_admVisPid);
     _admVisPick[id] = { t: _admFmtDay(new Date(day + 'T00:00:00')) +
-        (br ? ' · ' + br : ''), rows: rows, bb: !br,
+        (br ? ' · ' + br : ''), rows: rows, full: 1,
       s: mode === 'booked' ? 'campus visits booked for this day'
                            : 'parents logged as having visited on this day' }; return id; };
   var on = function (day) {
@@ -27281,7 +27361,9 @@ function _admCellOpen(P) {
   _admModal(P.t,
     _admN(rows.length) + ' lead' + (rows.length === 1 ? '' : 's') + ' \u00b7 ' +
       _admN(won) + ' admitted \u00b7 ' + P.s,
-    head + (P.bb ? _admByBranchAcc(rows) : _admEnqTable(rows, false)));
+    head + (P.full ? _admVisitRecord(rows)
+                   : P.bb ? _admByBranchAcc(rows)
+                          : _admEnqTable(rows, false)));
 }
 function admOpenSrcCell(id) { _admCellOpen(_admSrcPick[id]); }
 function admOpenClsCell(id) { _admCellOpen(_admClsPick[id]); }
@@ -28286,8 +28368,8 @@ function _admPaint() {
       return t.kind === 'enquiry' && (!S.scope || t.branch === S.scope); }).length === 1) ? '' : 's') + ' read';
   _admNotes(); _admKpis(); _ambMonthStatus(); _admTrend();
   _admCompare(); _admPlanPanel(); _admYoY();
-  _admFunnel(); _admSource(); _admClassPanel(); _admLeadYears(); _admPace();
-  _admWalkRank(); _admVisitCal(); _admFollow(); _admHist();
+  _admFunnel(); _admSource(); _admClassPanel(); _admVisitCal(); _admLeadYears(); _admPace();
+  _admWalkRank(); _admFollow(); _admHist();
   _admModel(); _admMethod();
   _admClean();
   _admLean();                      // the prose goes last, once everything is drawn
@@ -28314,7 +28396,7 @@ function _admPaint() {
    table, chart, control or figure of its own and runs past 120 characters, so
    legends, switches and short captions stay where they are. */
 var ADM_PROSE_HOSTS = ['adm-notes', 'adm-compare', 'adm-plan', 'adm-yoy', 'adm-funnel',
-  'adm-source', 'adm-class', 'adm-pace', 'adm-visits', 'adm-follow', 'adm-hist',
+  'adm-source', 'adm-class', 'adm-visits', 'adm-pace', 'adm-follow', 'adm-hist',
   'adm-model', 'adm-clean', 'adm-trend', 'adm-month'];
 var _admNotesOn = (function () {
   try { return localStorage.getItem('pbes_adm_notes') === '1'; } catch (e) { return false; }
