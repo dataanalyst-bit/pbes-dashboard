@@ -3157,6 +3157,7 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
   box-shadow:0 2px 11px rgba(15,23,42,.08)}
 #adm-visits .vc-side{display:flex;flex-direction:column;gap:13px}
 #adm-visits .vc-head{display:flex;align-items:center;gap:12px;padding-right:15px}
+#adm-visits .vc-hsub{font-size:12px;font-weight:600;color:#7C8AA3}
 #adm-visits .vc-rib{display:inline-flex;align-items:center;gap:8px;color:#fff;font-size:15.5px;
   font-weight:800;padding:11px 26px 11px 18px;border-radius:0 0 24px 0;white-space:nowrap}
 #adm-visits .vc-rib.g{background:linear-gradient(90deg,var(--vG1),var(--vG2))}
@@ -26759,6 +26760,7 @@ function _admVisitData() {
   if (_admVisCache && _admVisCache.sig === sig) return _admVisCache;
 
   var booked = {}, visited = {}, why = {}, noDate = 0, noShow = 0;
+  var noDateBy = {}, noShowBy = {};   /* the branch pills filter these too */
   var bump = function (k) { why[k] = (why[k] || 0) + 1; };
   /* Each entry carries the lead AND the thing that put it on this day. The
      first version stored only the lead, so a day could be right and still
@@ -26814,7 +26816,8 @@ function _admVisitData() {
         if (d2 && !/^20\d\d-\d\d-\d\d$/.test(d2)) d2 = '';
         if (d2) setB(d2, 'remark', 'Note of ' + _admFmtDay(c.at) + ' set this date — “' +
           trim(body) + '”');
-        else if (ADM_V_SCHED.test(raw)) noDate++;
+        else if (ADM_V_SCHED.test(raw)) {
+          noDate++; noDateBy[r.b] = (noDateBy[r.b] || 0) + 1; }
       }
     });
 
@@ -26823,7 +26826,8 @@ function _admVisitData() {
       var f = _admFuParse(raw);
       if (!f || !f.due) return;
       var kind = String(f.kind || '');
-      if (kind.indexOf('visit no show') === 0) { noShow++; return; }
+      if (kind.indexOf('visit no show') === 0) {
+        noShow++; noShowBy[r.b] = (noShowBy[r.b] || 0) + 1; return; }
       if (kind.indexOf('visit reminder') !== 0) return;
       var hh = f.due.getHours(), mm = f.due.getMinutes();
       var t = ((hh % 12) || 12) + (mm ? ':' + ('0' + mm).slice(-2) : '') + (hh < 12 ? 'am' : 'pm');
@@ -26839,7 +26843,8 @@ function _admVisitData() {
   });
 
   _admVisCache = { sig: sig, booked: booked, visited: visited, why: why,
-                   noDate: noDate, noShow: noShow };
+                   noDate: noDate, noShow: noShow,
+                   noDateBy: noDateBy, noShowBy: noShowBy };
   return _admVisCache;
 }
 
@@ -27004,64 +27009,137 @@ function _admVisitCal() {
   }
   h += '</div></section>';
 
-  /* ══ right column ══ */
-  var C = 2 * Math.PI * 52;
+  /* ══ right column ══ (reworked 4 December 2026)
+     The four figures were being printed three times over — once in the tiles,
+     again in the summary card, again in Key Insights — and all three moved
+     together when the month changed, so two thirds of the panel was saying
+     nothing new. The right column now carries the OVERALL position across
+     every month and does not move with the month selector; only the tiles and
+     the calendar do. The branch pills still apply to both, because a branch is
+     not a period. Key Insights no longer repeats anything: it answers three
+     questions the totals cannot. */
+  var allB = [], allV = [];
+  Object.keys(V.booked).forEach(function (k) { allB = allB.concat(onDay(V.booked, k)); });
+  Object.keys(V.visited).forEach(function (k) { allV = allV.concat(onDay(V.visited, k)); });
+  var oB = allB.length, oV = allV.length, oT = oB + oV;
+  var oVis = uniq(allV), oWon = oVis.filter(_admIsWon);
+  var oConv = oVis.length ? Math.round(100 * oWon.length / oVis.length) : null;
+  var allLab = br ? br + ' · every month' : 'All branches · every month';
+
+  var C = 2 * Math.PI * 52, pB = oT ? oB / oT : 0;
   h += '<div class="vc-side"><section class="vc-card">' +
-    '<header class="vc-head"><span class="vc-rib b">' + _vcI('chart', 18) + e(mLab) +
-      ' – Summary</span></header>' +
+    '<header class="vc-head"><span class="vc-rib b">' + _vcI('chart', 18) +
+      'Overall – Summary</span><span class="vc-hsub">every month</span></header>' +
     '<div class="vc-sum"><div class="vc-dwrap">' +
-      '<svg viewBox="0 0 128 128" class="vc-donut" role="img" aria-label="' + _admN(nT) +
+      '<svg viewBox="0 0 128 128" class="vc-donut" role="img" aria-label="' + _admN(oT) +
         ' total visits"><defs><linearGradient id="vcg" x1="0" y1="0" x2="1" y2="1">' +
         '<stop offset="0" stop-color="#3B82F6"/><stop offset=".55" stop-color="#0EA5A4"/>' +
         '<stop offset="1" stop-color="#10B981"/></linearGradient></defs>' +
-        '<circle cx="64" cy="64" r="52" fill="none" stroke="var(--vcTrk)" stroke-width="14"/>' +
-        (nT ? '<circle cx="64" cy="64" r="52" fill="none" stroke="url(#vcg)" stroke-width="14" ' +
-          'stroke-linecap="round" stroke-dasharray="' + (C * 0.82).toFixed(1) + ' ' +
-          C.toFixed(1) + '" transform="rotate(-90 64 64)"/>' : '') + '</svg>' +
+        '<circle cx="64" cy="64" r="52" fill="none" stroke="var(--vTrk)" stroke-width="14"/>' +
+        (oT ? '<circle cx="64" cy="64" r="52" fill="none" stroke="url(#vcg)" stroke-width="14" ' +
+          'stroke-linecap="round" stroke-dasharray="' + (C * Math.max(.08, pB)).toFixed(1) +
+          ' ' + C.toFixed(1) + '" transform="rotate(-90 64 64)"/>' : '') + '</svg>' +
       '<span class="vc-dmid"><i class="vc-dico">' + _vcI('people', 17) + '</i>' +
-        '<b>' + _admN(nT) + '</b><em>Total Visits</em></span></div>' +
+        '<b>' + _admN(oT) + '</b><em>Total Visits</em></span></div>' +
     '<div class="vc-rows">' +
       hit('<i class="r-g">' + _vcI('calchk', 17) + '</i><span>Visiting Booked</span><b>' +
-        _admN(nB) + '</b>', 'Visits booked · ' + mLab,
-        'campus visits scheduled for ' + scopeLab, mB, 'vc-row') +
+        _admN(oB) + '</b>', 'Visits booked · every month',
+        'every campus visit scheduled, ' + allLab, allB, 'vc-row') +
       hit('<i class="r-v">' + _vcI('people', 17) + '</i><span>Total Visited</span><b>' +
-        _admN(nV) + '</b>', 'Parents visited · ' + mLab,
-        'parents logged as having come, ' + scopeLab, mV, 'vc-row') +
+        _admN(oV) + '</b>', 'Parents visited · every month',
+        'every parent logged as having come, ' + allLab, allV, 'vc-row') +
       hit('<i class="r-p">' + _vcI('target', 17) + '</i><span>Conversion Rate</span><b>' +
-        (conv === null ? '—' : conv + '%') + '</b>',
-        'Admitted after visiting · ' + mLab,
-        'of the ' + _admN(vLeads.length) + ' who visited in ' + mLab + ', these were admitted',
-        vWon, 'vc-row') +
+        (oConv === null ? '—' : oConv + '%') + '</b>',
+        'Admitted after visiting · every month',
+        'of the ' + _admN(oVis.length) + ' parents who have visited, these were admitted',
+        oWon, 'vc-row') +
     '</div></div></section>';
 
+  /* the target card follows the same rule: season to date, not the month on
+     screen, so it holds still while the calendar is paged through */
+  var curYm = today.slice(0, 7), stgt = 0;
+  Object.keys(P).forEach(function (b) {
+    if (br && b !== br) return;
+    var a = (P[b] || {}).adms || {};
+    Object.keys(a).forEach(function (k) { if (k <= curYm) stgt += Number(a[k]) || 0; });
+  });
+  var wonAll = S.rows.filter(function (r) {
+    return _admIsWon(r) && (!br || r.b === br); });
+  var sprog = stgt ? Math.round(100 * wonAll.length / stgt) : null;
   h += '<section class="vc-card"><header class="vc-head n">' +
-      '<span class="vc-rib n">' + _vcI('target', 18) + 'Monthly Admission Target</span>' +
-      (tgt ? '<b class="vc-tgt">' + _admN(tgt) + '</b>' : '') + '</header>' +
-    '<div class="vc-prog">' + (tgt
-      ? '<div class="vc-plab"><span>Progress</span><span class="vc-pv">' +
-          hit(_admN(wonM.length) + ' of ' + _admN(tgt), 'Admissions in ' + mLab,
-            'admitted this month, ' + (br || 'all branches'), wonM, 'vc-plink') +
-          ' <b>' + prog + '%</b></span></div>' +
-        '<div class="vc-pbar"><i style="width:' + Math.max(2, Math.min(100, prog)) + '%"></i></div>'
-      : '<p class="vc-none">No admission target is loaded for ' + e(mLab) +
-        (br ? ' at ' + e(br) : '') + '. This card reads the consolidated monthly plan — ' +
-        'nothing on it is estimated.</p>') + '</div></section>';
+      '<span class="vc-rib n">' + _vcI('target', 18) + 'Admission Target</span>' +
+      (stgt ? '<b class="vc-tgt">' + _admN(stgt) + '</b>' : '') + '</header>' +
+    '<div class="vc-prog">' + (stgt
+      ? '<div class="vc-plab"><span>Season to date</span><span class="vc-pv">' +
+          hit(_admN(wonAll.length) + ' of ' + _admN(stgt), 'Admissions so far this season',
+            'every admission in scope, ' + (br || 'all branches'), wonAll, 'vc-plink') +
+          ' <b>' + sprog + '%</b></span></div>' +
+        '<div class="vc-pbar"><i style="width:' + Math.max(2, Math.min(100, sprog)) +
+          '%"></i></div>'
+      : '<p class="vc-none">No admission target is loaded' + (br ? ' for ' + e(br) : '') +
+        '. This card reads the consolidated monthly plan — nothing on it is estimated.</p>') +
+    '</div></section>';
 
+  /* three things the totals above cannot say */
   var ins = function (ico, tone, val, txt, rows, title, sub) {
     var inner = '<i class="vc-ii t-' + tone + '">' + _vcI(ico, 19) + '</i>' +
       '<span class="vc-iw"><b>' + val + '</b><em>' + txt + '</em></span>';
     return rows && rows.length ? hit(inner, title, sub, rows, 'vc-ins')
                                : '<div class="vc-ins off">' + inner + '</div>'; };
+
+  var peak = null;
+  Object.keys(V.booked).concat(Object.keys(V.visited)).forEach(function (k) {
+    var n = onDay(V.booked, k).length + onDay(V.visited, k).length;
+    if (n && (!peak || n > peak.n)) peak = { k: k, n: n }; });
+
+  var bestBr = null;
+  if (!br) {
+    brs.forEach(function (b) {
+      var vv = {}, seen = {};
+      Object.keys(V.visited).forEach(function (k) {
+        (V.visited[k] || []).forEach(function (x) {
+          if (x.r.b !== b) return;
+          var kk = _admVKey(x.r); if (!seen[kk]) { seen[kk] = 1; vv[kk] = x.r; } }); });
+      var list = Object.keys(vv).map(function (kk) { return vv[kk]; });
+      if (list.length < 20) return;
+      var w = list.filter(_admIsWon);
+      var rate = 100 * w.length / list.length;
+      if (!bestBr || rate > bestBr.rate) bestBr = { b: b, rate: rate, won: w, n: list.length };
+    });
+  }
+
   h += '<section class="vc-card"><header class="vc-head"><span class="vc-rib g">' +
       _vcI('bulb', 18) + 'Key Insights</span></header><div class="vc-inss">' +
-    ins('cal', 'pnk', _admN(nB), 'visits booked this month', mB,
-      'Visits booked · ' + mLab, 'campus visits scheduled for ' + scopeLab) +
-    ins('people', 'blu', _admN(nV), 'parents visited so far', mV,
-      'Parents visited · ' + mLab, 'parents logged as having come, ' + scopeLab) +
-    ins('chart', 'grn', conv === null ? '—' : conv + '%', 'visit to admission conversion',
-      vWon, 'Admitted after visiting · ' + mLab,
-      'of the ' + _admN(vLeads.length) + ' who visited in ' + mLab + ', these were admitted') +
+    (peak
+      ? ins('cal', 'pnk', _admN(peak.n),
+          'busiest day · ' + _admFmtDay(new Date(peak.k + 'T00:00:00')),
+          onDay(V.booked, peak.k).concat(onDay(V.visited, peak.k)),
+          'Busiest day · ' + _admFmtDay(new Date(peak.k + 'T00:00:00')),
+          'booked and visited on the heaviest day on record')
+      : ins('cal', 'pnk', '—', 'no visits on record', [], '', '')) +
+    (bestBr
+      ? ins('chart', 'grn', bestBr.rate.toFixed(0) + '%',
+          'best branch · ' + bestBr.b + ' converts visits',
+          bestBr.won, bestBr.b + ' · admitted after visiting',
+          'of the ' + _admN(bestBr.n) + ' parents who visited ' + bestBr.b +
+          ', these were admitted')
+      : (function () {
+          /* one branch is selected, so there is no branch to compare it with:
+             this slot answers something else — how many parents came back */
+          var n = {}, rep = [];
+          allV.forEach(function (x) {
+            var k = _admVKey(x.r);
+            n[k] = (n[k] || 0) + 1;
+            if (n[k] === 2) rep.push(x.r);
+          });
+          return ins('people', 'grn', _admN(rep.length), 'parents visited more than once',
+            rep, 'Parents who came back · ' + (br || 'all branches'),
+            'these parents are on campus on two or more separate days');
+        })()) +
+    ins('target', 'blu', _admN(br ? ((V.noDateBy || {})[br] || 0) : (V.noDate || 0)),
+      'scheduled visits carry no date', [], '', '') +
   '</div></section></div></div></div>';
+
 
   /* ── what the figures mean, and what built them ── */
   var W = V.why || {}, nWalk = W['v:walk-in'] || 0, nStage = W['v:stage'] || 0,
