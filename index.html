@@ -4845,6 +4845,17 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
       </div>
 
       <div class="au-sec">
+        <h3>📅 Parent visits, day by day</h3>
+        <div class="sub">How many parents are coming to campus, and when. <b>Booked</b> is the
+          campus visits a counsellor has scheduled, read from the visit-reminder task each one
+          raises — it runs ahead of today and is what the front desk should expect.
+          <b>Visited</b> is the parents who actually came, read from the stage log, so it stops
+          at the last export. The register has no visit-date column; both are derived. Pick a
+          branch, then click any day for the parents behind it.</div>
+        <div id="adm-visits"></div>
+      </div>
+
+      <div class="au-sec">
         <h3>⏰ Follow-up report as on today</h3>
         <div class="sub">Where the follow-up stands this morning: what was worked today and yesterday, what
           is due today, what is still open, and what has run past its date. Everything on the pending side
@@ -26370,6 +26381,217 @@ function _admFWindows() {
       } }
   ];
 }
+/* ══ PARENT VISITS, DAY BY DAY ══════════════════════════════════════════════
+   (added 4 December 2026)
+
+   There is no visit-date column in the register, so this is derived, and it is
+   worth knowing from what — the two things it counts are not the same thing
+   and must not be added together.
+
+   BOOKED — when a counsellor schedules a campus visit the system raises a
+   "visit reminder" task due at the visit time, and a second "visit reminder
+   2hr" task for the nudge beforehand. Both carry the same date, so they are
+   deduplicated per lead per day; otherwise one visit would count twice. This
+   is the only forward-looking figure on the tab: it is what the front desk
+   should expect.
+
+   VISITED — a parent who actually came is written into the Comment log as a
+   stage change into "06- Visited". That is history, so it stops at the day of
+   the export and is never present for a future date. It is read from the log
+   rather than from the Status column because Status holds only where a lead
+   stands NOW: 119 leads have been logged as visited at some point, but only 52
+   are still sitting at that stage — the others have since been admitted or
+   lost, and counting Status would lose them.
+
+   The two are deliberately kept on separate switch positions. A day can show
+   15 booked and 0 visited, and that gap is the useful signal, not an error to
+   reconcile away. */
+
+function _admVisitData() {
+  var S = _admSet();
+  var sig = S.rows.length + '|' + S.season + '|' + S.scope;
+  if (_admVisCache && _admVisCache.sig === sig) return _admVisCache;
+
+  var booked = {}, visited = {}, bLeads = {}, vLeads = {};
+  var push = function (m, d, r) { (m[d] || (m[d] = [])).push(r); };
+
+  S.rows.forEach(function (r) {
+    /* booked: visit-reminder tasks, one entry per lead per day */
+    var seen = {};
+    (r.fu || []).forEach(function (raw) {
+      var f = _admFuParse(raw);
+      if (!f || !f.due || String(f.kind).indexOf('visit reminder') !== 0) return;
+      var d = _admDay(f.due);
+      if (!d || seen[d]) return;
+      seen[d] = 1; push(booked, d, r); bLeads[r.id || (r.b + '|' + r.name)] = 1;
+    });
+    /* visited: the stage change into 06- Visited, as written in the log */
+    (r.cm || []).forEach(function (raw) {
+      var c = _admCmParse(raw);
+      if (!c || !c.at) return;
+      if (c.body.indexOf('[06- Visited') < 0 && c.body.indexOf('[06 - Visited') < 0) return;
+      var d = _admDay(c.at);
+      if (d) { push(visited, d, r); vLeads[r.id || (r.b + '|' + r.name)] = 1; }
+    });
+  });
+
+  _admVisCache = { sig: sig, booked: booked, visited: visited,
+    nb: Object.keys(bLeads).length, nv: Object.keys(vLeads).length };
+  return _admVisCache;
+}
+
+function _admVisitCal() {
+  var el = document.getElementById('adm-visits'); if (!el) return;
+  var S = _admSet();
+  var V = _admVisitData();
+  var mode = _admVisMode || 'booked';
+  var src = mode === 'booked' ? V.booked : V.visited;
+  var br = S.scope || _admVisBr || '';          /* page filter wins over the panel switch */
+
+  var pick = function (day, rows) {
+    var id = 'v' + (++_admVisPid);
+    _admVisPick[id] = { t: _admFmtDay(new Date(day + 'T00:00:00')) +
+        (br ? ' · ' + br : ''), rows: rows, bb: !br,
+      s: mode === 'booked' ? 'campus visits booked for this day'
+                           : 'parents logged as having visited on this day' }; return id; };
+  var on = function (day) {
+    var rows = src[day] || [];
+    return br ? rows.filter(function (r) { return r.b === br; }) : rows; };
+
+  var brs = ADM_BR_ORDER.filter(function (b) {
+    return S.rows.some(function (x) { return x.b === b; }); });
+  var h = '';
+  if (!S.scope && brs.length > 1) {
+    h += '<div class="ly-top">' +
+      '<button class="amt-b' + (br ? '' : ' on') + '" onclick="admVisBr(\'\')" aria-pressed="' +
+        (!br) + '">All branches</button>' +
+      brs.map(function (b) {
+        return '<button class="amt-b' + (br === b ? ' on' : '') + '" onclick="admVisBr(' +
+          JSON.stringify(b).replace(/"/g, '&quot;') + ')" aria-pressed="' + (br === b) + '">' +
+          _admDot(b) + ' ' + _admEsc(b) + '</button>'; }).join('') + '</div>';
+  }
+  h += '<div class="ly-top">' +
+    [['booked', 'Booked'], ['visited', 'Visited']].map(function (x) {
+      return '<button class="amt-b' + (x[0] === mode ? ' on' : '') + '" onclick="admVisMode(\'' +
+        x[0] + '\')" aria-pressed="' + (x[0] === mode) + '">' + x[1] + '</button>'; }).join('') +
+    '<span class="cap">' + (mode === 'booked'
+      ? 'Campus visits scheduled — what the front desk should expect'
+      : 'Parents who actually came, read from the stage log') + '</span></div>';
+
+  /* ── today ── */
+  var today = _admToday(), tRows = on(today);
+  var tomRows = on(_admShiftDay(1));
+  h += '<div style="border-radius:12px;padding:13px 16px;margin-bottom:14px;font-size:15px;' +
+    'line-height:1.6;background:' + (tRows.length ? 'rgba(30,79,216,.07)' : 'var(--sur)') +
+    ';border:1px solid ' + (tRows.length ? 'rgba(30,79,216,.3)' : 'var(--bor)') + '">' +
+    '<b>Today, ' + _admEsc(_admFmtDay(new Date(today + 'T00:00:00'))) + '</b> — ' +
+    (tRows.length
+      ? '<b style="font-size:17px;color:#1E4FD8">' + _admN(tRows.length) + '</b> ' +
+        (mode === 'booked' ? 'visit' + (tRows.length === 1 ? '' : 's') + ' booked'
+                           : 'parent' + (tRows.length === 1 ? '' : 's') + ' logged as visited') +
+        ' <button class="na-secbtn" onclick="admOpenVis(\'' + pick(today, tRows) +
+        '\')" style="font-weight:700">see who ›</button>'
+      : 'nothing ' + (mode === 'booked' ? 'booked' : 'logged') + ' for today' +
+        (mode === 'visited' ? ' yet' : '')) +
+    (tomRows.length ? '<span style="color:var(--txm)"> · tomorrow: <b style="color:var(--tx)">' +
+      _admN(tomRows.length) + '</b> <button class="na-secbtn" onclick="admOpenVis(\'' +
+      pick(_admShiftDay(1), tomRows) + '\')">see who ›</button></span>' : '') +
+    '</div>';
+
+  /* ── the month grid ── */
+  var base = new Date(today + 'T00:00:00');
+  base.setDate(1); base.setMonth(base.getMonth() + (_admVisMon || 0));
+  var y = base.getFullYear(), mo = base.getMonth();
+  var first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0);
+  var lead = (first.getDay() + 6) % 7;                    /* weeks start Monday */
+  var monthTotal = 0, peak = 0, cells = [];
+  for (var i = 0; i < lead; i++) cells.push(null);
+  for (var d = 1; d <= last.getDate(); d++) {
+    var key = _admDay(new Date(y, mo, d)), rows = on(key);
+    monthTotal += rows.length;
+    if (rows.length > peak) peak = rows.length;
+    cells.push({ d: d, key: key, rows: rows });
+  }
+  while (cells.length % 7) cells.push(null);
+
+  var MN = ['January','February','March','April','May','June','July','August','September',
+            'October','November','December'];
+  var col = mode === 'booked' ? '30,79,216' : '5,150,105';
+  h += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:9px">' +
+    '<button class="na-secbtn" onclick="admVisMon(-1)" aria-label="Previous month">‹</button>' +
+    '<b style="font-size:16px;min-width:165px;text-align:center">' + MN[mo] + ' ' + y + '</b>' +
+    '<button class="na-secbtn" onclick="admVisMon(1)" aria-label="Next month">›</button>' +
+    (_admVisMon ? '<button class="na-secbtn" onclick="admVisMon(0,1)">Back to this month</button>' : '') +
+    '<span style="margin-left:auto;color:var(--txm);font-size:14px">' + _admN(monthTotal) + ' ' +
+      (mode === 'booked' ? 'booked' : 'visited') + ' this month</span></div>';
+
+  h += '<div style="overflow-x:auto"><table style="width:100%;min-width:620px;border-collapse:separate;' +
+    'border-spacing:4px;table-layout:fixed"><thead><tr>' +
+    ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(function (w) {
+      return '<th style="font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;' +
+        'color:var(--txm);font-weight:700;padding-bottom:2px">' + w + '</th>'; }).join('') +
+    '</tr></thead><tbody>';
+  cells.forEach(function (c, i) {
+    if (i % 7 === 0) h += '<tr>';
+    if (!c) h += '<td></td>';
+    else {
+      var isTo = c.key === today, n = c.rows.length;
+      var a = (peak && n) ? Math.min(.30, .07 + .23 * (n / peak)) : 0;
+      var style = 'height:62px;vertical-align:top;border-radius:9px;padding:0;' +
+        'border:' + (isTo ? '2px solid rgb(' + col + ')' : '1px solid var(--bor)') + ';' +
+        'background:' + (n ? 'rgba(' + col + ',' + a.toFixed(3) + ')' : 'transparent') + ';';
+      var inner = '<div style="font-size:11.5px;color:' + (isTo ? 'rgb(' + col + ')' : 'var(--txm)') +
+          ';font-weight:' + (isTo ? 800 : 600) + ';padding:5px 7px 0;text-align:left">' + c.d +
+          (isTo ? ' · today' : '') + '</div>' +
+        (n ? '<div style="font-size:20px;font-weight:800;line-height:1.1;color:rgb(' + col +
+             ');padding:1px 7px 6px;text-align:left">' + _admN(n) + '</div>'
+           : '<div style="height:20px"></div>');
+      h += '<td style="' + style + '">' + (n
+        ? '<button class="na-secbtn" style="display:block;width:100%;height:100%;text-align:left;' +
+          'padding:0;background:transparent;border:0" onclick="admOpenVis(\'' + pick(c.key, c.rows) +
+          '\')">' + inner + '</button>'
+        : inner) + '</td>';
+    }
+    if (i % 7 === 6) h += '</tr>';
+  });
+  h += '</tbody></table></div>';
+
+  /* ── what the two figures say together ── */
+  var bTot = 0, vTot = 0, past = 0, pastB = 0;
+  Object.keys(V.booked).forEach(function (k) {
+    var r = br ? V.booked[k].filter(function (x) { return x.b === br; }) : V.booked[k];
+    bTot += r.length; if (k < today) pastB += r.length; });
+  Object.keys(V.visited).forEach(function (k) {
+    var r = br ? V.visited[k].filter(function (x) { return x.b === br; }) : V.visited[k];
+    vTot += r.length; if (k < today) past += r.length; });
+  var ahead = bTot - pastB;
+  h += '<div style="margin-top:14px;border-radius:12px;padding:13px 16px;font-size:14.5px;' +
+    'line-height:1.65;background:var(--sur);border:1px solid var(--bor)">' +
+    '<b>' + _admN(ahead) + ' visit' + (ahead === 1 ? '' : 's') + ' booked from today onward</b>' +
+    (br ? ' at ' + _admEsc(br) : ' across the group') + '. ' +
+    'Behind that, ' + _admN(pastB) + ' were booked for days already gone and ' + _admN(past) +
+    ' parents were logged as having visited. ' +
+    (pastB && past < pastB
+      ? 'Those two will never match exactly — a booking is made in advance and a visit is written ' +
+        'up afterwards, and not every parent who books turns up — but the gap is worth reading ' +
+        'per day rather than in total: a day with visits booked and none logged is either a quiet ' +
+        'day at the gate or a day nobody wrote up.'
+      : 'Click any day for the parents behind it.') +
+    '</div>' +
+    '<div class="au-note" style="margin-top:9px"><b>Where these come from.</b> The register has no ' +
+    'visit-date column, so both figures are read out of the logs. <b>Booked</b> is the visit-reminder ' +
+    'task the system raises when a counsellor schedules a campus visit; each visit raises two of them, ' +
+    'the reminder and a two-hour nudge, so they are counted once per lead per day rather than twice. ' +
+    '<b>Visited</b> is the stage change into 06- Visited as written in the Comment log, which is why ' +
+    'it stops at the day of the last export and is never shown for a future date. It is read from the ' +
+    'log and not from the Status column on purpose: Status says only where a lead stands today, so a ' +
+    'parent who visited and was then admitted no longer counts as visited, and the day they came ' +
+    'would vanish from this calendar. Every figure here opens — click a day for the parents ' +
+    'behind it, and the list is exactly what the day counted.</div>';
+
+  el.innerHTML = h;
+}
+
 function _admFollow() {
   var el = document.getElementById('adm-follow'); if (!el) return;
   var S = _admSet();
@@ -27063,6 +27285,15 @@ function _admCellOpen(P) {
 }
 function admOpenSrcCell(id) { _admCellOpen(_admSrcPick[id]); }
 function admOpenClsCell(id) { _admCellOpen(_admClsPick[id]); }
+
+/* ── the visit calendar ── */
+var _admVisMode = 'booked', _admVisBr = '', _admVisMon = 0;
+var _admVisCache = null, _admVisPick = {}, _admVisPid = 0;
+function admVisMode(m) { _admVisMode = m; _admVisPick = {}; _admVisitCal(); }
+function admVisBr(b) { _admVisBr = b; _admVisPick = {}; _admVisitCal(); }
+function admVisMon(n, reset) { _admVisMon = reset ? 0 : (_admVisMon || 0) + n;
+  _admVisPick = {}; _admVisitCal(); }
+function admOpenVis(id) { _admCellOpen(_admVisPick[id]); }
 
 /* ══════════════════════════════════════════════════════════════════════════
    MOST UNSATISFIED PARENTS — in place of "Total leads"       (19 November 2026)
@@ -28056,7 +28287,7 @@ function _admPaint() {
   _admNotes(); _admKpis(); _ambMonthStatus(); _admTrend();
   _admCompare(); _admPlanPanel(); _admYoY();
   _admFunnel(); _admSource(); _admClassPanel(); _admLeadYears(); _admPace();
-  _admWalkRank(); _admFollow(); _admHist();
+  _admWalkRank(); _admVisitCal(); _admFollow(); _admHist();
   _admModel(); _admMethod();
   _admClean();
   _admLean();                      // the prose goes last, once everything is drawn
@@ -28083,7 +28314,7 @@ function _admPaint() {
    table, chart, control or figure of its own and runs past 120 characters, so
    legends, switches and short captions stay where they are. */
 var ADM_PROSE_HOSTS = ['adm-notes', 'adm-compare', 'adm-plan', 'adm-yoy', 'adm-funnel',
-  'adm-source', 'adm-class', 'adm-pace', 'adm-follow', 'adm-hist',
+  'adm-source', 'adm-class', 'adm-pace', 'adm-visits', 'adm-follow', 'adm-hist',
   'adm-model', 'adm-clean', 'adm-trend', 'adm-month'];
 var _admNotesOn = (function () {
   try { return localStorage.getItem('pbes_adm_notes') === '1'; } catch (e) { return false; }
