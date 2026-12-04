@@ -3545,9 +3545,17 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
    panel's own and are untouched; this gives the four groups the same tinted
    bands the rest of the tab uses, so Walk-in, Digital, All sources and the
    plan read apart at a glance instead of as one wide grid. */
-#pane-adm27 #adm-compare table.cmp{border-collapse:separate;border-spacing:0;
-  border-radius:15px;overflow:hidden;box-shadow:0 2px 11px rgba(15,23,42,.08);
-  background:var(--sur)}
+/* The table keeps its own border-collapse and its own layout. An earlier
+   draft set border-collapse:separate with a rounded, clipped box, and that
+   changed how the inherited header-freeze renders: this table has TWO header
+   rows and the freeze pins both at the same offset, so they stacked on each
+   other and the data scrolled between them. Nothing structural is set here
+   any more — colour only. */
+#pane-adm27 #adm-compare table.cmp{box-shadow:0 2px 11px rgba(15,23,42,.08);
+  border-radius:14px;background:var(--sur)}
+/* six rows need no frozen header, and the freeze is what overlapped them */
+#pane-adm27 #adm-compare table.cmp > thead > tr > th,
+#pane-adm27 #adm-compare table.cmp > thead > tr > td{position:static;top:auto;z-index:auto}
 #pane-adm27 #adm-compare table.cmp thead tr:first-child th{font-size:11px;letter-spacing:.07em;
   font-weight:800;padding:9px 10px;text-align:center}
 #pane-adm27 #adm-compare table.cmp thead tr:first-child th.gw{
@@ -3579,7 +3587,14 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 #pane-adm27 #adm-compare table.cmp tbody tr:last-child td{border-bottom:0}
 #pane-adm27 #adm-compare table.cmp .pl-sub{display:block;font-size:9.5px;font-weight:600;
   opacity:.72;letter-spacing:.04em}
-#pane-adm27 #adm-compare table.cmp tfoot td{background:linear-gradient(90deg,#1B3A7A,#2C5BB5);
+/* td.gw/.gd/.gt carry a class and outrank a bare tfoot td, so the footer was
+   keeping the pale group tint under white text and reading as blank */
+#pane-adm27 #adm-compare table.cmp tfoot td,
+#pane-adm27 #adm-compare table.cmp tfoot td.gw,
+#pane-adm27 #adm-compare table.cmp tfoot td.gd,
+#pane-adm27 #adm-compare table.cmp tfoot td.gt,
+#pane-adm27 #adm-compare table.cmp tfoot td.g0{
+  background-color:#1B3A7A;background-image:linear-gradient(90deg,#1B3A7A,#2C5BB5);
   color:#fff!important;border:0;font-weight:800}
 #pane-adm27 #adm-compare table.cmp tfoot td *{color:#fff!important}
 #adm-compare .bp-note{margin-top:11px;font-size:13px;line-height:1.6;color:#64748B;padding:0 3px}
