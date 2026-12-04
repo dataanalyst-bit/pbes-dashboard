@@ -4916,16 +4916,7 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
         <div id="adm-plan"></div>
       </div>
 
-      <div class="au-sec">
-        <h3>👥 Counsellor performance, branch by branch</h3>
-        <div class="sub">Every lead in this season carries the name of the counsellor holding it, so this is
-          the one place the work can be read per person. Tap a branch for its counsellors. <b>Admitted per
-          100</b> is the column that matters: a counsellor holding two hundred leads and converting six per
-          hundred is doing less for the school than one holding sixty and converting fifteen. The two
-          columns beside it say why — how many of their leads nobody has reached yet, and how many
-          call tasks they are carrying past their due date.</div>
-        <div id="adm-couns"></div>
-      </div>
+      
 
       <div class="au-sec">
         <h3>📣 What each source is actually worth</h3>
@@ -25591,171 +25582,7 @@ function admOpenWRank(id) {
     _admEnqTable(rows, false));
 }
 
-function _admCouns() {
-  var el = document.getElementById('adm-couns'); if (!el) return;
-  var S = _admSet();
-  if (!S.rows.length) { el.innerHTML = '<div class="au-empty">No leads in this scope.</div>'; return; }
-  var named = S.rows.filter(function (r) { return String(r.owner || '').trim(); });
-  if (!named.length) {
-    el.innerHTML = '<div class="au-empty">No lead in this scope names a counsellor. The export has to ' +
-      'carry the <b>Counsellor</b> column for this panel to have anything to report.</div>';
-    return;
-  }
-  var FU = _admFollowUps();
-  var fuBy = {};
-  FU.forEach(function (f) {
-    (fuBy['c|' + f.br + '|' + _admCKey(f.c)] = fuBy['c|' + f.br + '|' + _admCKey(f.c)] || []).push(f);
-    (fuBy['b|' + f.br] = fuBy['b|' + f.br] || []).push(f);
-  });
-  var brs = _admBranches(S).filter(function (b) {
-    return S.rows.some(function (r) { return r.b === b; }); });
-  var pid = 0; _admCPick = {};
-  var pick = function (t, sub, rows) {
-    var id = 'c' + (++pid); _admCPick[id] = { t: t, s: sub, rows: rows }; return id; };
 
-  var G = _admCStats(S.rows, FU);
-  var col = function (v, good, ok) {
-    return v == null ? 'var(--txm)' : v >= good ? '#047857' : v >= ok ? '#1E4FD8' :
-           v > 0 ? '#D97706' : '#DC2626';
-  };
-  var body = '';
-  var row = function (o, depth) {
-    var pad = depth * 20, x = o.s;
-    var head = o.key
-      ? '<button class="na-secbtn" onclick="admTog(' + JSON.stringify(o.key).replace(/"/g, '&quot;') +
-        ')" style="font-weight:' + (depth ? '600' : '700') + '">' +
-        (_admOpen[o.key] ? '▾ ' : '▸ ') + _admEsc(o.lab) + '</button>'
-      : '<span style="font-weight:' + (depth ? '500' : '700') + '">' + _admEsc(o.lab) + '</span>';
-    var thin = x.w < ADM_CMIN_W;
-    body += '<tr' + (depth ? ' style="background:var(--pl)"' : '') + '>' +
-      '<td style="padding-left:' + (9 + pad) + 'px">' + head + '</td>' +
-      '<td class="n" style="font-weight:700">' + _admN(x.n) + '</td>' +
-      '<td class="n" style="color:var(--txm)">' + x.age + 'd</td>' +
-      /* ── effort ── */
-      '<td class="n" style="font-weight:800;color:' + (x.unPct >= 40 ? '#DC2626' : x.unPct >= 20 ? '#D97706' : 'var(--txm)') + '">' +
-        _admN(x.unreached) + '<span style="font-weight:600;font-size:.82em;color:var(--txm)"> ' +
-        x.unPct.toFixed(0) + '%</span></td>' +
-      '<td class="n" style="font-weight:800;color:' + (x.wk ? '#047857' : 'var(--txl)') + '">' +
-        (x.wk ? _admN(x.wk) + '<span style="font-weight:600;font-size:.82em;color:var(--txm)"> ' +
-          x.wkPct.toFixed(0) + '%</span>' : '·') + '</td>' +
-      '<td class="n" style="font-weight:700;color:' + (x.fuOver ? '#DC2626' : 'var(--txm)') + '">' +
-        (x.fu ? _admN(x.fuOver) : '–') + '</td>' +
-      '<td class="n" style="color:var(--txm)">' +
-        (x.fuPct == null ? '–' : x.fuPct.toFixed(0) + '%') + '</td>' +
-      /* ── outcome, walk-in ── */
-      '<td class="n" style="color:var(--txm);border-left:1px solid var(--bor)">' + _admN(x.w) + '</td>' +
-      '<td class="n" style="font-weight:800">' + _admN(x.wWon) + '</td>' +
-      '<td class="n" style="font-weight:800;color:' + (thin ? 'var(--txl)' : col(x.wRate, 40, 25)) + '">' +
-        (x.wRate == null ? '–' : x.wRate.toFixed(0) + (thin ? '*' : '')) + '</td>' +
-      /* ── outcome, digital ── */
-      '<td class="n" style="color:var(--txm);border-left:1px solid var(--bor)">' + _admN(x.d) + '</td>' +
-      '<td class="n" style="font-weight:700;color:' + col(x.dVisitRate, 12, 6) + '">' +
-        _admN(x.dVisit) + '<span style="font-weight:600;font-size:.82em;color:var(--txm)"> ' +
-        (x.dVisitRate == null ? '' : x.dVisitRate.toFixed(0) + '%') + '</span></td>' +
-      '<td class="n" style="font-weight:700">' + _admN(x.dWon) + '</td>' +
-      '<td class="n"><button class="na-secbtn" onclick="admOpenC(\'' +
-        pick(o.lab, _admN(x.n) + ' leads · ' + x.won + ' admitted', x.rows) +
-        '\')" style="color:var(--p);font-weight:700;white-space:nowrap">view ›</button></td></tr>';
-  };
-
-  var people = [];
-  brs.map(function (b) {
-    var rows = S.rows.filter(function (r) { return r.b === b; });
-    return { lab: b, key: 'couns|' + b, b: b, rows: rows,
-             s: _admCStats(rows, fuBy['b|' + b] || []) };
-  }).sort(function (p, q) { return (q.s.wRate || 0) - (p.s.wRate || 0); })
-    .forEach(function (B) {
-      row(B, 0);
-      var by = {}, order = [];
-      B.rows.forEach(function (r) {
-        var n = _admCName(r), k = _admCKey(n);
-        if (!by[k]) { by[k] = { lab: n, rows: [] }; order.push(k); }
-        by[k].rows.push(r);
-      });
-      var kids = order.map(function (k) {
-        var st = _admCStats(by[k].rows, fuBy['c|' + B.b + '|' + k] || []);
-        if (by[k].lab !== '(not assigned)' && st.n >= 25) people.push({ b: B.b, nm: by[k].lab, s: st });
-        return { lab: by[k].lab, key: '', s: st };
-      }).sort(function (p, q) {
-        var a = p.s.w >= ADM_CMIN_W ? p.s.wRate : -1, b2 = q.s.w >= ADM_CMIN_W ? q.s.wRate : -1;
-        return b2 - a || q.s.n - p.s.n; });
-      if (!_admOpen[B.key]) return;
-      kids.forEach(function (K) { row(K, 1); });
-      if (!kids.length)
-        body += '<tr style="background:var(--pl)"><td colspan="12" style="padding-left:29px;' +
-          'color:var(--txm)">No lead at this branch names a counsellor.</td></tr>';
-    });
-
-  var h = '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:1120px"><thead>' +
-    '<tr><th rowspan="2" style="vertical-align:bottom">Branch · counsellor</th>' +
-    '<th rowspan="2" class="n" style="vertical-align:bottom">Leads</th>' +
-    '<th rowspan="2" class="n" style="vertical-align:bottom" title="Average age of the leads held">Age</th>' +
-    '<th colspan="4" style="text-align:center;border-bottom:1px solid var(--bor)">Effort · theirs</th>' +
-    '<th colspan="3" style="text-align:center;border-left:1px solid var(--bor);border-bottom:1px solid var(--bor)">' +
-      'Walk-in leads</th>' +
-    '<th colspan="3" style="text-align:center;border-left:1px solid var(--bor);border-bottom:1px solid var(--bor)">' +
-      'Digital leads</th>' +
-    '<th rowspan="2" class="n">&nbsp;</th></tr>' +
-    '<tr><th class="n" title="Still at new or could not connect">Unreached</th>' +
-    '<th class="n" title="Leads this person wrote a note on, moved a stage on, or completed a ' +
-      'task against in the last seven days — read from the Comment and Follow-up columns">Worked · 7d</th>' +
-    '<th class="n" title="Call and visit tasks past their due date and still open">Overdue</th>' +
-    '<th class="n" title="Human follow-up tasks completed, of those raised">Tasks done</th>' +
-    '<th class="n" style="border-left:1px solid var(--bor)">Leads</th>' +
-    '<th class="n">Admitted</th><th class="n" title="Admissions per 100 walk-in leads">Per 100</th>' +
-    '<th class="n" style="border-left:1px solid var(--bor)">Leads</th>' +
-    '<th class="n" title="Reached a booked visit, a visit, an application or an admission">To campus</th>' +
-    '<th class="n">Admitted</th></tr></thead><tbody>' + body + '</tbody></table></div>';
-
-  /* ── the reading ── */
-  var wRate = G.w ? 100 * G.wWon / G.w : 0, dRate = G.d ? 100 * G.dWon / G.d : 0;
-  h += '<div style="margin-top:13px;border-radius:12px;padding:13px 16px;background:#FFFBEB;' +
-    'border:1px solid #FDE68A;font-size:14.5px;line-height:1.65;color:#1F2937">' +
-    '<b>Do not rank these people on overall conversion — it ranks who was given the walk-ins.</b> ' +
-    'In this scope a walk-in converts at <b>' + wRate.toFixed(1) + ' per 100</b> and a digital lead at ' +
-    '<b>' + dRate.toFixed(1) + '</b>: ' + _admN(G.wWon) + ' of the season’s ' + _admN(G.won) +
-    ' admissions came from ' + _admN(G.w) + ' walk-ins, and ' + _admN(G.dWon) + ' from ' +
-    _admN(G.d) + ' digital leads. A counsellor handed no walk-ins cannot show a rate, however well ' +
-    'they work. So the table keeps the two apart, and <b>Effort</b> — which is theirs whatever ' +
-    'they were given — sits in its own block on the left.' +
-    '<br><br><b>For digital leads the column that matters is "To campus", not "Admitted".</b> ' +
-    'Admissions happen within a week of the parent being on the campus, so a digital lead’s whole ' +
-    'job is to produce a visit. Across this scope ' + _admN(G.dVisit) + ' of ' + _admN(G.d) +
-    ' digital leads got that far — ' + (G.dVisitRate == null ? '–' : G.dVisitRate.toFixed(1) + '%') +
-    '. That is the number to manage, and it is the one that would move the season.</div>';
-
-  if (people.length >= 2) {
-    var ranked = people.filter(function (x) { return x.s.w >= ADM_CMIN_W; })
-                       .sort(function (p, q) { return q.s.wRate - p.s.wRate; });
-    var byEffort = people.slice().sort(function (p, q) { return q.s.unPct - p.s.unPct; });
-    var worst = byEffort[0], best = byEffort[byEffort.length - 1];
-    var late = people.slice().sort(function (p, q) { return q.s.fuOver - p.s.fuOver; })[0];
-    h += '<div style="margin-top:10px;border-radius:12px;padding:13px 16px;background:var(--sur);' +
-      'border:1px solid var(--bor);font-size:14.5px;line-height:1.65">' +
-      (ranked.length >= 2
-        ? '<b>On walk-ins, where the comparison is fair, there is still real spread.</b> ' +
-          _admEsc(ranked[0].nm) + ' at ' + _admEsc(ranked[0].b) + ' converts <b style="color:#047857">' +
-          ranked[0].s.wRate.toFixed(0) + ' per 100</b> of ' + _admN(ranked[0].s.w) + ' walk-ins; ' +
-          _admEsc(ranked[ranked.length - 1].nm) + ' at ' + _admEsc(ranked[ranked.length - 1].b) +
-          ' converts <b style="color:#D97706">' + ranked[ranked.length - 1].s.wRate.toFixed(0) +
-          '</b> of ' + _admN(ranked[ranked.length - 1].s.w) + '. That gap is worth asking about, ' +
-          'because it is not explained by what they were handed.<br><br>'
-        : '') +
-      '<b>On effort, which is nobody else’s doing:</b> ' + _admEsc(worst.nm) + ' at ' +
-      _admEsc(worst.b) + ' has <b style="color:#DC2626">' + _admN(worst.s.unreached) + ' of ' +
-      _admN(worst.s.n) + ' leads (' + worst.s.unPct.toFixed(0) + '%) that nobody has reached</b>, ' +
-      'against ' + _admEsc(best.nm) + ' at ' + best.s.unPct.toFixed(0) + '%. Every one of those was ' +
-      'already paid for.' +
-      (late && late.s.fuOver >= 10
-        ? ' ' + _admEsc(late.nm) + ' is carrying ' + _admN(late.s.fuOver) +
-          ' follow-up tasks past their due date — the panel below breaks those down by day.'
-        : '') +
-      '<br><br><b style="color:var(--txm)">An asterisk marks a rate on fewer than ' + ADM_CMIN_W +
-      ' walk-ins</b>, which is not yet evidence of anything. Every lead in this file arrived within ' +
-      'the last few weeks, so read the rates with the age column beside them.</div>';
-  }
-  el.innerHTML = h;
-}
 
 /* ══ FOLLOW-UPS ═══════════════════════════════════════════════════════════ */
 var _admFPick = {};
@@ -26540,362 +26367,202 @@ function _admFWindows() {
 function _admFollow() {
   var el = document.getElementById('adm-follow'); if (!el) return;
   var S = _admSet();
-  var FU = _admFollowUps();
-  if (!FU.length) {
-    el.innerHTML = '<div class="au-empty">No lead in this scope carries a follow-up task. The export ' +
-      'has to carry the <b>Follow-up 1–10</b> columns for this panel to have anything to report.</div>';
+
+  /* ══ THE FOLLOW-UP BOOK, REBUILT ══ (4 December 2026)
+     This panel had eighteen columns across four header groups, and the figures
+     in them were counted over three different populations: "Leads worked" over
+     every lead including closed ones, "Next follow-up" over open leads only,
+     and "Follow-up tasks" over tasks rather than leads. Three denominators
+     under one heading is why the numbers would not tie up when a cell was
+     clicked — the cell and the list were right, the reader was comparing them
+     against the wrong total.
+
+     It now counts ONE population, LEADS, in ONE scope: the seven stages a
+     counsellor still follows up — 01 Untouched, 02 Not Connected, 03 Followup,
+     04 Interested, 05 Visit Scheduled, 06 Visited, 07 Application Done. Lost,
+     Not Interested and Admitted are finished with and owe nobody a call.
+
+     Every cell is filtered from the same per-lead state, worked out once in
+     stateOf() below and held on the row, and the list behind a click IS the
+     array that was counted — not a second filter written to match. So a count
+     and its drill-down cannot drift apart.
+
+     The four owed columns are exclusive and add up to Open leads:
+       Untouched + Overdue + Planned + (nothing booked) = Open leads
+     Tomorrow and Next 2–3 days are subsets of Planned, marked as such in the
+     header, so nobody adds them in twice. */
+
+  var today = _admToday(), yest = _admShiftDay(-1);
+  var tom = _admShiftDay(1), d2 = _admShiftDay(2), d3 = _admShiftDay(3);
+  var wkA = _admShiftDay(-7), wkB = _admShiftDay(-1);
+
+  var openRows = S.rows.filter(_admFollowable);
+  if (!openRows.length) {
+    el.innerHTML = '<div class="au-empty">No lead in this scope is on one of the seven stages a ' +
+      'counsellor follows up.</div>';
     return;
   }
-  var W = _admFWindows();
+
+  /* one state per lead, computed once */
+  var stateOf = function (r) {
+    if (r.__fs) return r.__fs;
+    var out;
+    if (_admUntouched(r)) out = { k: 'untouched', day: '' };
+    else {
+      var n = _admNextStep(r);
+      var day = (n && n.day) ? n.day : '';
+      if (!day) out = { k: 'none', day: '' };
+      else if (day < today) out = { k: 'overdue', day: day };
+      else out = { k: 'planned', day: day };
+    }
+    try { r.__fs = out; } catch (e) {}
+    return out;
+  };
+  var workedIn = function (r, a, b) {
+    var d = _admTouchDays(r);
+    for (var i = 0; i < d.length; i++) if (d[i] >= a && d[i] <= b) return true;
+    return false;
+  };
+
+  var COLS = [
+    { k: 'wtoday', lab: 'Today', grp: 'Worked', col: '#047857',
+      note: 'a note written, a stage changed or a follow-up ticked against this lead today',
+      sel: function (rows) { return rows.filter(function (r) { return workedIn(r, today, today); }); } },
+    { k: 'wyest', lab: 'Yesterday', grp: 'Worked', col: '#047857',
+      note: 'the same, for yesterday',
+      sel: function (rows) { return rows.filter(function (r) { return workedIn(r, yest, yest); }); } },
+    { k: 'wweek', lab: 'Last 7 days', grp: 'Worked', col: '#047857',
+      note: 'worked at least once in the seven days to yesterday. A lead worked three times counts ' +
+            'once — this counts leads, not keystrokes',
+      sel: function (rows) { return rows.filter(function (r) { return workedIn(r, wkA, wkB); }); } },
+
+    { k: 'untouched', lab: 'Untouched', grp: 'Owed now', col: '#B91C1C', first: 1,
+      note: 'nobody has acted on this lead at all — still at stage 01, nothing in either log, ' +
+            'no follow-up booked',
+      sel: function (rows) { return rows.filter(function (r) { return stateOf(r).k === 'untouched'; }); } },
+    { k: 'overdue', lab: 'Overdue', grp: 'Owed now', col: '#DC2626',
+      note: 'the next follow-up date has passed and the lead has not been worked since. A lead ' +
+            'touched on or after that date is not counted here — the counsellor has moved past it',
+      sel: function (rows) { return rows.filter(function (r) { return stateOf(r).k === 'overdue'; }); } },
+
+    { k: 'tom', lab: 'Tomorrow', grp: 'Booked ahead', col: '#1E4FD8', first: 1,
+      note: 'the next follow-up falls on tomorrow’s date exactly',
+      sel: function (rows) { return rows.filter(function (r) {
+        var s = stateOf(r); return s.k === 'planned' && s.day === tom; }); } },
+    { k: 'd23', lab: 'Next 2–3 days', grp: 'Booked ahead', col: '#6366F1',
+      note: 'the next follow-up falls on either of the two days after tomorrow',
+      sel: function (rows) { return rows.filter(function (r) {
+        var s = stateOf(r); return s.k === 'planned' && (s.day === d2 || s.day === d3); }); } },
+    { k: 'plan', lab: 'Planned, total', grp: 'Booked ahead', col: '#0D9488',
+      note: 'every lead with a follow-up booked for today or any day after it. Tomorrow and ' +
+            'Next 2–3 days are inside this figure, not additional to it',
+      sel: function (rows) { return rows.filter(function (r) { return stateOf(r).k === 'planned'; }); } }
+  ];
+
   var pid = 0; _admFPick = {};
-  var pick = function (t, sub, list) {
-    var id = 'f' + (++pid); _admFPick[id] = { t: t, s: sub, list: list }; return id; };
   var pickL = function (t, sub, rows) {
     var id = 'l' + (++pid); _admFPick[id] = { t: t, s: sub, leads: rows }; return id; };
 
-  /* ── THE TWO MOVEMENT WINDOWS ──
-     Counted in LEADS, not tasks, which is why they sit apart from the rest
-     both here and in the table below. */
-  var today = _admToday(), yest = _admShiftDay(-1), wkA = _admShiftDay(-7), wkB = _admShiftDay(-1);
-  var openRows = S.rows.filter(_admFollowable);
-  var FIT = _admFitFollow(openRows);
-  var MV = [
-    { k: 'wtoday', lab: 'Worked today', col: '#047857',
-      note: 'a note, a stage change or a task completed today',
-      sel: function (rows) { return _admMoved(rows, today, today); } },
-    /* yesterday earns a column of its own: this report is read first thing in
-       the morning, when today is still nearly empty and the only fair measure
-       of a working day is the one that has finished */
-    { k: 'wyest', lab: 'Worked yesterday', col: '#047857',
-      note: 'the same, for yesterday — the last full working day',
-      sel: function (rows) { return _admMoved(rows, yest, yest); } },
-    { k: 'wweek', lab: 'Worked last 7 days', col: '#047857',
-      note: 'worked in the seven days to yesterday',
-      sel: function (rows) { return _admMoved(rows, wkA, wkB); } }
-  ];
-
-  /* ── WHAT IS OWED NEXT, per lead rather than per task ──
-     The task windows below count TASKS, and only the 214 open leads carrying
-     one. These count LEADS, across all of them, on the next date
-     _admNextStep can recover from either log. Two different units, so they
-     keep their own column group. */
-  /* ── A COLUMN GROUP THAT ADDS UP (16 November 2026) ──
-     Management asked whether these columns should sum to Open leads. They
-     should, and two things stopped them.
-
-     A lead whose next step is booked for a day AFTER today was in none of the
-     columns: not today, not overdue, and not "no next step" either. On the 16
-     November export that was 8 leads, plus 5 more carrying an event with no
-     readable date, so 13 of 786 simply vanished from the group. "Later" now
-     holds the future ones and "No next step" holds anything with no usable
-     day at all. The four together are an exact partition of the open book:
-     every open lead sits in one of them and in only one.
-
-     Untouched and At risk are NOT slices of that partition — they cut across
-     it. Every untouched lead also has no next step, and a lead at risk can be
-     in any of the four. Adding them to the others double-counts, so they sit
-     in their own group headed "Of which", which is the honest shape rather
-     than a footnote nobody reads. */
-  /* ── SIX STATES, AND EVERY OPEN LEAD IS IN EXACTLY ONE (16 November 2026) ──
-     Open leads = Untouched + Overdue + Today pending + Today done + Later +
-                  Not scheduled
-
-     The chain is tested in that order and the first match wins, so no lead is
-     counted twice and none is left out. Order is by how bad the state is, not
-     by the calendar:
-
-       Untouched      nobody has acted at all — the worst state there is, so it
-                      is taken out first and never appears in another column.
-       Overdue        a follow-up date has passed with the task still open. A
-                      lead that is overdue AND also has something due today is
-                      counted here, because the older miss is the real problem;
-                      the Worked today column beside this group shows whether
-                      somebody has since picked it up.
-       Today pending  a task falls due today and is not ticked.
-       Today done     a task fell due today and has been ticked.
-       Later          the next follow-up is booked for a day after today.
-       Not scheduled  worked at least once, but no follow-up date exists at
-                      all. Nothing has lapsed, because nothing was ever set
-                      — which is why it cannot be read as overdue, and why it
-                      gets a column of its own rather than being folded away. */
-  var _fuDay = function (r, wantDone) {
-    var hit = false;
-    (r.fu || []).forEach(function (raw) {
-      var f = _admFuParse(raw);
-      if (!f || f.auto) return;
-      if (_admDay(f.due) !== today) return;
-      if (wantDone ? !!f.done : !f.done) hit = true;
-    });
-    return hit;
-  };
-  var _nsState = function (r) {
-    if (_admUntouched(r)) return 'untouched';
-    var n = _admNextStep(r);
-    if (n && n.day && n.day < today) return 'overdue';
-    if (_fuDay(r, false)) return 'todo';
-    if (_fuDay(r, true)) return 'done';
-    if (n && n.day && n.day === today) return 'todo';
-    if (n && n.day && n.day > today) return 'later';
-    return 'unsched';
-  };
-  var _nsIs = function (k) { return function (rows) {
-    return rows.filter(function (r) { return _nsState(r) === k; }); }; };
-  var NS = [
-    { k: 'nsuntouched', lab: 'Untouched', col: '#B91C1C',
-      note: 'nobody has acted on this lead at all — still at stage 01, nothing written in either ' +
-            'log, and no follow-up task booked',
-      sel: _nsIs('untouched') },
-    { k: 'nslate', lab: 'Overdue', col: '#DC2626',
-      note: 'a follow-up date has passed with the task still open',
-      sel: _nsIs('overdue') },
-    { k: 'nsdue', lab: 'Today pending', col: '#1E4FD8',
-      note: 'a follow-up falls due today and has not been ticked',
-      sel: _nsIs('todo') },
-    { k: 'nsdone', lab: 'Today done', col: '#059669',
-      note: 'a follow-up fell due today and has been ticked',
-      sel: _nsIs('done') },
-    { k: 'nslater', lab: 'Later', col: '#0D9488',
-      note: 'booked for a day after today — nothing is owed on it yet',
-      sel: _nsIs('later') },
-    { k: 'nsnone', lab: 'Not scheduled', col: '#B45309',
-      note: 'worked at least once, but no follow-up date exists at all. Nothing has lapsed ' +
-            'because nothing was ever set, which is why it is not counted as overdue',
-      sel: _nsIs('unsched') }
-  ];
-  /* subsets, not slices: these cut across the six columns above */
-  var NSX = [
-    { k: 'nswork', lab: 'Worked today', col: '#059669',
-      note: 'a person wrote a comment or ticked a follow-up against this lead TODAY. Open leads ' +
-            'only, unlike the "Leads worked" group on the left, which counts closed ones too. ' +
-            'It overlaps every column to the left: a lead can be overdue and still have been ' +
-            'picked up this morning',
-      sel: function (rows) { return rows.filter(function (r) {
-        if (_admTouchDays(r).indexOf(today) >= 0) return true;
-        var hit = false;
-        (r.fu || []).forEach(function (raw) {
-          var f = _admFuParse(raw);
-          if (f && !f.auto && f.done && _admDay(f.done) === today) hit = true; });
-        return hit; }); } },
-    /* measured rather than ruled on — see _admFitFollow */
-    { k: 'nsrisk', lab: 'At risk of being dropped', col: '#7C3AED', why: 1,
-      note: 'fitted chance a person touches this lead in the next three days is under ' +
-            Math.round(ADM_RISK_CUT * 100) + '% — click any figure for the reason, lead by lead. ' +
-            'A lead at risk can sit in any of the six columns to the left',
-      sel: function (rows) { return rows.filter(function (r) {
-        var p = _admDropRisk(r, FIT); return p !== null && p < ADM_RISK_CUT; }); } }
-  ];
-
-  /* NO TILES (7 November 2026). The panel opened on twelve of them and every
-     one repeated a column of the table underneath, so the same twelve numbers
-     were printed twice and the table — the only place the figures break
-     down by branch and counsellor — started below the fold. The tiles are
-     gone and the group totals they carried have moved into the table's own
-     foot, where they sit against the branches that make them up. */
-  var h = '';
-
-  /* ── BRANCH → COUNSELLOR, over both units ──
-     Every branch and counsellor who holds a LEAD appears, not only those who
-     happen to carry a task: a counsellor moving leads without raising tasks
-     was invisible in the old table, which is the same bug in another place. */
-  var byBr = {}, brOrder = [];
-  var slot = function (br, c) {
-    if (!byBr[br]) { byBr[br] = { n: br, all: [], rows: [], open: [], c: {}, order: [] }; brOrder.push(br); }
-    var B = byBr[br];
-    var k = _admCKey(c);
-    if (!B.c[k]) { B.c[k] = { n: c, all: [], rows: [], open: [] }; B.order.push(k); }
-    return { B: B, C: B.c[k] };
-  };
-  /* rows is every lead, which the worked columns read; open is the book still
-     owed a follow-up, which the Leads column and the task columns read */
-  S.rows.forEach(function (r) {
-    var x = slot(r.b, _admCName(r));
-    x.B.rows.push(r); x.C.rows.push(r);
-    if (_admFollowable(r)) { x.B.open.push(r); x.C.open.push(r); }
-  });
-  FU.forEach(function (f) {
-    var x = slot(f.br, f.c); x.B.all.push(f); x.C.all.push(f);
-  });
-  var cell = function (list, w, lab) {
-    var n = list.filter(w.f).length;
-    var id = n ? pick(lab + ' · ' + w.lab, w.note, list.filter(w.f)) : '';
-    return '<td class="n">' + (n
-      ? '<button class="na-secbtn" onclick="admOpenF(\'' + id + '\')" style="font-weight:800;color:' +
-        w.col + '">' + _admN(n) + '</button>'
-      : '<span style="color:var(--txl)">·</span>') + '</td>';
-  };
-  /* the lead count and the task count open too — every figure on this panel
-     leads to the names behind it */
-  var lcell = function (rows, lab, note) {
+  var lcell = function (rows, lab, note, first) {
     var id = rows.length ? pickL(lab, note, rows) : '';
-    return '<td class="n">' + (rows.length
-      ? '<button class="na-secbtn" onclick="admOpenF(\'' + id + '\')" style="color:var(--txm)">' +
-        _admN(rows.length) + '</button>'
-      : '<span style="color:var(--txl)">·</span>') + '</td>';
+    return '<td class="n"' + (first ? ' style="border-left:1px solid var(--bor)"' : '') + '>' +
+      (rows.length
+        ? '<button class="na-secbtn" onclick="admOpenF(\'' + id + '\')" style="font-weight:800">' +
+          _admN(rows.length) + '</button>'
+        : '<span style="color:var(--txl)">·</span>') + '</td>';
   };
-  var tcell = function (list, lab, note) {
-    var id = list.length ? pick(lab, note, list) : '';
-    return '<td class="n" style="border-left:1px solid var(--bor)">' + (list.length
-      ? '<button class="na-secbtn" onclick="admOpenF(\'' + id + '\')" style="color:var(--txm)">' +
-        _admN(list.length) + '</button>'
-      : '<span style="color:var(--txl)">·</span>') + '</td>';
+  var ccell = function (rows, w, lab) {
+    /* the very array that was counted is the array handed to the drill-down */
+    var sel = w.sel(rows);
+    var id = sel.length ? pickL(lab + ' · ' + w.lab, w.note, sel) : '';
+    return '<td class="n"' + (w.first ? ' style="border-left:1px solid var(--bor)"' : '') + '>' +
+      (sel.length
+        ? '<button class="na-secbtn" onclick="admOpenF(\'' + id + '\')" style="font-weight:800;color:' +
+          w.col + '">' + _admN(sel.length) + '</button>'
+        : '<span style="color:var(--txl)">·</span>') + '</td>';
   };
-  var mcell = function (rows, w, lab, first) {
-    var sel = w.sel(rows), n = sel.length;
-    var id = n ? pickL(lab + ' · ' + w.lab, w.note, sel) : '';
-    /* the at-risk column opens the reason view; every other column opens the
-       plain lead list, because for those the column heading IS the reason */
-    var fn = w.why ? 'admOpenRisk' : 'admOpenF';
-    return '<td class="n"' + (first ? ' style="border-left:1px solid var(--bor)"' : '') + '>' + (n
-      ? '<button class="na-secbtn" onclick="' + fn + '(\'' + id + '\')" style="font-weight:800;color:' +
-        w.col + '"' + (w.why ? ' title="Click for why each one is at risk"' : '') + '>' +
-        _admN(n) + '</button>'
-      : '<span style="color:var(--txl)">·</span>') + '</td>';
+
+  var byBr = {}, brOrder = [];
+  openRows.forEach(function (r) {
+    var b = r.b;
+    if (!byBr[b]) { byBr[b] = { n: b, open: [], c: {}, order: [] }; brOrder.push(b); }
+    byBr[b].open.push(r);
+    var k = _admCKey(_admCName(r));
+    if (!byBr[b].c[k]) { byBr[b].c[k] = { n: _admCName(r), open: [] }; byBr[b].order.push(k); }
+    byBr[b].c[k].open.push(r);
+  });
+
+  var rowFor = function (nameCell, rows, lab, shade) {
+    return '<tr' + (shade ? ' style="background:var(--pl)"' : '') + '>' + nameCell +
+      lcell(rows, lab + ' · open leads', 'leads on one of the seven stages a counsellor follows up') +
+      COLS.map(function (w) { return ccell(rows, w, lab); }).join('') + '</tr>';
   };
+
   var body = '';
-  brOrder.sort(function (a, b) { return byBr[b].all.length - byBr[a].all.length; })
+  brOrder.sort(function (a, b) { return byBr[b].open.length - byBr[a].open.length; })
     .forEach(function (bn) {
       var B = byBr[bn], key = 'follow|' + bn;
-      body += '<tr><td><button class="na-secbtn" onclick="admTog(' +
+      body += rowFor('<td><button class="na-secbtn" onclick="admTog(' +
         JSON.stringify(key).replace(/"/g, '&quot;') + ')" style="font-weight:700">' +
-        (_admOpen[key] ? '▾ ' : '▸ ') + _admEsc(bn) + '</button></td>' +
-        lcell(B.open, bn + ' · open leads', 'still on one of the seven stages') +
-        MV.map(function (w, i) { return mcell(B.rows, w, bn, i === 0); }).join('') +
-        NS.map(function (w, i) { return mcell(B.open, w, bn, i === 0); }).join('') +
-        NSX.map(function (w, i) { return mcell(B.open, w, bn, i === 0); }).join('') +
-        tcell(B.all, bn + ' · tasks raised', 'every human follow-up task on an open lead') +
-        W.map(function (w) { return cell(B.all, w, bn); }).join('') + '</tr>';
+        (_admOpen[key] ? '▾ ' : '▸ ') + _admEsc(bn) + '</button></td>', B.open, bn, 0);
       if (!_admOpen[key]) return;
-      B.order.sort(function (x, y) { return B.c[y].all.length - B.c[x].all.length; })
+      B.order.sort(function (x, y) { return B.c[y].open.length - B.c[x].open.length; })
         .forEach(function (k) {
           var C = B.c[k];
-          body += '<tr style="background:var(--pl)"><td style="padding-left:31px;color:var(--txm)">' +
-            _admEsc(C.n) + '</td>' +
-            lcell(C.open, bn + ' · ' + C.n + ' · open leads', 'still on one of the seven stages') +
-            MV.map(function (w, i) { return mcell(C.rows, w, bn + ' · ' + C.n, i === 0); }).join('') +
-            NS.map(function (w, i) { return mcell(C.open, w, bn + ' · ' + C.n, i === 0); }).join('') +
-            NSX.map(function (w, i) { return mcell(C.open, w, bn + ' · ' + C.n, i === 0); }).join('') +
-            tcell(C.all, bn + ' · ' + C.n + ' · tasks raised', 'every human follow-up task') +
-            W.map(function (w) { return cell(C.all, w, bn + ' · ' + C.n); }).join('') + '</tr>';
+          body += rowFor('<td style="padding-left:31px;color:var(--txm)">' + _admEsc(C.n) + '</td>',
+            C.open, bn + ' · ' + C.n, 1);
         });
     });
-  h += '<div style="overflow-x:auto;margin-top:14px"><table class="au-tbl" style="min-width:1020px">' +
-    '<thead><tr><th rowspan="2" style="vertical-align:bottom">Branch · counsellor</th>' +
-    '<th rowspan="2" class="n" style="vertical-align:bottom" title="Leads still on one of the seven ' +
-      'stages a counsellor follows up — Lost, Not Interested and Admitted are left out">Open leads</th>' +
-    '<th colspan="' + MV.length + '" style="text-align:center;border-left:1px solid var(--bor);' +
-      'border-bottom:1px solid var(--bor)">Leads worked · from the logs ' +
-      '<span style="font-weight:600;opacity:.8">(every lead, closed ones too)</span></th>' +
-    '<th colspan="' + NS.length + '" style="text-align:center;border-left:1px solid var(--bor);' +
-      'border-bottom:1px solid var(--bor)">Next follow-up · owed ' +
-      '<span style="font-weight:600;opacity:.8">(these six add up to Open leads)</span></th>' +
-    '<th colspan="' + NSX.length + '" style="text-align:center;border-left:1px solid var(--bor);' +
-      'border-bottom:1px solid var(--bor)">Of which ' +
-      '<span style="font-weight:600;opacity:.8">(subsets — they overlap the six at left)</span></th>' +
-    '<th colspan="' + (W.length + 1) + '" style="text-align:center;border-left:1px solid var(--bor);' +
-      'border-bottom:1px solid var(--bor)">Follow-up tasks ' +
-      '<span style="font-weight:600;opacity:.8">(open leads only)</span></th></tr><tr>' +
-    MV.map(function (w, i) { return '<th class="n"' +
-      (i === 0 ? ' style="border-left:1px solid var(--bor)"' : '') +
-      ' title="' + _admEsc(w.note) + '">' + _admEsc(w.lab.replace('Worked ', '')) + '</th>'; }).join('') +
-    NS.concat(NSX).map(function (w, i) { return '<th class="n"' +
-      (i === 0 || i === NS.length ? ' style="border-left:1px solid var(--bor)"' : '') +
-      ' title="' + _admEsc(w.note) + '">' +
-      _admEsc(w.lab.replace('Next step ', '').replace(' of being dropped', '')) + '</th>'; }).join('') +
-    '<th class="n" style="border-left:1px solid var(--bor)">Raised</th>' +
-    W.map(function (w) { return '<th class="n" title="' + _admEsc(w.note) + '">' +
-      _admEsc(w.lab) + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody>' +
-    /* the group line, carrying what the tiles used to say */
+
+  var grp = [];
+  COLS.forEach(function (w) {
+    if (!grp.length || grp[grp.length - 1].lab !== w.grp) grp.push({ lab: w.grp, n: 1 });
+    else grp[grp.length - 1].n++;
+  });
+
+  var h = '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:820px"><thead><tr>' +
+    '<th rowspan="2" style="vertical-align:bottom">Branch · counsellor</th>' +
+    '<th rowspan="2" class="n" style="vertical-align:bottom" title="Leads on one of the seven stages ' +
+      'a counsellor follows up. Lost, Not Interested and Admitted are left out">Open leads</th>' +
+    grp.map(function (g) {
+      return '<th colspan="' + g.n + '" style="text-align:center;border-left:1px solid var(--bor);' +
+        'border-bottom:1px solid var(--bor)">' + g.lab +
+        (g.lab === 'Owed now' ? ' <span style="font-weight:600;opacity:.75">(exclusive)</span>' : '') +
+        (g.lab === 'Booked ahead' ? ' <span style="font-weight:600;opacity:.75">(subsets of Planned)</span>' : '') +
+        '</th>'; }).join('') +
+    '</tr><tr>' +
+    COLS.map(function (w) { return '<th class="n"' +
+      (w.first ? ' style="border-left:1px solid var(--bor)"' : '') +
+      ' title="' + _admEsc(w.note) + '">' + _admEsc(w.lab) + '</th>'; }).join('') +
+    '</tr></thead><tbody>' + body + '</tbody>' +
     (brOrder.length < 2 ? '' :
       '<tfoot><tr style="font-weight:800;border-top:2px solid var(--bor)">' +
-      '<td>' + (S.scope ? _admEsc(S.scope) : 'All five branches') + '</td>' +
-      lcell(openRows, 'All branches \u00b7 open leads', 'still on one of the seven stages') +
-      MV.map(function (w, i) { return mcell(S.rows, w, 'All branches', i === 0); }).join('') +
-      NS.map(function (w, i) { return mcell(openRows, w, 'All branches', i === 0); }).join('') +
-      NSX.map(function (w, i) { return mcell(openRows, w, 'All branches', i === 0); }).join('') +
-      tcell(FU, 'All branches \u00b7 tasks raised', 'every human follow-up task on an open lead') +
-      W.map(function (w) { return cell(FU, w, 'All branches'); }).join('') +
+      rowFor('<td>' + (S.scope ? _admEsc(S.scope) : 'All five branches') + '</td>',
+        openRows, 'All branches', 0).replace(/^<tr>/, '').replace(/<\/tr>$/, '') +
       '</tr></tfoot>') + '</table></div>';
 
-  /* ── the reading ── */
-  var over = FU.filter(function (f) { return f.open && _admDay(f.due) < _admToday(); });
-  var doneAll = FU.filter(function (f) { return !!f.done; }).length;
-  var pct = FU.length ? Math.round(100 * doneAll / FU.length) : 0;
-  var autoN = 0;
-  S.rows.forEach(function (r) { (r.fu || []).forEach(function (raw) {
-    var f = _admFuParse(raw); if (f && f.auto) autoN++; }); });
-  /* who is carrying the overdue pile */
-  var oBy = {}, oOrd = [];
-  over.forEach(function (f) { var k = f.br + ' · ' + f.c;
-    if (!oBy[k]) { oBy[k] = 0; oOrd.push(k); } oBy[k]++; });
-  oOrd.sort(function (a, b) { return oBy[b] - oBy[a]; });
-  var oldest = over.slice().sort(function (a, b) { return a.due - b.due; })[0];
-  /* the three comparisons the note makes, measured rather than asserted */
-  var movWkRows = _admMoved(S.rows, wkA, wkB), movWk = movWkRows.length;
-  var wkShut = movWkRows.filter(function (r) { return !_admFollowable(r); }).length;
-  var tickWk = FU.filter(function (f) {
-    return f.done && _admDay(f.done) >= wkA && _admDay(f.done) <= wkB; }).length;
-  var updToday = S.rows.filter(function (r) {
-    return String(r.upd || '').slice(0, 10) === today; }).length;
-  /* how many of today's Updated rows have nothing in either log for today —
-     the figure that settles what Updated is and is not good for */
-  var updQuiet = S.rows.filter(function (r) {
-    if (String(r.upd || '').slice(0, 10) !== today) return false;
-    var t = _admTouchDays(r);
-    if (t.indexOf(today) >= 0) return false;
-    var auto = false;
-    (r.fu || []).forEach(function (raw) {
-      var f = _admFuParse(raw);
-      if (f && f.auto && f.done && _admDay(f.done) === today) auto = true; });
-    return !auto;
-  }).length;
-
-  h += '<div style="margin-top:13px;border-radius:12px;padding:13px 16px;font-size:14.5px;line-height:1.65;' +
-    'background:' + (over.length ? '#FEF2F2' : 'var(--sur)') + ';border:1px solid ' +
-    (over.length ? '#FECACA' : 'var(--bor)') + '">' +
-    (over.length
-      ? '<b>' + _admN(over.length) + ' follow-up task' + (over.length === 1 ? '' : 's') +
-        ' are past their due date and still open</b> — ' + _admPct(over.length, FU.length) +
-        '% of every task raised in this scope' +
-        (oldest ? ', the oldest due ' + _admFmtDay(oldest.due) : '') + '. ' +
-        (oOrd.length ? 'Most of them sit with <b>' + _admEsc(oOrd[0]) + '</b> (' + oBy[oOrd[0]] +
-          ')' + (oOrd[1] ? ' and <b>' + _admEsc(oOrd[1]) + '</b> (' + oBy[oOrd[1]] + ')' : '') + '. ' : '')
-      : '<b>Nothing is overdue.</b> ') +
-    _admN(doneAll) + ' of ' + _admN(FU.length) + ' tasks are done, ' + pct + '%.' +
-    (autoN ? '<br><br><b style="color:var(--txm)">' + _admN(autoN) + ' automatic nudges are excluded ' +
-      'from every task figure on this panel.</b> WhatsApp and silence nudges fire on a timer and mark ' +
-      'themselves done the moment they fire, so counting them would put every counsellor near 100% and ' +
-      'hide exactly the gap this panel exists to show.' : '') +
+  /* the one line worth reading under it */
+  var nUnt = COLS[3].sel(openRows).length, nOvd = COLS[4].sel(openRows).length;
+  var nPlan = COLS[7].sel(openRows).length;
+  var nNone = openRows.length - nUnt - nOvd - nPlan;
+  h += '<div style="margin-top:13px;border-radius:12px;padding:13px 16px;font-size:14.5px;' +
+    'line-height:1.65;background:' + (nOvd ? '#FEF2F2' : 'var(--sur)') + ';border:1px solid ' +
+    (nOvd ? '#FECACA' : 'var(--bor)') + '">' +
+    '<b>' + _admN(openRows.length) + ' leads are still being followed up.</b> ' +
+    _admN(nUnt) + ' untouched, <b>' + _admN(nOvd) + ' overdue</b>, ' + _admN(nPlan) +
+    ' with a date booked, and ' + _admN(nNone) + ' worked at least once but with nothing booked next' +
+    (nNone ? ' — that last group is the quiet one: nothing has lapsed because nothing was ever set.' : '.') +
     '</div>' +
-    '<div class="au-note" style="margin-top:9px"><b>Why this panel counts two different things.</b> ' +
-    '<b>Leads worked</b> is read from the <b>Comment</b> and <b>Follow-up</b> columns, which are the ' +
-    'only place a human action is recorded with its own date: a note written, a stage changed, or a ' +
-    'task completed. Entries the system writes for itself are left out, and so are the automatic ' +
-    'nudges. A lead worked three times in a day counts once, because this counts leads rather than ' +
-    'keystrokes. Counting task ticks alone would miss most of it — ' + _admN(movWk) +
-    ' leads were worked over the last seven days against ' + _admN(tickWk) + ' task ticks. ' +
-    'These columns count <b>every</b> lead a person touched, including the ones they closed: ringing a ' +
-    'parent and establishing they are not interested is the job, and ' + _admN(wkShut) + ' of the ' +
-    _admN(movWk) + ' leads worked over the last seven days have since been closed or admitted. ' +
-    (FIT && FIT.w
-      ? '<br><br><b>At risk</b> is not a rule, it is a fitted figure. A logistic regression is trained by ' +
-        'maximum likelihood on this file\u2019s own history \u2014 every open lead replayed at each of the ' +
-        'last twenty days, asked whether a person touched it in the three days that followed. On the ' +
-        _admN(FIT.te) + ' rows it was never shown it scores <b>AUC ' + FIT.auc.toFixed(2) +
-        '</b> and a log-likelihood of <b>' + FIT.ll.toFixed(2) + '</b> against ' +
-        '\u22120.55 for guessing the base rate. The heaviest weight by a distance is the Untouched stage: ' +
-        'a lead nobody has ever spoken to is the one least likely to be spoken to. It decides nothing ' +
-        'about whether a lead is overdue \u2014 that is a date, and dates are facts.<br><br>'
-      : '') +
-    '<b>It is deliberately not the Updated column.</b> ' + _admN(updToday) +
-    ' leads carry today’s date there' +
-    (updQuiet ? ', and ' + _admN(updQuiet) + ' of those have no entry in either log for today — ' +
-      'no note, no stage change, not even a nudge. Something re-saved them; nobody worked them. ' +
-      'Updated is the right date for an admission, which is a fact about the row, and the wrong one ' +
-      'for a day’s work. ' : '. ') +
-    '<b>Follow-up tasks</b> is the other half — what is scheduled and what is late, and it is bounded ' +
-    'the other way: only the leads still owed something, so a task sitting against a lost lead is not in ' +
-    'it. The two are kept in separate column groups because they count different things, over different ' +
-    'leads.</div>';
+    '<div class="au-note" style="margin-top:9px"><b>How a lead lands in a column.</b> ' +
+    '<b>Worked</b> is read from the Comment and Follow-up columns, the only entries carrying their own ' +
+    'date: a note written, a stage changed, a task ticked. Automatic WhatsApp and silence nudges are ' +
+    'left out — they fire and tick themselves, and counting them would put every counsellor near ' +
+    'perfect. <b>Overdue</b> needs both a lapsed date and no contact since; a lead rung this morning ' +
+    'is not overdue on last week’s note. The four <b>Owed now</b> and <b>Booked ahead</b> states are ' +
+    'exclusive and sum to Open leads, with Tomorrow and Next 2–3 days sitting inside Planned. ' +
+    'Every figure is a lead count over the same seven stages, so any two cells on this panel can be ' +
+    'compared directly, and the list behind a click is the same array the figure counted.</div>';
+
   el.innerHTML = h;
 }
 
@@ -26907,7 +26574,6 @@ function _admFollow() {
 var _admOpen = {};
 function admTog(k) {
   _admOpen[k] = !_admOpen[k];
-  if (k.indexOf('couns|') === 0) { _admCouns(); return; }
   if (k.indexOf('follow|') === 0) { _admFollow(); return; }
 }
 
@@ -26915,90 +26581,160 @@ function _admSource() {
   var el = document.getElementById('adm-source'); if (!el) return;
   var S = _admSet();
   if (!S.rows.length) { el.innerHTML = '<div class="au-empty">No leads in this scope.</div>'; return; }
+
+  /* ══ WHAT EACH SOURCE IS WORTH, BRANCH BY BRANCH ══ (4 December 2026)
+     This was nine columns of group-wide totals, which answered "which source
+     works" but not "works where" — and the answer differs sharply by branch,
+     which is the whole point of running five of them. It is now a branch
+     comparison: one row per source, one column per branch, and a switch for
+     which of the three figures fills the cells. Three figures × five branches
+     would be fifteen columns and unreadable, so the switch carries the third
+     dimension instead of the table widening to hold it. */
+
+  var mode = _admSrcMode || 'leads';
+  var brs = ADM_BR_ORDER.filter(function (b) {
+    return S.rows.some(function (r) { return r.b === b; }); });
+
   var m = {}, order = [];
   S.rows.forEach(function (r) {
     var k = r.src || '';
-    if (!m[k]) { m[k] = { k: k, n: 0, won: 0, open: 0, shut: 0, camp: 0, brs: {} }; order.push(k); }
-    m[k].n++; m[k].brs[r.b] = 1;
-    if (String(r.camp || '').trim()) m[k].camp++;
-    if (_admIsWon(r)) m[k].won++; else if (_admIsClosed(r)) m[k].shut++; else m[k].open++;
+    if (!m[k]) { m[k] = { k: k, t: { n: 0, won: 0 }, b: {} }; order.push(k);
+      brs.forEach(function (b) { m[k].b[b] = { n: 0, won: 0 }; }); }
+    var C = m[k].b[r.b]; m[k].t.n++; if (C) C.n++;
+    if (_admIsWon(r)) { m[k].t.won++; if (C) C.won++; }
   });
   var data = order.map(function (k) { return m[k]; })
-                  .sort(function (a, b) { return b.won - a.won || b.n - a.n; });
-  var maxN = Math.max.apply(null, data.map(function (d) { return d.n; }).concat([1]));
-  var bestRate = Math.max.apply(null, data.filter(function (d) { return d.n >= 20; })
-                   .map(function (d) { return 100 * d.won / d.n; }).concat([0]));
+    .sort(function (a, b) { return b.t.n - a.t.n; });
 
-  var h = '<table class="au-tbl"><thead><tr><th>Source</th><th class="n">Leads</th>' +
-    '<th style="min-width:150px">Share of all leads</th><th class="n">Admitted</th>' +
-    '<th class="n">Admitted per 100</th><th class="n">Still open</th><th class="n">Closed</th>' +
-    '<th class="n" title="Leads from this source that name the campaign that brought them. ' +
-      'Without it the spend behind the lead cannot be traced.">Campaign recorded</th>' +
-    '<th>Branches</th></tr></thead><tbody>';
-  data.forEach(function (d) {
-    var rate = d.n ? 100 * d.won / d.n : 0;
-    var star = (d.n >= 20 && rate >= bestRate && bestRate > 0);
-    h += '<tr><td><button class="na-secbtn" onclick="admOpenSource(' +
-        JSON.stringify(d.k).replace(/"/g, '&quot;') + ')">' + _admEsc(_admSrcLab(d.k)) + ' ›</button>' +
-        (star ? ' <span class="na-pill" style="background:#05966920;color:#059669">best rate</span>' : '') + '</td>' +
-      '<td class="n" style="font-weight:800">' + _admN(d.n) + '</td>' +
-      '<td><div style="height:11px;width:' + Math.max(2, 100 * d.n / maxN) + '%;min-width:3px;' +
-        'border-radius:99px;background:#6366F1"></div></td>' +
-      '<td class="n" style="font-weight:800;color:#059669">' + _admN(d.won) + '</td>' +
-      '<td class="n" style="font-weight:800;color:' + (rate >= 10 ? '#059669' : rate >= 5 ? '#D97706' : '#DC2626') +
-        '">' + rate.toFixed(1) + '</td>' +
-      '<td class="n" style="color:var(--txm)">' + _admN(d.open) + '</td>' +
-      '<td class="n" style="color:var(--txm)">' + _admN(d.shut) + '</td>' +
-      '<td class="n" style="font-weight:700;color:' +
-        (d.camp === d.n ? '#059669' : d.camp === 0 ? 'var(--txm)' : '#D97706') + '">' +
-        _admN(d.camp) + '<span style="font-weight:500;color:var(--txm)"> · ' +
-        _admPct(d.camp, d.n) + '%</span></td>' +
-      '<td style="white-space:nowrap">' + Object.keys(d.brs).sort().map(_admDot).join('') + '</td></tr>';
-  });
-  h += '</tbody></table>';
-
-  /* The finding this panel exists to surface, and the one objection to it
-     answered with the data rather than with an opinion. "Digital just needs
-     longer" is the obvious reply, and it is testable: if it were true, the
-     OLDER digital leads would convert and only the fresh ones would not. */
-  var dN = 0, dW = 0, oN = 0, oW = 0;
-  S.rows.forEach(function (r) {
-    if (_admIsDigital(r)) { dN++; if (_admIsWon(r)) dW++; }
-    else { oN++; if (_admIsWon(r)) oW++; }
-  });
-  if (dN && oN) {
-    var sev = (dW === 0);
-    var today = _admIso(new Date());
-    var ageOf = function (r) {
-      return r.d ? Math.round((new Date(today) - new Date(r.d)) / 86400000) : 0; };
-    var MATURE = 8;
-    var dOld = S.rows.filter(function (r) { return _admIsDigital(r) && ageOf(r) >= MATURE; });
-    var wOld = S.rows.filter(function (r) { return _admIsWalk(r) && ageOf(r) >= MATURE; });
-    var dOldW = dOld.filter(_admIsWon).length, wOldW = wOld.filter(_admIsWon).length;
-    h += '<div style="margin-top:13px;border-radius:12px;padding:13px 15px;font-size:15px;' +
-      'line-height:1.65;background:' + (sev ? '#FFFBEB' : 'var(--sur)') + ';border:1px solid ' +
-      (sev ? '#FDE68A' : 'var(--bor)') + ';color:' + (sev ? '#78350F' : 'inherit') + '">' +
-      '<b>Walk-in has brought ' + _admN(oN) + ' leads and ' + _admN(oW) + ' admission' +
-        (oW === 1 ? '' : 's') + ' — ' + (oN ? _admPct1(oW, oN) : '0') + ' per hundred.</b> ' +
-      'Digital brought ' + _admN(dN) + ' and ' +
-      (dW ? _admN(dW) + ' admission' + (dW === 1 ? '' : 's') : 'no admission at all') + ', ' +
-      (dN ? _admPct1(dW, dN) : '0') + ' per hundred. ' +
-      (sev && dOld.length >= 50
-        ? 'The usual explanation is that digital needs longer, and that can be checked rather than ' +
-          'argued: of the <b>' + _admN(dOld.length) + '</b> digital leads now at least ' + MATURE +
-          ' days old, <b>' + _admN(dOldW) + '</b> have converted, while ' + _admN(wOld.length) +
-          ' walk-ins of the same age produced ' + _admN(wOldW) + '. Age is not what is between them. ' +
-          'What the figures do not say is why \u2014 whether the advertising is reaching the wrong ' +
-          'parents or the follow-up on it is too slow is a question for the branches, and the stage ' +
-          'breakdown above is where to start, with ' +
-          _admN(S.rows.filter(function (r) { return _admIsDigital(r) && _admIsOpen(r); }).length) +
-          ' of these still open.'
-        : sev
-          ? 'Too few digital leads have had time to convert for that gap to mean anything yet; it is ' +
-            'worth re-reading once a few hundred of them are a fortnight old.'
-          : 'Spend follows conversion, not volume, so this is the column the agency conversation ' +
-            'should start from.') + '</div>';
+  /* The register carries a dozen sources and half of them brought fewer than
+     ten leads all season. As their own rows they are mostly empty cells and
+     the odd 100% off a single lead, which buries the four sources that matter.
+     They fold into one row, names on hover, so nothing is dropped. */
+  var SRC_MIN = 10, tail = data.filter(function (d) { return d.t.n < SRC_MIN; });
+  if (tail.length > 1) {
+    data = data.filter(function (d) { return d.t.n >= SRC_MIN; });
+    var oth = { k: null, nm: tail.length + ' smaller sources', t: { n: 0, won: 0 }, b: {},
+      tip: tail.map(function (d) { return _admSrcLab(d.k) + ' (' + d.t.n + ')'; }).join(', ') };
+    brs.forEach(function (b) { oth.b[b] = { n: 0, won: 0 }; });
+    tail.forEach(function (d) { oth.t.n += d.t.n; oth.t.won += d.t.won;
+      brs.forEach(function (b) { oth.b[b].n += d.b[b].n; oth.b[b].won += d.b[b].won; }); });
+    data.push(oth);
   }
+
+  var colT = {}; brs.forEach(function (b) { colT[b] = { n: 0, won: 0 }; });
+  var allT = { n: 0, won: 0 };
+  data.forEach(function (d) { brs.forEach(function (b) {
+      colT[b].n += d.b[b].n; colT[b].won += d.b[b].won; });
+    allT.n += d.t.n; allT.won += d.t.won; });
+
+  var val = function (c) {
+    if (mode === 'leads') return c.n;
+    if (mode === 'won') return c.won;
+    return c.n ? 100 * c.won / c.n : null;      /* null = no base to divide by */
+  };
+  var peak = 0;
+  data.forEach(function (d) { brs.forEach(function (b) {
+    var v = val(d.b[b]); if (v !== null && v > peak) peak = v; }); });
+
+  /* colour: counts shade by weight against the heaviest cell, conversion by
+     whether the rate is any good. Both so the eye lands on the figure that
+     matters rather than reading every cell. */
+  var paint = function (c) {
+    var v = val(c);
+    if (v === null || !c.n) return { bg: '', fg: 'var(--txl)', txt: '·' };
+    if (mode === 'rate') {
+      /* A rate off a handful of leads is noise, and colouring it green is a
+         lie the eye believes before the footnote can correct it. Under twenty
+         leads the figure is still shown, in grey, carrying no colour. */
+      if (c.n < 20) return { bg: '', fg: 'var(--txl)', txt: v.toFixed(0) + '%',
+        tip: 'Only ' + c.n + ' lead' + (c.n === 1 ? '' : 's') + ' \u2014 too few to read as a rate' };
+      var col = v >= 10 ? '#047857' : v >= 5 ? '#B45309' : '#B91C1C';
+      var bg = v >= 10 ? 'rgba(5,150,105,.13)' : v >= 5 ? 'rgba(217,119,6,.12)' : 'rgba(220,38,38,.10)';
+      return { bg: bg, fg: col, txt: v.toFixed(1) + '%' };
+    }
+    if (!v) return { bg: '', fg: 'var(--txl)', txt: '0' };
+    var a = peak ? Math.min(.34, .05 + .29 * (v / peak)) : 0;
+    return { bg: mode === 'won' ? 'rgba(5,150,105,' + a.toFixed(3) + ')'
+                                : 'rgba(99,102,241,' + a.toFixed(3) + ')',
+             fg: 'var(--tx)', txt: _admN(v) };
+  };
+  var cell = function (c, bold) {
+    var p = paint(c);
+    return '<td class="n"' + (p.tip ? ' title="' + _admEsc(p.tip) + '"' : '') +
+      ' style="background:' + p.bg + ';color:' + p.fg +
+      ';font-weight:' + (bold ? 800 : 700) + '">' + p.txt + '</td>';
+  };
+
+  var MODES = [['leads', 'Total leads'], ['won', 'Admitted'], ['rate', 'Conversion %']];
+  var cap = mode === 'leads' ? 'Leads this source brought each branch'
+    : mode === 'won' ? 'Admissions this source produced at each branch'
+    : 'Admitted per 100 leads — green from 10, amber from 5';
+  var h = '<div class="ly-top">' + MODES.map(function (x) {
+      return '<button class="amt-b' + (x[0] === mode ? ' on' : '') +
+        '" onclick="admSrcMode(\'' + x[0] + '\')" aria-pressed="' + (x[0] === mode) + '">' +
+        x[1] + '</button>'; }).join('') +
+    '<span class="cap">' + _admEsc(cap) + '</span></div>';
+
+  h += '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:' +
+    (230 + brs.length * 94) + 'px"><thead><tr><th>Source</th>' +
+    brs.map(function (b) { return '<th class="n">' + _admDot(b) + ' ' + _admEsc(b) + '</th>'; }).join('') +
+    '<th class="n" style="border-left:1px solid var(--bor)">All branches</th></tr></thead><tbody>';
+  data.forEach(function (d) {
+    h += '<tr><td>' + (d.k === null
+        ? '<span style="color:var(--txm)" title="' + _admEsc(d.tip) + '">' +
+          _admEsc(d.nm) + '</span>'
+        : '<button class="na-secbtn" onclick="admOpenSource(' +
+          JSON.stringify(d.k).replace(/"/g, '&quot;') + ')">' + _admEsc(_admSrcLab(d.k)) +
+          ' ›</button>') + '</td>' +
+      brs.map(function (b) { return cell(d.b[b], 0); }).join('') +
+      '<td class="n" style="border-left:1px solid var(--bor);font-weight:800">' +
+        (mode === 'rate' ? (d.t.n ? (100 * d.t.won / d.t.n).toFixed(1) + '%' : '·')
+                         : _admN(val(d.t))) + '</td></tr>';
+  });
+  h += '</tbody><tfoot><tr style="font-weight:800;border-top:2px solid var(--bor)">' +
+    '<td>Every source</td>' +
+    brs.map(function (b) { return '<td class="n">' +
+      (mode === 'rate' ? (colT[b].n ? (100 * colT[b].won / colT[b].n).toFixed(1) + '%' : '·')
+                       : _admN(val(colT[b]))) + '</td>'; }).join('') +
+    '<td class="n" style="border-left:1px solid var(--bor)">' +
+      (mode === 'rate' ? (allT.n ? (100 * allT.won / allT.n).toFixed(1) + '%' : '·')
+                       : _admN(val(allT))) + '</td></tr></tfoot></table></div>';
+
+  /* the comparison the table exists to make: same source, different branch */
+  var best = null;
+  data.forEach(function (d) {
+    if (d.k === null || d.t.n < 40) return;
+    var lo = null, hi = null;
+    brs.forEach(function (b) {
+      var c = d.b[b]; if (c.n < 20) return;
+      var rt = 100 * c.won / c.n;
+      if (!hi || rt > hi.rt) hi = { b: b, rt: rt, c: c };
+      if (!lo || rt < lo.rt) lo = { b: b, rt: rt, c: c };
+    });
+    if (hi && lo && hi.b !== lo.b) {
+      var gap = hi.rt - lo.rt;
+      if (!best || gap > best.gap) best = { d: d, hi: hi, lo: lo, gap: gap };
+    }
+  });
+  h += '<div style="margin-top:13px;border-radius:12px;padding:13px 15px;font-size:14.5px;' +
+    'line-height:1.65;background:var(--sur);border:1px solid var(--bor)">' +
+    (best
+      ? '<b>' + _admEsc(_admSrcLab(best.d.k)) + ' is not one source, it is five.</b> It converts at <b>' +
+        best.hi.rt.toFixed(1) + '%</b> at ' + _admEsc(best.hi.b) + ' (' + _admN(best.hi.c.won) +
+        ' of ' + _admN(best.hi.c.n) + ') and <b>' + best.lo.rt.toFixed(1) + '%</b> at ' +
+        _admEsc(best.lo.b) + ' (' + _admN(best.lo.c.won) + ' of ' + _admN(best.lo.c.n) +
+        ') — a ' + best.gap.toFixed(1) + ' point spread on the same source. The lead is the same; ' +
+        'what happens to it after it arrives is not, and that is a branch conversation rather than ' +
+        'an agency one.'
+      : '<b>Read this table down a column, not across a row.</b> A source that converts well group-wide ' +
+        'can be carrying one branch and wasting spend at another, and the group total hides it.') +
+    '</div>' +
+    '<div class="au-note" style="margin-top:9px"><b>Conversion % is admitted divided by every lead ' +
+    'that source brought that branch</b>, open ones included, so it reads low while a season is still ' +
+    'running and is only fair between two cells of the same age. A cell on fewer than twenty leads is ' +
+    'shown but left out of the comparison above — one admission out of three is 33%, and it means ' +
+    'nothing. Spend should follow the columns that convert, which is not always the columns that are ' +
+    'busiest.</div>';
   el.innerHTML = h;
 }
 function admOpenSource(k) {
@@ -27012,46 +26748,147 @@ function admOpenSource(k) {
 function _admClassPanel() {
   var el = document.getElementById('adm-class'); if (!el) return;
   var S = _admSet();
-  var placed = S.rows.filter(function (r) { return r.lvl !== '' && r.lvl !== null && r.lvl !== undefined; });
-  if (!placed.length) { el.innerHTML = '<div class="au-empty">No lead names a single class.</div>'; return; }
-  var m = {};
+
+  /* ══ WHICH CLASSES PARENTS ARE ASKING FOR, BRANCH BY BRANCH ══ (4 Dec 2026)
+     This was one bar chart of group-wide demand per class, which cannot answer
+     the question it was being asked: Grade 1 looking healthy across the group
+     says nothing about whether Keesara has enough Grade 1 enquiries to open a
+     second section. It is now class down the side, branch across the top, with
+     a curriculum switch.
+
+     On curriculum: the register spells it seven different ways — CAIE, CBSE,
+     cbse, Cambridge (IGCSE), cambridge, CAMBRIDGE INTERNATIONAL and one entry
+     in Hindi — so the switch folds them into the group's only two categories.
+     Blank entries stay blank and are counted openly rather than being guessed
+     into a stream; the one place a blank is filled is an Early Years class at
+     a branch that runs CAIE, because EY is CAIE by definition.
+
+     Keesara and Boduppal run CBSE only. Their CAIE column is therefore marked
+     not offered rather than shown as a zero, and any lead tagged CAIE against
+     them is a data-entry error, flagged under the table. */
+
+  var cur = _admClsCur || 'all';
+  var brs = ADM_BR_ORDER.filter(function (b) {
+    return S.rows.some(function (r) { return r.b === b; }); });
+
+  var curOf = function (r) {
+    var t = String(r.cur || '').trim().toLowerCase();
+    if (t) {
+      if (t.indexOf('cbse') >= 0 || t.indexOf('सीबीईसई') >= 0) return 'cbse';
+      if (t.indexOf('caie') >= 0 || t.indexOf('cambridge') >= 0 || t.indexOf('igcse') >= 0) return 'caie';
+      return '';
+    }
+    var lv = Number(r.lvl);
+    if (!isNaN(lv) && lv < 1 && ADM_CAIE_BR[r.b]) return 'caie';   /* EY is CAIE */
+    return '';
+  };
+
+  var placed = S.rows.filter(function (r) {
+    if (r.lvl === '' || r.lvl === null || r.lvl === undefined) return false;
+    if (cur === 'all') return true;
+    if (cur === 'none') return curOf(r) === '';
+    return curOf(r) === cur;
+  });
+  var blanks = S.rows.filter(function (r) {
+    return r.lvl !== '' && r.lvl !== null && r.lvl !== undefined && curOf(r) === ''; }).length;
+  var stray = S.rows.filter(function (r) {
+    return curOf(r) === 'caie' && !ADM_CAIE_BR[r.b]; }).length;
+
+  var MODES = [['all', 'All streams'], ['caie', 'CAIE / Cambridge'], ['cbse', 'CBSE'],
+               ['none', 'Not recorded']];
+  var cap = cur === 'all' ? 'Every lead that names a single class'
+    : cur === 'caie' ? 'Cambridge stream, plus Early Years where the branch runs it'
+    : cur === 'cbse' ? 'CBSE stream only'
+    : 'Leads naming a class but no curriculum — ' + _admN(blanks) + ' of them';
+  var h = '<div class="ly-top">' + MODES.map(function (x) {
+      return '<button class="amt-b' + (x[0] === cur ? ' on' : '') +
+        '" onclick="admClsCur(\'' + x[0] + '\')" aria-pressed="' + (x[0] === cur) + '">' +
+        x[1] + '</button>'; }).join('') +
+    '<span class="cap">' + _admEsc(cap) + '</span></div>';
+
+  if (!placed.length) {
+    el.innerHTML = h + '<div class="au-empty">No lead in this scope names a single class on this ' +
+      'stream.</div>';
+    return;
+  }
+
+  var m = {}, order = [];
   placed.forEach(function (r) {
     var k = r.cls;
-    if (!m[k]) m[k] = { k: k, lvl: Number(r.lvl), n: 0, won: 0, cur: {} };
-    m[k].n++; if (_admIsWon(r)) m[k].won++;
-    m[k].cur[r.cur || '(not recorded)'] = (m[k].cur[r.cur || '(not recorded)'] || 0) + 1;
+    if (!m[k]) { m[k] = { k: k, lvl: Number(r.lvl), t: { n: 0, won: 0 }, b: {} }; order.push(k);
+      brs.forEach(function (b) { m[k].b[b] = { n: 0, won: 0 }; }); }
+    var C = m[k].b[r.b]; m[k].t.n++; if (C) C.n++;
+    if (_admIsWon(r)) { m[k].t.won++; if (C) C.won++; }
   });
-  var data = Object.keys(m).map(function (k) { return m[k]; })
-                   .sort(function (a, b) { return a.lvl - b.lvl; });
-  var max = Math.max.apply(null, data.map(function (d) { return d.n; }).concat([1]));
+  var data = order.map(function (k) { return m[k]; })
+    .sort(function (a, b) { return a.lvl - b.lvl; });
 
-  var h = '<div style="display:flex;align-items:flex-end;gap:5px;height:170px;padding:4px 0 0">';
+  var colT = {}; brs.forEach(function (b) { colT[b] = { n: 0, won: 0 }; });
+  var allT = { n: 0, won: 0 }, peak = 0;
+  data.forEach(function (d) { brs.forEach(function (b) {
+      colT[b].n += d.b[b].n; colT[b].won += d.b[b].won;
+      if (d.b[b].n > peak) peak = d.b[b].n; });
+    allT.n += d.t.n; allT.won += d.t.won; });
+
+  var na = function (b) { return cur === 'caie' && !ADM_CAIE_BR[b]; };
+  var cell = function (c, b) {
+    if (na(b)) return '<td class="n" style="color:var(--txl);background:repeating-linear-gradient(' +
+      '45deg,transparent,transparent 5px,rgba(148,163,184,.13) 5px,rgba(148,163,184,.13) 10px)" ' +
+      'title="' + _admEsc(b) + ' runs CBSE only">—</td>';
+    if (!c.n) return '<td class="n" style="color:var(--txl)">·</td>';
+    var a = peak ? Math.min(.34, .05 + .29 * (c.n / peak)) : 0;
+    return '<td class="n" style="background:rgba(99,102,241,' + a.toFixed(3) + ');font-weight:700">' +
+      _admN(c.n) + (c.won ? '<span style="font-weight:800;color:#047857"> +' + c.won + '</span>' : '') +
+      '</td>';
+  };
+
+  h += '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:' +
+    (200 + brs.length * 92) + 'px"><thead><tr><th>Class</th>' +
+    brs.map(function (b) { return '<th class="n">' + _admDot(b) + ' ' + _admEsc(b) + '</th>'; }).join('') +
+    '<th class="n" style="border-left:1px solid var(--bor)">All branches</th></tr></thead><tbody>';
   data.forEach(function (d) {
-    var hgt = Math.max(3, 100 * d.n / max);
-    h += '<button onclick="admOpenClass(' + JSON.stringify(d.k).replace(/"/g, '&quot;') + ')" ' +
-      'title="' + _admEsc(d.k) + ' — ' + d.n + ' leads, ' + d.won + ' admitted" ' +
-      'style="flex:1;min-width:0;border:0;background:transparent;cursor:pointer;font:inherit;color:inherit;' +
-      'display:flex;flex-direction:column;justify-content:flex-end;height:100%;padding:0">' +
-      '<div style="font-size:13.5px;font-weight:800;margin-bottom:3px">' + d.n + '</div>' +
-      '<div style="height:' + hgt + '%;border-radius:5px 5px 0 0;background:#6366F1;position:relative">' +
-        (d.won ? '<i style="position:absolute;left:0;right:0;bottom:0;height:' +
-          Math.min(100, 100 * d.won / d.n) + '%;background:#059669;border-radius:' +
-          (d.won === d.n ? '5px 5px 0 0' : '0') + '"></i>' : '') + '</div>' +
-      '<div style="font-size:12px;color:var(--txm);margin-top:4px;white-space:nowrap;overflow:hidden;' +
-        'text-overflow:ellipsis">' + _admEsc(d.k.replace('Grade ', 'G')) + '</div></button>';
+    h += '<tr><td><button class="na-secbtn" onclick="admOpenClass(' +
+      JSON.stringify(d.k).replace(/"/g, '&quot;') + ')" style="font-weight:700">' +
+      _admEsc(d.k) + ' ›</button></td>' +
+      brs.map(function (b) { return cell(d.b[b], b); }).join('') +
+      '<td class="n" style="border-left:1px solid var(--bor);font-weight:800">' + _admN(d.t.n) +
+      (d.t.won ? '<span style="color:#047857"> +' + d.t.won + '</span>' : '') + '</td></tr>';
   });
-  h += '</div>';
+  h += '</tbody><tfoot><tr style="font-weight:800;border-top:2px solid var(--bor)"><td>Every class</td>' +
+    brs.map(function (b) { return '<td class="n">' + (na(b) ? '—' : _admN(colT[b].n)) +
+      (colT[b].won && !na(b) ? '<span style="color:#047857"> +' + colT[b].won + '</span>' : '') +
+      '</td>'; }).join('') +
+    '<td class="n" style="border-left:1px solid var(--bor)">' + _admN(allT.n) +
+    (allT.won ? '<span style="color:#047857"> +' + allT.won + '</span>' : '') +
+    '</td></tr></tfoot></table></div>';
 
-  var top = data.slice().sort(function (a, b) { return b.n - a.n; })[0];
-  var ey = data.filter(function (d) { return d.lvl < 1; }).reduce(function (t, d) { return t + d.n; }, 0);
-  h += '<div style="font-size:14px;color:var(--txm);margin-top:12px;line-height:1.6">' +
-    'Green is the part already admitted. Heaviest demand is <b style="color:var(--tx)">' +
-    _admEsc(top.k) + '</b> with ' + _admN(top.n) + ' leads; early years (Nursery to UKG) account ' +
-    'for <b style="color:var(--tx)">' + _admN(ey) + '</b> between them, which is the intake that sets ' +
-    'how many sections open next April. Click a bar for the parents asking about it.' +
-    (S.rows.length - placed.length
-      ? ' ' + _admN(S.rows.length - placed.length) + ' leads are not on this chart because they ' +
-        'name a range of grades or no class at all.' : '') + '</div>';
+  /* where the sections actually get decided */
+  var ey = data.filter(function (d) { return d.lvl < 1; })
+               .reduce(function (t, d) { return t + d.t.n; }, 0);
+  var topBr = null;
+  data.forEach(function (d) { brs.forEach(function (b) {
+    if (!topBr || d.b[b].n > topBr.n) topBr = { n: d.b[b].n, c: d.k, b: b }; }); });
+  h += '<div style="font-size:14.5px;line-height:1.65;margin-top:13px;border-radius:12px;' +
+    'padding:13px 15px;background:var(--sur);border:1px solid var(--bor)">' +
+    'The small green figure is the part already admitted. ' +
+    (topBr ? 'The single heaviest cell is <b>' + _admEsc(topBr.c) + ' at ' + _admEsc(topBr.b) +
+      '</b> with ' + _admN(topBr.n) + ' leads. ' : '') +
+    'Early years (Nursery to UKG) account for <b>' + _admN(ey) + '</b> on this view, and that is the ' +
+    'intake that decides how many sections open next April — read it per branch, because a ' +
+    'section opens at a branch, not across the group. Click a class for the parents asking about it.' +
+    '</div>';
+
+  var warn = [];
+  if (blanks) warn.push('<b>' + _admN(blanks) + ' leads name a class but no curriculum.</b> They sit ' +
+    'only under <b>Not recorded</b>, never silently inside CBSE or CAIE, so the two stream views are ' +
+    'both undercounts until the column is filled in. Early Years leads at Pocharam, Gowdavalli and ' +
+    'Bachupally are the one exception — EY is CAIE by definition, so a blank there is read as CAIE.');
+  if (stray) warn.push('<b>' + _admN(stray) + ' leads are tagged CAIE or Cambridge against Keesara or ' +
+    'Boduppal, which run CBSE only.</b> Those are data-entry slips in the Curriculum column rather ' +
+    'than a new stream, and they should be corrected at the branch.');
+  if (warn.length) h += '<div class="au-note" style="margin-top:9px;background:#FFFBEB;' +
+    'border-color:#FDE68A;color:#78350F">' + warn.join('<br><br>') + '</div>';
+
   el.innerHTML = h;
 }
 function admOpenClass(k) {
@@ -27127,6 +26964,23 @@ var ADM_LY_GRP = [['gw', 'Walk-in leads', '#D97706'], ['gd', 'Digital leads', '#
 /* only the first two blocks are drawn; the third is the ranking below */
 var ADM_LY_SHOW = 2;
 function admLyMode(m) { _admLyMode = m; _admLeadYears(); }
+
+/* ── switches added 4 December 2026 ──
+   _admSrcMode  which of leads / admitted / conversion fills the source table
+   _admClsCur   which curriculum stream the class table is showing
+   ADM_CAIE_BR  the branches that actually run CAIE, so a CBSE-only branch is
+                marked "not offered" rather than reported as a zero */
+var _admSrcMode = 'leads', _admClsCur = 'all';
+/* ADM_BRANCHES is a top-level const in an earlier script block. A top-level
+   const is visible here, but it is a lexical global rather than a property of
+   window, so it is picked up defensively: these two panels were the first
+   things in this block to reach for it, and a panel should not go blank
+   because a constant moved into a closure somewhere else. */
+var ADM_BR_ORDER = (typeof ADM_BRANCHES !== 'undefined' && ADM_BRANCHES && ADM_BRANCHES.length)
+  ? ADM_BRANCHES : ['Bachupally', 'Boduppal', 'Gowdavalli', 'Keesara', 'Pocharam'];
+var ADM_CAIE_BR = { Bachupally: 1, Gowdavalli: 1, Pocharam: 1 };
+function admSrcMode(m) { _admSrcMode = m; _admSource(); }
+function admClsCur(c) { _admClsCur = c; _admClassPanel(); }
 
 /* ══════════════════════════════════════════════════════════════════════════
    MOST UNSATISFIED PARENTS — in place of "Total leads"       (19 November 2026)
@@ -28120,7 +27974,7 @@ function _admPaint() {
   _admNotes(); _admKpis(); _ambMonthStatus(); _admTrend();
   _admCompare(); _admPlanPanel(); _admYoY();
   _admFunnel(); _admSource(); _admClassPanel(); _admLeadYears(); _admPace();
-  _admWalkRank(); _admCouns(); _admFollow(); _admHist();
+  _admWalkRank(); _admFollow(); _admHist();
   _admModel(); _admMethod();
   _admClean();
   _admLean();                      // the prose goes last, once everything is drawn
@@ -28147,7 +28001,7 @@ function _admPaint() {
    table, chart, control or figure of its own and runs past 120 characters, so
    legends, switches and short captions stay where they are. */
 var ADM_PROSE_HOSTS = ['adm-notes', 'adm-compare', 'adm-plan', 'adm-yoy', 'adm-funnel',
-  'adm-source', 'adm-class', 'adm-pace', 'adm-couns', 'adm-follow', 'adm-hist',
+  'adm-source', 'adm-class', 'adm-pace', 'adm-follow', 'adm-hist',
   'adm-model', 'adm-clean', 'adm-trend', 'adm-month'];
 var _admNotesOn = (function () {
   try { return localStorage.getItem('pbes_adm_notes') === '1'; } catch (e) { return false; }
