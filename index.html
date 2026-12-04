@@ -26568,47 +26568,38 @@ function _admFWindows() {
       } }
   ];
 }
-/* ══ PARENT VISITS, DAY BY DAY ══════════════════════════════════════════════
-   (added 4 December 2026)
+/* ══ WHAT COUNTS AS A VISIT ══ (rebuilt 4 December 2026)
 
-   There is no visit-date column in the register, so this is derived, and it is
-   worth knowing from what — the two things it counts are not the same thing
-   and must not be added together.
+   The first version of this panel read one signal — the stage change into
+   "06- Visited" — and reported 18 visits for December and a 0% conversion.
+   Both were wrong, and checking the register against the admissions showed
+   why. Three things were missing.
 
-   BOOKED — when a counsellor schedules a campus visit the system raises a
-   "visit reminder" task due at the visit time, and a second "visit reminder
-   2hr" task for the nudge beforehand. Both carry the same date, so they are
-   deduplicated per lead per day; otherwise one visit would count twice. This
-   is the only forward-looking figure on the tab: it is what the front desk
-   should expect.
+   A WALK-IN IS A VISIT. 435 leads carry a walk-in source and 190 of them are
+   admitted. A walk-in lead is raised at the gate with the parent standing
+   there, and the register shows these going from created to admitted on the
+   same day without ever passing through a visit stage. They were the whole of
+   the missing conversion: the parents who came, were shown round and signed
+   the same afternoon never touched the stage this panel was counting.
 
-   VISITED — a parent who actually came is written into the Comment log as a
-   stage change into "06- Visited". That is history, so it stops at the day of
-   the export and is never present for a future date. It is read from the log
-   rather than from the Status column because Status holds only where a lead
-   stands NOW: 119 leads have been logged as visited at some point, but only 52
-   are still sitting at that stage — the others have since been admitted or
-   lost, and counting Status would lose them.
+   THE STAGE WAS RECORDED TWO WAYS. An 8-stage redesign left visits written
+   both as "[06- Visited > ...]" and as the older "-> visited". Only the first
+   was being read, losing about 100 genuine stage changes.
 
-   The two are deliberately kept on separate switch positions. A day can show
-   15 booked and 0 visited, and that gap is the useful signal, not an error to
-   reconcile away. */
+   THE MIGRATION ENTRIES ARE NOT VISITS. That same redesign wrote bulk
+   "[System] Restored to visited", "Previously 'Visited'" and "Sub-stage set
+   to 'Visited'" rows, all stamped to three timestamps in early November.
+   Counting them would have stacked a hundred imaginary visits onto 3, 4 and
+   6 November. They are excluded.
 
-/* ── the complete record behind a day in the visit calendar ─────────────────
-   (added 4 December 2026)
+   A parent can come more than once — 52 leads carry two or more visit stage
+   changes — so visits are counted per lead PER DAY rather than once per lead.
 
-   The other drill-downs on this tab answer "which leads are these", so they
-   list a row each and show the newest note. A day in the visit calendar is a
-   different question: the front desk is about to meet these parents, and what
-   matters is everything said to them so far. So this renders the whole file
-   per lead — who they are, where they came from, and every comment and
-   follow-up written against them, oldest context included.
-
-   The history comes from _admTimeline, which merges the Comment and Follow-up
-   columns into one dated sequence. Nothing is filtered out of it: automatic
-   nudges and the ERP migration entries are kept and labelled rather than
-   hidden, because when preparing for a conversation it matters whether the
-   last contact was a person or a timer. */
+   Bookings had the same problem in reverse: 270 leads carry a scheduled-visit
+   stage change but only 31 of them raise a visit-reminder task, so the date
+   has to be read out of what the counsellor typed. Where no date can be read,
+   the booking is counted but kept off the calendar and reported separately,
+   because a visit with no date cannot honestly be drawn on a day. */
 
 /* ── icon set for the visit calendar (4 December 2026) ──
    Drawn as inline SVG rather than emoji: emoji render differently on every
@@ -26643,6 +26634,22 @@ function _vcI(n, sz, cls) {
     'stroke-linejoin="round" aria-hidden="true">' + VC_ICO[n] + '</svg>';
 }
 
+/* ── the complete record behind a day in the visit calendar ─────────────────
+   (added 4 December 2026)
+
+   The other drill-downs on this tab answer "which leads are these", so they
+   list a row each and show the newest note. A day in the visit calendar is a
+   different question: the front desk is about to meet these parents, and what
+   matters is everything said to them so far. So this renders the whole file
+   per lead — who they are, where they came from, and every comment and
+   follow-up written against them, oldest context included.
+
+   The history comes from _admTimeline, which merges the Comment and Follow-up
+   columns into one dated sequence. Nothing is filtered out of it: automatic
+   nudges and the ERP migration entries are kept and labelled rather than
+   hidden, because when preparing for a conversation it matters whether the
+   last contact was a person or a timer. */
+
 function _admVisitRecord(rows) {
   if (!rows.length) return '<div class="au-empty">Nothing on this day.</div>';
   var e = _admEsc;
@@ -26660,7 +26667,7 @@ function _admVisitRecord(rows) {
     var facts = [
       fact('parent', r.parent), fact('phone', r.ph), fact('class', r.cls),
       fact('curriculum', r.cur), fact('source', _admSrcLab(r.src)),
-      fact('counsellor', _admCName(r)),
+      fact('counsellor', _admCName ? _admCName(r) : r.c),
       fact('created', r.d ? _admDate(r.d) : ''),
       fact('updated', r.upd ? _admDate(String(r.upd).slice(0, 10)) : '')
     ].filter(Boolean).join('<span style="color:var(--bor)"> · </span>');
@@ -26707,36 +26714,102 @@ function _admVisitRecord(rows) {
   }).join('');
 }
 
+var ADM_V_WALK  = /^walk[\s_-]*in$/i;
+var ADM_V_STAGE = /(\[06\s*-?\s*Visited)|(→\s*visited)/i;
+var ADM_V_SCHED = /(\[05\s*-?\s*Visit\s*Scheduled)|(→\s*visit_scheduled)/i;
+var ADM_V_FUT   = /\b(will|wants?|wish|plan(?:ning|s)?|ready|shall|going|expect)\b/i;
+var ADM_V_OLD   = /\b(last year|previous year|earlier this year|long back|already visited)\b/i;
+var ADM_V_DONE  = new RegExp(
+  '\\b(visited|came|attended)\\b.{0,32}\\b(campus|school|assessment|assesment|exam|interaction)\\b' +
+  '|\\b(campus|assessment|assesment|interaction|exam)\\b.{0,32}' +
+    '\\b(done|completed|wrote|written|attended|over)\\b' +
+  '|\\bcampus\\s+visit\\s+done\\b', 'i');
+var ADM_V_REL = ['tomorrow', 'day after tomorrow', 'this weekend', 'weekend', 'next week',
+  'this week', 'next month', 'next monday', 'next tuesday', 'next wednesday', 'next thursday',
+  'next friday', 'next saturday', 'next sunday', 'on monday', 'on tuesday', 'on wednesday',
+  'on thursday', 'on friday', 'on saturday', 'on sunday'];
+
 function _admVisitData() {
   var S = _admSet();
-  var sig = S.rows.length + '|' + S.season + '|' + S.scope;
+  var sig = S.rows.length + '|' + S.season + '|' + S.scope + '|v2';
   if (_admVisCache && _admVisCache.sig === sig) return _admVisCache;
 
-  var booked = {}, visited = {}, bLeads = {}, vLeads = {};
-  var push = function (m, d, r) { (m[d] || (m[d] = [])).push(r); };
+  var booked = {}, visited = {}, why = {}, noDate = 0, noShow = 0;
+  var bump = function (k) { why[k] = (why[k] || 0) + 1; };
+  var put = function (m, d, r) { (m[d] || (m[d] = [])).push(r); };
 
   S.rows.forEach(function (r) {
-    /* booked: visit-reminder tasks, one entry per lead per day */
-    var seen = {};
-    (r.fu || []).forEach(function (raw) {
-      var f = _admFuParse(raw);
-      if (!f || !f.due || String(f.kind).indexOf('visit reminder') !== 0) return;
-      var d = _admDay(f.due);
-      if (!d || seen[d]) return;
-      seen[d] = 1; push(booked, d, r); bLeads[r.id || (r.b + '|' + r.name)] = 1;
-    });
-    /* visited: the stage change into 06- Visited, as written in the log */
+    var vs = {}, bs = {};
+
+    /* V1 — a walk-in parent was at the gate on the day the lead was raised.
+       This tests the source directly rather than calling _admIsWalk, which
+       also counts referral and manual. Those two belong in the walk-in bucket
+       for ATTRIBUTION — they are not digital arrivals — but neither says
+       anybody came to campus: a referred parent has usually telephoned, and
+       manual is a counsellor typing a lead in. Eighteen leads separate the
+       two readings, and putting them on the calendar would assert a visit the
+       register never records. */
+    if (ADM_V_WALK.test(String(r.src || ''))) {
+      var cd = String(r.d || '').slice(0, 10);
+      if (cd) { vs[cd] = 'walk-in'; }
+    }
+
     (r.cm || []).forEach(function (raw) {
       var c = _admCmParse(raw);
-      if (!c || !c.at) return;
-      if (c.body.indexOf('[06- Visited') < 0 && c.body.indexOf('[06 - Visited') < 0) return;
-      var d = _admDay(c.at);
-      if (d) { push(visited, d, r); vLeads[r.id || (r.b + '|' + r.name)] = 1; }
+      if (!c || !c.at || c.sys) return;              /* migration rows are not events */
+      var day = _admDay(c.at), body = String(c.body || '');
+      if (!day) return;
+
+      /* V2 — a genuine stage change into visited, either spelling */
+      if (ADM_V_STAGE.test(raw)) { if (!vs[day]) vs[day] = 'stage'; return; }
+
+      /* V3 — the remark itself says a visit or assessment happened */
+      if (ADM_V_DONE.test(body) && !ADM_V_FUT.test(body) && !ADM_V_OLD.test(body)) {
+        if (!vs[day]) vs[day] = 'remark';
+      }
+
+      /* B2 — a scheduled visit: the date has to come out of the text.
+         The gate is deliberately narrow. An earlier draft also accepted
+         "come", which fires on "will come back to us" and "will come for
+         the fee", and any future-looking date anywhere in those remarks
+         became a campus visit — it inflated 5 December from 19 to 37 and
+         scattered single bookings into February and March. A booking only
+         counts if the remark is a scheduled-visit stage change or actually
+         says "visit". */
+      if (ADM_V_SCHED.test(raw) || /\bvisit/i.test(body)) {
+        var d2 = _admTextDate(body, c.at);
+        if (!d2) {
+          for (var i = 0; i < ADM_V_REL.length; i++) {
+            if (body.toLowerCase().indexOf(ADM_V_REL[i]) >= 0) {
+              d2 = _admRelDate(ADM_V_REL[i], c.at); if (d2) break;
+            }
+          }
+        }
+        /* a parsed date is only usable if it is a real one; malformed
+           stamps in the log have produced things like "226-11-19" */
+        if (d2 && !/^20\d\d-\d\d-\d\d$/.test(d2)) d2 = '';
+        if (d2) { if (!bs[d2]) bs[d2] = 'remark'; }
+        else if (ADM_V_SCHED.test(raw)) noDate++;
+      }
     });
+
+    /* B1 — the visit-reminder task carries the visit's own date and time */
+    (r.fu || []).forEach(function (raw) {
+      var f = _admFuParse(raw);
+      if (!f || !f.due) return;
+      var kind = String(f.kind || '');
+      if (kind.indexOf('visit no show') === 0) { noShow++; return; }
+      if (kind.indexOf('visit reminder') !== 0) return;
+      var d = _admDay(f.due);
+      if (d && !bs[d]) bs[d] = 'task';
+    });
+
+    Object.keys(vs).forEach(function (d) { put(visited, d, r); bump('v:' + vs[d]); });
+    Object.keys(bs).forEach(function (d) { put(booked, d, r); bump('b:' + bs[d]); });
   });
 
-  _admVisCache = { sig: sig, booked: booked, visited: visited,
-    nb: Object.keys(bLeads).length, nv: Object.keys(vLeads).length };
+  _admVisCache = { sig: sig, booked: booked, visited: visited, why: why,
+                   noDate: noDate, noShow: noShow };
   return _admVisCache;
 }
 
@@ -26950,31 +27023,49 @@ function _admVisitCal() {
       'of the ' + _admN(vLeads.length) + ' who visited in ' + mLab + ', these were admitted') +
   '</div></section></div></div></div>';
 
-  /* ── what the figures mean ── */
+  /* ── what the figures mean, and what built them ── */
+  var W = V.why || {}, nWalk = W['v:walk-in'] || 0, nStage = W['v:stage'] || 0,
+      nRem = W['v:remark'] || 0, nTask = W['b:task'] || 0, nBrem = W['b:remark'] || 0;
   var tRows = uniq(onDay(V.booked, today));
   h += '<div class="au-note" style="margin-top:12px"><b>Today, ' +
     e(_admFmtDay(new Date(today + 'T00:00:00'))) + ': ' + _admN(tRows.length) +
     ' visit' + (tRows.length === 1 ? '' : 's') + ' booked' +
     (br ? ' at ' + e(br) : ' across the group') + '.</b> ' +
-    'Every figure on this panel opens — the four tiles, both halves of a day, the total ' +
-    'pill, the summary rows, the progress figure and the three insight tiles — and each ' +
-    'gives the full file on every parent behind it: who they are and every comment and ' +
-    'follow-up written against them.' +
-    '<br><br><b>Where the two figures come from.</b> The register has no visit-date column, so ' +
-    'both are read out of the logs. <b>Booked</b> is the visit-reminder task raised when a ' +
-    'counsellor schedules a campus visit; each visit raises two of them, the reminder and a ' +
-    'two-hour nudge, so they are counted once per lead per day rather than twice. ' +
-    '<b>Visited</b> is the stage change into 06- Visited as written in the Comment log, which is ' +
-    'why it stops at the day of the last export and never appears on a future date. It is read ' +
-    'from the log and not from the Status column on purpose: Status says only where a lead ' +
-    'stands today, so a parent who visited and was then admitted would otherwise stop counting ' +
-    'as visited and the day they came would vanish.' +
-    '<br><br><b>Total is Booked + Visited, not a count of parents.</b> Someone who books and ' +
-    'comes on the same day sits in both halves, so the sum counts them twice — that is what ' +
-    'the heading asks for. The list behind a total is de-duplicated and its header says so, so a ' +
-    'shorter list is never a miscount. <b>Conversion</b> is the parents who visited this month ' +
-    'and have since been admitted, over all who visited this month; it climbs for weeks after a ' +
-    'visit, so the current month always reads low.</div>';
+    'Every figure on this panel opens \u2014 the four tiles, both halves of a day, the total ' +
+    'pill, the summary rows, the progress figure and the three insight tiles \u2014 and each ' +
+    'gives the full file on every parent behind it.' +
+    '<br><br><b>There is no visit-date column in the register, so a visit is pieced together ' +
+    'from everything that evidences one.</b> <b>Visited</b> counts a parent as having been on ' +
+    'campus on a day when any of three things is true, each counted once per parent per day so ' +
+    'a second or third visit counts again: the lead is a <b>walk-in</b>, in which case the ' +
+    'parent was at the gate on the day it was raised (' + _admN(nWalk) + ' leads); a genuine ' +
+    '<b>stage change into Visited</b>, written either as the current "[06- Visited]" or the ' +
+    'older "\u2192 visited" the 8-stage redesign left behind (' + _admN(nStage) + '); or a ' +
+    '<b>remark</b> that says the visit, assessment or interaction actually happened, with ' +
+    '"will", "wants to" and "last year" excluded so an intention is never read as an arrival (' +
+    _admN(nRem) + ').' +
+    '<br><br><b>Walk-ins were the correction that mattered.</b> They go from created to admitted ' +
+    'the same day and never touch a visit stage, so reading the stage alone showed no visits ' +
+    'behind most of the admissions and a conversion of zero. The migration rows that redesign ' +
+    'wrote \u2014 "[System] Restored to visited" and the rest \u2014 are excluded: they are all ' +
+    'stamped to three timestamps in early November and would have stacked a hundred visits that ' +
+    'never happened onto three days.' +
+    '<br><br><b>Booked</b> is the visit-reminder task the system raises when a visit is ' +
+    'scheduled (' + _admN(nTask) + ', counted once per lead per day because each visit raises ' +
+    'both a reminder and a two-hour nudge), plus the date read out of a remark that says the ' +
+    'parent will visit \u2014 "on 13th Dec", "this Saturday", "next week" resolved against the ' +
+    'day it was written (' + _admN(nBrem) + ').' +
+    (V.noDate ? ' <b>' + _admN(V.noDate) + ' scheduled visits carry no date anywhere in the ' +
+      'record</b> and are deliberately left off the calendar rather than guessed onto a day; ' +
+      'they are the single biggest thing that would sharpen this panel if counsellors set a ' +
+      'date when they move a lead to Visit Scheduled.' : '') +
+    (V.noShow ? ' ' + _admN(V.noShow) + ' visits are marked no-show and are not counted as ' +
+      'visits.' : '') +
+    '<br><br><b>Total is Booked + Visited</b>, two different events added, so a parent who books ' +
+    'and comes the same day is in both halves; the list behind a total de-duplicates and its ' +
+    'header says so. <b>Conversion</b> is the parents who visited this month and have since been ' +
+    'admitted, over all who visited this month \u2014 it climbs for weeks after a visit, so the ' +
+    'current month always reads lower than a finished one.</div>';
 
   el.innerHTML = h;
 }
