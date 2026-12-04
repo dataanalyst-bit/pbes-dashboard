@@ -3203,6 +3203,11 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 #adm-visits .vc-n.off{opacity:.34}
 #adm-visits button.vc-n:hover{text-decoration:underline}
 #adm-visits .vc-sep{width:1px;height:13px;background:#CBD5E1}
+#adm-visits .vc-k,#adm-visits .vc-kl{font-style:normal;font-weight:800;font-size:10px;
+  line-height:1.5;border-radius:4px;padding:0 4px;margin-right:3px;color:#fff;
+  display:inline-block;vertical-align:middle}
+#adm-visits .n-b .vc-k,#adm-visits .vc-kl.n-b{background:var(--vB)}
+#adm-visits .n-v .vc-k,#adm-visits .vc-kl.n-v{background:var(--vV)}
 #adm-visits .vc-pill{border:1px solid var(--vLine);background:var(--vCard);color:var(--vInk);
   border-radius:99px;padding:2px 13px;font-size:13px;font-weight:800;line-height:1.45;
   box-shadow:0 1px 3px rgba(15,23,42,.07)}
@@ -26650,16 +26655,20 @@ function _vcI(n, sz, cls) {
    hidden, because when preparing for a conversation it matters whether the
    last contact was a person or a timer. */
 
-function _admVisitRecord(rows) {
+function _admVisitRecord(rows, evid) {
   if (!rows.length) return '<div class="au-empty">Nothing on this day.</div>';
-  var e = _admEsc;
+  var e = _admEsc, EV = evid || {};
 
   var sorted = rows.slice().sort(function (a, b) {
     return String(a.b).localeCompare(String(b.b)) ||
            String(a.name || '').localeCompare(String(b.name || '')); });
 
+  var LAB = { 'walk-in': 'Walked in', stage: 'Marked visited', remark: 'Visit recorded in a note',
+              task: 'Visit booked' };
+  var COL = { 'walk-in': '#047857', stage: '#047857', remark: '#047857', task: '#1E4FD8' };
+
   return sorted.map(function (r) {
-    var tl = _admTimeline(r);
+    var tl = _admTimeline(r), ev = EV[_admVKey(r)];
 
     var fact = function (lab, val) {
       return val ? '<span style="white-space:nowrap"><span style="color:var(--txl)">' + e(lab) +
@@ -26706,6 +26715,17 @@ function _admVisitRecord(rows) {
       '</div>' +
       '<div style="font-size:13px;color:var(--txm);line-height:1.9;margin-bottom:9px">' +
         facts + '</div>' +
+      /* why this parent is on this day, before anything else — without it a
+         correct day still reads as wrong, because the reason can be a pending
+         reminder or a note written two days earlier and buried in the log */
+      (ev ? '<div style="display:flex;gap:9px;align-items:flex-start;border-radius:10px;' +
+          'padding:9px 12px;margin-bottom:10px;background:' + (COL[ev.kind] || '#1E4FD8') +
+          '14;border:1px solid ' + (COL[ev.kind] || '#1E4FD8') + '3A">' +
+          '<b style="color:' + (COL[ev.kind] || '#1E4FD8') + ';white-space:nowrap;font-size:13px">' +
+          e(LAB[ev.kind] || 'On this day') +
+          (ev.d ? ' \u00b7 ' + e(_admFmtDay(new Date(ev.d + 'T00:00:00'))) : '') + '</b>' +
+          '<span style="font-size:13px;line-height:1.5;color:var(--txm)">' + e(ev.note) +
+          '</span></div>' : '') +
       '<div style="font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;' +
         'color:var(--txm);font-weight:700">Everything written about this lead' +
         (tl.length ? ' · ' + tl.length + ' entr' + (tl.length === 1 ? 'y' : 'ies') : '') +
@@ -26729,29 +26749,38 @@ var ADM_V_REL = ['tomorrow', 'day after tomorrow', 'this weekend', 'weekend', 'n
   'next friday', 'next saturday', 'next sunday', 'on monday', 'on tuesday', 'on wednesday',
   'on thursday', 'on friday', 'on saturday', 'on sunday'];
 
+function _admVKey(r) {
+  return (r && r.id) || ((r && r.b) + '|' + (r && r.name) + '|' + (r && r.ph));
+}
+
 function _admVisitData() {
   var S = _admSet();
-  var sig = S.rows.length + '|' + S.season + '|' + S.scope + '|v2';
+  var sig = S.rows.length + '|' + S.season + '|' + S.scope + '|v3';
   if (_admVisCache && _admVisCache.sig === sig) return _admVisCache;
 
   var booked = {}, visited = {}, why = {}, noDate = 0, noShow = 0;
   var bump = function (k) { why[k] = (why[k] || 0) + 1; };
-  var put = function (m, d, r) { (m[d] || (m[d] = [])).push(r); };
+  /* Each entry carries the lead AND the thing that put it on this day. The
+     first version stored only the lead, so a day could be right and still
+     look wrong: four parents appeared under 4 December with nothing in their
+     file saying why, and the only way to tell was to spot a pending reminder
+     or a "will visit on Friday" note written two days earlier. The reason
+     travels with the entry now and is printed at the top of each record. */
+  var put = function (m, d, r, kind, note) {
+    (m[d] || (m[d] = [])).push({ r: r, d: d, kind: kind, note: note || '' }); };
+  var trim = function (t, n) {
+    t = String(t || '').replace(/^\[[^\]]*\]\s*/, '').replace(/\s+/g, ' ').trim();
+    return t.length > (n || 110) ? t.slice(0, n || 110) + '…' : t; };
 
   S.rows.forEach(function (r) {
     var vs = {}, bs = {};
+    var setV = function (d, kind, note) { if (d && !vs[d]) vs[d] = { k: kind, n: note }; };
+    var setB = function (d, kind, note) { if (d && !bs[d]) bs[d] = { k: kind, n: note }; };
 
-    /* V1 — a walk-in parent was at the gate on the day the lead was raised.
-       This tests the source directly rather than calling _admIsWalk, which
-       also counts referral and manual. Those two belong in the walk-in bucket
-       for ATTRIBUTION — they are not digital arrivals — but neither says
-       anybody came to campus: a referred parent has usually telephoned, and
-       manual is a counsellor typing a lead in. Eighteen leads separate the
-       two readings, and putting them on the calendar would assert a visit the
-       register never records. */
+    /* V1 — a walk-in parent was at the gate on the day the lead was raised */
     if (ADM_V_WALK.test(String(r.src || ''))) {
-      var cd = String(r.d || '').slice(0, 10);
-      if (cd) { vs[cd] = 'walk-in'; }
+      setV(String(r.d || '').slice(0, 10), 'walk-in',
+        'Walk-in enquiry — the lead was raised at the gate with the parent present');
     }
 
     (r.cm || []).forEach(function (raw) {
@@ -26761,21 +26790,18 @@ function _admVisitData() {
       if (!day) return;
 
       /* V2 — a genuine stage change into visited, either spelling */
-      if (ADM_V_STAGE.test(raw)) { if (!vs[day]) vs[day] = 'stage'; return; }
-
+      if (ADM_V_STAGE.test(raw)) {
+        setV(day, 'stage', 'Moved to Visited on this day' +
+          (trim(body) ? ' — “' + trim(body) + '”' : ''));
+        return;
+      }
       /* V3 — the remark itself says a visit or assessment happened */
       if (ADM_V_DONE.test(body) && !ADM_V_FUT.test(body) && !ADM_V_OLD.test(body)) {
-        if (!vs[day]) vs[day] = 'remark';
+        setV(day, 'remark', 'The note written this day says the visit happened — “' +
+          trim(body) + '”');
       }
 
-      /* B2 — a scheduled visit: the date has to come out of the text.
-         The gate is deliberately narrow. An earlier draft also accepted
-         "come", which fires on "will come back to us" and "will come for
-         the fee", and any future-looking date anywhere in those remarks
-         became a campus visit — it inflated 5 December from 19 to 37 and
-         scattered single bookings into February and March. A booking only
-         counts if the remark is a scheduled-visit stage change or actually
-         says "visit". */
+      /* B2 — a scheduled visit: the date has to come out of the text */
       if (ADM_V_SCHED.test(raw) || /\bvisit/i.test(body)) {
         var d2 = _admTextDate(body, c.at);
         if (!d2) {
@@ -26785,10 +26811,9 @@ function _admVisitData() {
             }
           }
         }
-        /* a parsed date is only usable if it is a real one; malformed
-           stamps in the log have produced things like "226-11-19" */
         if (d2 && !/^20\d\d-\d\d-\d\d$/.test(d2)) d2 = '';
-        if (d2) { if (!bs[d2]) bs[d2] = 'remark'; }
+        if (d2) setB(d2, 'remark', 'Note of ' + _admFmtDay(c.at) + ' set this date — “' +
+          trim(body) + '”');
         else if (ADM_V_SCHED.test(raw)) noDate++;
       }
     });
@@ -26800,12 +26825,17 @@ function _admVisitData() {
       var kind = String(f.kind || '');
       if (kind.indexOf('visit no show') === 0) { noShow++; return; }
       if (kind.indexOf('visit reminder') !== 0) return;
-      var d = _admDay(f.due);
-      if (d && !bs[d]) bs[d] = 'task';
+      var hh = f.due.getHours(), mm = f.due.getMinutes();
+      var t = ((hh % 12) || 12) + (mm ? ':' + ('0' + mm).slice(-2) : '') + (hh < 12 ? 'am' : 'pm');
+      setB(_admDay(f.due), 'task', 'Visit reminder set for ' + t + ' — ' +
+        (f.done ? 'ticked off' : 'still pending') +
+        (trim(f.note, 70) ? ', “' + trim(f.note, 70) + '”' : ''));
     });
 
-    Object.keys(vs).forEach(function (d) { put(visited, d, r); bump('v:' + vs[d]); });
-    Object.keys(bs).forEach(function (d) { put(booked, d, r); bump('b:' + bs[d]); });
+    Object.keys(vs).forEach(function (d) {
+      put(visited, d, r, vs[d].k, vs[d].n); bump('v:' + vs[d].k); });
+    Object.keys(bs).forEach(function (d) {
+      put(booked, d, r, bs[d].k, bs[d].n); bump('b:' + bs[d].k); });
   });
 
   _admVisCache = { sig: sig, booked: booked, visited: visited, why: why,
@@ -26830,23 +26860,31 @@ function _admVisitCal() {
 
   var br = S.scope || _admVisBr || '';
   var onDay = function (m, d) {
-    var rows = m[d] || [];
-    return br ? rows.filter(function (r) { return r.b === br; }) : rows; };
-  var uniq = function (rows) {
+    var es = m[d] || [];
+    return br ? es.filter(function (x) { return x.r.b === br; }) : es; };
+  /* entries in, one row per parent out — the figure counts entries, the
+     list counts parents, and the drill-down keeps the evidence for each */
+  var uniq = function (items) {
     var seen = {}, out = [];
-    rows.forEach(function (r) {
-      var k = r.id || (r.b + '|' + r.name + '|' + r.ph);
+    items.forEach(function (x) {
+      var r = (x && x.r) ? x.r : x, k = _admVKey(r);
       if (!seen[k]) { seen[k] = 1; out.push(r); } });
     return out; };
 
   _admVisPick = {}; _admVisPid = 0;
-  var pick = function (title, sub, rows) {
-    var id = 'v' + (++_admVisPid), u = uniq(rows);
-    _admVisPick[id] = { t: title, s: sub, rows: u, ev: rows.length, full: 1 };
+  var pick = function (title, sub, items) {
+    var id = 'v' + (++_admVisPid), u = uniq(items), ev = {};
+    items.forEach(function (x) {
+      if (!x || !x.r) return;
+      var k = _admVKey(x.r);
+      if (!ev[k]) ev[k] = { kind: x.kind, note: x.note, d: x.d };
+    });
+    _admVisPick[id] = { t: title, s: sub, rows: u, evid: ev, ev: items.length, full: 1 };
     return id; };
-  var hit = function (inner, title, sub, rows, cls) {
-    if (!rows.length) return '<span class="' + cls + ' off">' + inner + '</span>';
-    return '<button type="button" class="' + cls + '" onclick="admOpenVis(\'' +
+  var hit = function (inner, title, sub, rows, cls, tip) {
+    var t = tip ? ' title="' + _admEsc(tip) + '"' : '';
+    if (!rows.length) return '<span class="' + cls + ' off"' + t + '>' + inner + '</span>';
+    return '<button type="button" class="' + cls + '"' + t + ' onclick="admOpenVis(\'' +
       pick(title, sub, rows) + '\')">' + inner + '</button>'; };
 
   /* ── which month ── */
@@ -26865,7 +26903,7 @@ function _admVisitCal() {
     mB = mB.concat(onDay(V.booked, k0)); mV = mV.concat(onDay(V.visited, k0));
   }
   var nB = mB.length, nV = mV.length, nT = nB + nV;
-  var vLeads = uniq(mV), vWon = vLeads.filter(_admIsWon);
+  var vLeads = uniq(mV), vWon = vLeads.filter(_admIsWon);   /* rows, not entries */
   var conv = vLeads.length ? Math.round(100 * vWon.length / vLeads.length) : null;
 
   /* the month's admission target, read from the loaded plan — never estimated */
@@ -26935,8 +26973,8 @@ function _admVisitCal() {
   h += '<div class="vc-main"><section class="vc-card vc-cal">' +
     '<header class="vc-head"><span class="vc-rib g">' + _vcI('cal', 18) + e(mLab) + '</span>' +
       '<span class="vc-leg">' +
-        '<span><i class="vc-dot d-b"></i>Booked Visits</span>' +
-        '<span><i class="vc-dot d-v"></i>Visited</span>' +
+        '<span><b class="vc-kl n-b">B</b> Booked Visits</span>' +
+        '<span><b class="vc-kl n-v">V</b> Visited</span>' +
         '<span><i class="vc-dot d-t"></i>Total (B + V)</span>' +
       '</span></header><div class="vc-grid">';
   ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(function (w, i) {
@@ -26953,11 +26991,13 @@ function _admVisitCal() {
       '<span class="vc-dn">' + d2 + (isTo ? ' · Today' : '') + '</span>' +
       (tot
         ? '<span class="vc-fig">' +
-            hit(_vcI('people', 13) + bk.length, dl + ' · booked',
-              'campus visits booked for this day', bk, 'vc-n n-b') +
+            hit('<i class="vc-k">B</i>' + bk.length, dl + ' · booked',
+              'campus visits booked for this day', bk, 'vc-n n-b',
+              bk.length + ' booked for this day') +
             '<i class="vc-sep"></i>' +
-            hit(_vcI('person', 13) + vs.length, dl + ' · visited',
-              'parents logged as having visited on this day', vs, 'vc-n n-v') +
+            hit('<i class="vc-k">V</i>' + vs.length, dl + ' · visited',
+              'parents logged as having visited on this day', vs, 'vc-n n-v',
+              vs.length + ' actually visited on this day') +
           '</span>' +
           hit(_admN(tot), dl, 'booked and visited on this day', bk.concat(vs), 'vc-pill')
         : '') + '</div>';
@@ -27763,7 +27803,7 @@ function _admCellOpen(P) {
         ' of them a parent who booked and came the same day'
       : '');
   _admModal(P.t, lede + ' \u00b7 ' + _admN(won) + ' admitted \u00b7 ' + P.s,
-    head + (P.full ? _admVisitRecord(rows)
+    head + (P.full ? _admVisitRecord(rows, P.evid)
                    : P.bb ? _admByBranchAcc(rows)
                           : _admEnqTable(rows, false)));
 }
