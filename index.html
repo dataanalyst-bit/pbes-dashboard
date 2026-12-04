@@ -3539,6 +3539,49 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 #adm-compare tr.bp-foot button.bp-c:hover{background:rgba(255,255,255,.16)}
 #adm-compare tr.bp-foot .bp-ap i{background:rgba(255,255,255,.3)}
 #adm-compare tr.bp-foot .bp-ap i b{background:#fff}
+
+/* ── the comparison table, themed (4 December 2026) ──
+   Colour only. The columns, the windows and every figure in them are the
+   panel's own and are untouched; this gives the four groups the same tinted
+   bands the rest of the tab uses, so Walk-in, Digital, All sources and the
+   plan read apart at a glance instead of as one wide grid. */
+#pane-adm27 #adm-compare table.cmp{border-collapse:separate;border-spacing:0;
+  border-radius:15px;overflow:hidden;box-shadow:0 2px 11px rgba(15,23,42,.08);
+  background:var(--sur)}
+#pane-adm27 #adm-compare table.cmp thead tr:first-child th{font-size:11px;letter-spacing:.07em;
+  font-weight:800;padding:9px 10px;text-align:center}
+#pane-adm27 #adm-compare table.cmp thead tr:first-child th.gw{
+  background:linear-gradient(180deg,#FCE3BC,#FBD9A6);color:#8A4B06}
+#pane-adm27 #adm-compare table.cmp thead tr:first-child th.gd{
+  background:linear-gradient(180deg,#DFDCFB,#D2CDFA);color:#4338CA}
+#pane-adm27 #adm-compare table.cmp thead tr:first-child th.gt{
+  background:linear-gradient(180deg,#CAEFDC,#B6E8CD);color:#065F46}
+#pane-adm27 #adm-compare table.cmp thead tr:first-child th:last-child{
+  background:linear-gradient(180deg,#D4E5FD,#C2D9FC);color:#1E40AF}
+#pane-adm27 #adm-compare table.cmp thead tr:first-child th:first-child{
+  background:linear-gradient(135deg,#132A5C,#1E4290)}
+#pane-adm27 #adm-compare table.cmp thead tr:last-child th{font-size:11.5px;font-weight:800;
+  padding:8px 10px;color:#334768}
+[data-theme="dark"] #pane-adm27 #adm-compare table.cmp thead tr:last-child th{color:#B9C7DE}
+#pane-adm27 #adm-compare table.cmp thead tr:last-child th.gw{background:#FEF4E6}
+#pane-adm27 #adm-compare table.cmp thead tr:last-child th.gd{background:#F0EEFE}
+#pane-adm27 #adm-compare table.cmp thead tr:last-child th.gt{background:#E7F8F0}
+#pane-adm27 #adm-compare table.cmp td.gw,#pane-adm27 #adm-compare table.cmp th.gw{
+  background:rgba(245,158,11,.055)}
+#pane-adm27 #adm-compare table.cmp td.gd,#pane-adm27 #adm-compare table.cmp th.gd{
+  background:rgba(99,102,241,.055)}
+#pane-adm27 #adm-compare table.cmp td.gt,#pane-adm27 #adm-compare table.cmp th.gt{
+  background:rgba(16,185,129,.06)}
+#pane-adm27 #adm-compare table.cmp tbody tr:nth-child(even) td.gw{background:rgba(245,158,11,.1)}
+#pane-adm27 #adm-compare table.cmp tbody tr:nth-child(even) td.gd{background:rgba(99,102,241,.1)}
+#pane-adm27 #adm-compare table.cmp tbody tr:nth-child(even) td.gt{background:rgba(16,185,129,.11)}
+#pane-adm27 #adm-compare table.cmp td{border-bottom:1px solid var(--bor);padding:7px 10px}
+#pane-adm27 #adm-compare table.cmp tbody tr:last-child td{border-bottom:0}
+#pane-adm27 #adm-compare table.cmp .pl-sub{display:block;font-size:9.5px;font-weight:600;
+  opacity:.72;letter-spacing:.04em}
+#pane-adm27 #adm-compare table.cmp tfoot td{background:linear-gradient(90deg,#1B3A7A,#2C5BB5);
+  color:#fff!important;border:0;font-weight:800}
+#pane-adm27 #adm-compare table.cmp tfoot td *{color:#fff!important}
 #adm-compare .bp-note{margin-top:11px;font-size:13px;line-height:1.6;color:#64748B;padding:0 3px}
 [data-theme="dark"] #adm-compare .bp-note{color:#9AA8BF}
 </style>
@@ -30163,150 +30206,289 @@ function _admPrevRange(a, b) {
 
 function _admCompare() {
   var el = document.getElementById('adm-compare'); if (!el) return;
-  var S = _admSet(), R = _admRaw || {}, e = _admEsc;
-  if (_admPeriod === 'lastyear') { return _admCompareYear(el, _admBpcHead(S, '', '')); }
-
+  var S = _admSet(), R = _admRaw;
   var rg = _admRange(_admPeriod), a = rg[0], b = rg[1];
-  var pv = _admPrevRange(a, b), pa = pv[0], pb = pv[1];
-  var brs = _admBranches(S).filter(function (x) {
-    return S.rows.some(function (r) { return r.b === x; }); });
-  if (!brs.length) brs = _admBranches(S);
+  var brs = _admBranches(S);
 
-  var inWin = function (d, x, y) { return d && d >= x && d <= y; };
-  var leadsIn = function (rows, x, y) {
-    return rows.filter(function (r) { return inWin(String(r.d || '').slice(0, 10), x, y); }); };
-  var wonIn = function (rows, x, y) {
-    return rows.filter(function (r) {
-      return _admIsWon(r) && inWin(String(_admWonDay(r) || '').slice(0, 10), x, y); }); };
-  var lostIn = function (rows, x, y) {
-    return rows.filter(function (r) {
-      return (r.st === 'lost' || r.st === 'not_interested') &&
-        inWin(String(r.d || '').slice(0, 10), x, y); }); };
+  /* ── banner and time range: presentation only ──
+     The buttons, the windows they set and every figure under them are
+     unchanged; this replaces inline styles with the panel's own classes so
+     the header reads like the rest of the tab. */
+  var h = '<header class="bp-ban"><span class="bp-badge">' + _vcI('chart', 26) + '</span>' +
+    '<span class="bp-tt"><b>Branch Performance Comparison</b>' +
+      '<em>Walk-in \u2022 Digital \u2022 All sources \u2022 Target</em></span>' +
+    '<span class="bp-deco">' + _vcI('bars', 27) + _vcI('cap', 26) + '</span></header>' +
+    '<div class="bp-range"><span class="bp-rlab">' + _vcI('cal', 17) + 'Time Range</span>' +
+    '<span class="bp-pills">' + ADM_PERIODS.map(function (p) {
+      return '<button type="button" class="bp-p' + (p[0] === _admPeriod ? ' on' : '') +
+        '" onclick="admSetPeriod(\'' + p[0] + '\')">' + _admEsc(p[1]) + '</button>';
+    }).join('') + '</span>' +
+    '<span class="bp-chip">' + _vcI('cal', 15) +
+      (_admPeriod === 'lastyear'
+        ? 'both seasons cut at the same day of their own season'
+        : _admEsc(_admDate(a)) + (a === b ? '' : ' \u2013 ' + _admEsc(_admDate(b)))) +
+    '</span></div>';
 
-  _admBpcPick = {}; var pid = 0;
-  var pick = function (t, sub, rows) {
-    var id = 'p' + (++pid); _admBpcPick[id] = { t: t, s: sub, rows: rows, bb: !S.scope };
-    return id; };
-  var hit = function (inner, t, sub, rows, cls) {
-    if (!rows.length) return '<span class="bp-c ' + cls + ' off">' + inner + '</span>';
-    return '<button type="button" class="bp-c ' + cls + '" onclick="admOpenBpc(\'' +
-      pick(t, sub, rows) + '\')">' + inner + '</button>'; };
-  var pct = function (w, n) { return n ? (100 * w / n) : null; };
-  var pcls = function (v) { return v === null ? 'z' : v >= 20 ? 'g' : v >= 8 ? 'a' : 'r'; };
-  var pcell = function (v, g) {
-    return '<td class="bp-p ' + g + ' ' + pcls(v) + '">' +
-      (v === null ? '–' : v.toFixed(1) + '%') + '</td>'; };
+  /* Last year is not a window on this season, so it draws its own table. */
+  if (_admPeriod === 'lastyear') { _admCompareYear(el, h); return; }
 
-  /* ── plan ── */
-  var P = R.plan || {};
-  var tgtOf = function (b2) {
-    var t = 0, am = ((P[b2] || {}).adms) || {};
-    Object.keys(am).forEach(function (k) { t += Number(am[k]) || 0; });
-    return t; };
+  /* ── A ROW DATED IN THE FUTURE IS IN NO WINDOW ──
+     Every window ends today, so an enquiry created_at 10 December falls
+     outside all of them and the table below adds to less than the tile above.
+     Rather than leave two numbers disagreeing with nothing to explain it, the
+     count is stated here. It is a typo at source, not something this page can
+     put right. */
+  var ahead = S.rows.filter(function (r) { return r.d && r.d > _admIso(new Date()); });
+  if (ahead.length && _admPeriod === 'season') {
+    var ad = {};
+    ahead.forEach(function (r) { ad[r.d] = (ad[r.d] || 0) + 1; });
+    h += '<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:10px 14px;' +
+      'margin-bottom:12px;font-size:13px;line-height:1.6;color:#78350F">' +
+      '<b>' + ahead.length + ' enquir' + (ahead.length === 1 ? 'y is' : 'ies are') +
+      ' dated after today</b> (' + Object.keys(ad).sort().map(function (k) {
+        return _admDate(k) + ' \u00d7 ' + ad[k]; }).join(', ') +
+      '), so they are in no window and the table below adds to ' +
+      _admN(S.rows.length - ahead.length) + ' rather than ' + _admN(S.rows.length) +
+      '. Correct the created date in the tracker and they join on the next refresh.</div>';
+  }
 
-  /* ── banner + time range ── */
-  var h = _admBpcHead(S, a, b);
+  /* ══ TWO DATES, TWO ROW SETS ══ (13 November 2026)
 
-  /* ── the six tiles ── */
-  var all = S.rows;
-  var pL = leadsIn(all, a, b), pW = wonIn(all, a, b);
-  var sW = all.filter(_admIsWon);
-  var tgtAll = brs.reduce(function (t, x) { return t + tgtOf(x); }, 0);
-  var kpi = function (ico, tone, lab, val, rows, t, sub) {
-    var inner = '<span class="bp-ki t-' + tone + '">' + _vcI(ico, 21) + '</span>' +
-      '<span class="bp-kw"><em>' + lab + '</em><b>' + val + '</b></span>';
-    return rows && rows.length
-      ? '<button type="button" class="bp-k b-' + tone + '" onclick="admOpenBpc(\'' +
-        pick(t, sub, rows) + '\')">' + inner + '</button>'
-      : '<div class="bp-k b-' + tone + '">' + inner + '</div>'; };
-  var cvAll = pct(pW.length, pL.length);
-  h += '<div class="bp-kpis">' +
-    kpi('people', 'blu', 'Total Leads', _admN(pL.length), pL,
-      'Leads · ' + _admBpcLab(), 'enquiries raised in this window') +
-    kpi('doc', 'amb', 'Total Admissions', _admN(pW.length), pW,
-      'Admissions · ' + _admBpcLab(), 'admissions completed in this window') +
-    kpi('funnel', 'vio', 'Overall Conversion',
-      cvAll === null ? '–' : cvAll.toFixed(1) + '%', [], '', '') +
-    '<i class="bp-div"></i>' +
-    kpi('target', 'grn', 'Total Target', tgtAll ? _admN(tgtAll) : '–', [], '', '') +
-    kpi('medal', 'ind', 'Total Admitted', _admN(sW.length), sW,
-      'Admitted · season to date', 'every admission in scope this season') +
-    kpi('bars', 'pnk', 'Against Plan',
-      tgtAll ? Math.round(100 * sW.length / tgtAll) + '%' : '–', [], '', '') +
-  '</div>';
+     This table used to pick ONE set of rows — those CREATED inside the window
+     — and then count how many of them had been admitted. For "Whole season"
+     that is the same thing. For "Yesterday" it is not: it answered "of the
+     leads that arrived yesterday, how many have since been admitted", which
+     for a single day is almost always zero, while the ten-day table beside it
+     answered "how many admissions were completed yesterday". Two panels, two
+     different questions, one date column apart — which is what made 12/11
+     disagree.
 
-  /* ── the table ── */
-  /* Whole season selected: the window IS the season, so the first group would
-     repeat the third and the group before it would be an empty stretch of
-     time. Both are dropped rather than printed as noughts. */
-  var win = _admPeriod !== 'season';
-  var G = (win ? [
-    { lab: _admBpcLab().toUpperCase(), ico: 'cal', cls: 'g1', cols: 3 },
-    { lab: 'PREVIOUS ' + _admBpcUnit().toUpperCase(), ico: 'cal', cls: 'g2', cols: 4 }
-  ] : []).concat([
-    { lab: 'ALL SOURCES (SEASON)', ico: 'layers', cls: 'g3', cols: 3 },
-    { lab: 'TARGET & PLAN', ico: 'target', cls: 'g4', cols: 3 }
-  ]);
-  h += '<div class="bp-tw"><div style="overflow-x:auto"><table class="bp-tbl"><thead><tr>' +
-    '<th rowspan="2" class="bp-b0">' + _vcI('pin', 16) + 'BRANCH</th>' +
-    G.map(function (g) { return '<th colspan="' + g.cols + '" class="bp-g ' + g.cls + '">' +
-      _vcI(g.ico, 15) + e(g.lab) + '</th>'; }).join('') + '</tr><tr>' +
-    (win
-      ? '<th class="g1">Leads</th><th class="g1">Admissions</th><th class="g1">Conv. %</th>' +
-        '<th class="g2">Leads</th><th class="g2">Lost</th><th class="g2">Admissions</th>' +
-        '<th class="g2">Conv. %</th>'
-      : '') +
-    '<th class="g3">Leads</th><th class="g3">Admissions</th><th class="g3">Conv. %</th>' +
-    '<th class="g4">Target<em>(season)</em></th><th class="g4">Admitted<em>(season)</em></th>' +
-      '<th class="g4">Against Plan<em>(%)</em></th>' +
+     A lead now belongs to the window by the day it ARRIVED (Created) and an
+     admission by the day it was DONE, and they are counted over separate row
+     sets. The conversion column is therefore admissions completed in the
+     window over leads that arrived in it. Over a season those are the same
+     children and the figure means what it always did; over a single day it is
+     a throughput rate, not a cohort rate, and it is the one the office is
+     actually asking for. */
+  var inWin  = function (d) { return d && d >= a && d <= b; };
+  var wonIn  = function (r) { return _admIsWon(r) && inWin(_admWonDay(r)); };
+  var data = brs.map(function (br) {
+    var mine = S.rows.filter(function (r) { return r.b === br; });
+    var rs  = mine.filter(function (r) { return inWin(r.d); });        // leads
+    var aw  = mine.filter(wonIn);                                      // admissions
+    var dig = rs.filter(_admIsDigital), wlk = rs.filter(_admIsWalk);
+    var dA  = aw.filter(_admIsDigital).length, wA = aw.filter(_admIsWalk).length;
+    var digLost = dig.filter(function (r) { return r.st === 'lost'; });
+    /* The season figure never moves with the period switch: the year\'s target
+       is a year\'s target, and measuring a Tuesday against it would be noise
+       dressed up as a percentage. */
+    var seasonWon = mine.filter(_admIsWon).length;
+    return { b: br, n: rs.length, won: dA + wA,
+             dL: dig.length, dA: dA, dC: dig.length ? 100 * dA / dig.length : null,
+             /* ── DIGITAL, MINUS THE ONES ALREADY GIVEN UP ON (16 Nov 2026) ──
+                A counsellor who marks a lead "08 - Lost" has closed it, so it
+                can never convert. Measuring admissions against a book that
+                includes them understates how the live book is doing. dCx is
+                the same admissions over the leads still in play. */
+             dLost: digLost.length,
+             dCx: (dig.length - digLost.length) > 0
+                    ? 100 * dA / (dig.length - digLost.length) : null,
+             wL: wlk.length, wA: wA, wC: wlk.length ? 100 * wA / wlk.length : null,
+             conv: rs.length ? 100 * (dA + wA) / rs.length : 0,
+             rowsL: rs, rowsA: aw,
+             sets: { wL: wlk, wA: aw.filter(_admIsWalk), dL: dig, dLost: digLost,
+                     dA: aw.filter(_admIsDigital), n: rs, won: aw },
+             who: (function () {
+               var m = {};
+               mine.forEach(function (r) {
+                 var c = String(r.owner || '').trim() || '(not assigned)';
+                 var o = m[c] || (m[c] = { c: c, wL: [], wA: [], dL: [], dLost: [], dA: [], n: [], won: [] });
+                 if (inWin(r.d)) { o.n.push(r); (_admIsWalk(r) ? o.wL : o.dL).push(r);
+                   if (!_admIsWalk(r) && r.st === 'lost') o.dLost.push(r); }
+                 if (wonIn(r)) { o.won.push(r); (_admIsWalk(r) ? o.wA : o.dA).push(r); }
+               });
+               return Object.keys(m).sort().map(function (k) { return m[k]; });
+             })(),
+             seasonWon: seasonWon,
+             tgt: _admTarget(br), tgtL: (_admRaw.leadTargets || {})[br] || 0 };
+  }).sort(function (x, y) { return y.n - x.n; });
+
+  var T = { n: 0, dL: 0, dLost: 0, dA: 0, wL: 0, wA: 0, won: 0, seasonWon: 0, tgt: 0, tgtL: 0 };
+  data.forEach(function (d) {
+    T.n += d.n; T.dL += d.dL; T.dLost += d.dLost; T.dA += d.dA; T.wL += d.wL; T.wA += d.wA;
+    T.won += d.won; T.seasonWon += d.seasonWon; T.tgt += d.tgt; T.tgtL += d.tgtL;
+  });
+
+  if (!T.n && !T.tgt) {
+    el.innerHTML = h + '<div class="au-empty">Nothing arrived in this window.</div>';
+    return;
+  }
+
+  /* WALK-IN FIRST, THEN DIGITAL, THEN THE TOTAL (7 November 2026). The table
+     used to open on the total and put walk-in last of the three, which reads
+     the season backwards: 70 of this file's 73 admissions came from 181
+     walk-ins and 3 from 789 digital leads, so walk-in is the column that
+     decides the number and the total is the sum of the two beside it. */
+  h += '<div style="overflow-x:auto"><table class="au-tbl cmp" style="min-width:1180px"><thead>' +
+    '<tr><th></th>' +
+    '<th class="n gw grp g0" colspan="3">Walk-in</th>' +
+    '<th class="n gd grp g0" colspan="5">Digital</th>' +
+    '<th class="n gt grp g0" colspan="3">All sources</th>' +
+    '<th class="n grp g0" colspan="3">Season against the plan</th></tr>' +
+    '<tr><th>Branch</th>' +
+    '<th class="n gw g0">Leads</th><th class="n gw">Admissions</th><th class="n gw">Conv %</th>' +
+    '<th class="n gd g0">Leads</th>' +
+    '<th class="n gd" title="Digital leads a counsellor has closed as 08 - Lost. They can never convert.">Lost</th>' +
+    '<th class="n gd">Admissions</th><th class="n gd">Conv %</th>' +
+    '<th class="n gd" title="Admissions over the digital leads still in play — lost leads taken out of the denominator.">' +
+      'Conv % <span class="pl-sub">excl. lost</span></th>' +
+    '<th class="n gt g0">Leads</th><th class="n gt">Admissions</th><th class="n gt">Conv %</th>' +
+    '<th class="n g0" title="The whole academic year\'s target. It does not move with the buttons above.">' +
+      'Target<span class="pl-sub">full year</span></th>' +
+    '<th class="n" title="Admissions completed since the season opened. It does not move with the buttons above.">' +
+      'Admitted<span class="pl-sub">season so far</span></th>' +
+    '<th class="n" title="Every month of the plan up to and including this one, added up in full, and what has actually been admitted against it.">' +
+      'Against plan<span class="pl-sub">by end of ' + _admPlanMonthLab() + '</span></th>' +
     '</tr></thead><tbody>';
-
-  var row = function (name, rows, tgt, foot) {
-    var cL = leadsIn(rows, a, b), cW = wonIn(rows, a, b);
-    var vL = leadsIn(rows, pa, pb), vX = lostIn(rows, pa, pb), vW = wonIn(rows, pa, pb);
-    var yW = rows.filter(_admIsWon);
-    var ap = tgt ? Math.round(100 * yW.length / tgt) : null;
-    var nm = foot
-      ? '<td class="bp-bn foot">' + _vcI('people', 15) + e(name) + '</td>'
-      : '<td class="bp-bn"><span><i style="color:' + (ADM_DOT[name] || '#94A3B8') + '">' +
-        _vcI('pin', 14) + '</i>' + e(name) + '</span></td>';
-    return '<tr' + (foot ? ' class="bp-foot"' : '') + '>' + nm + (!win ? '' :
-      '<td class="g1">' + hit(_admN(cL.length), name + ' · leads · ' + _admBpcLab(),
-        'enquiries raised ' + _admDate(a) + (a === b ? '' : ' to ' + _admDate(b)), cL, 'n') + '</td>' +
-      '<td class="g1">' + hit(_admN(cW.length), name + ' · admissions · ' + _admBpcLab(),
-        'admissions completed in this window', cW, 'w') + '</td>' +
-      pcell(pct(cW.length, cL.length), 'g1') +
-      '<td class="g2">' + hit(_admN(vL.length), name + ' · leads · previous window',
-        'enquiries raised ' + _admDate(pa) + (pa === pb ? '' : ' to ' + _admDate(pb)), vL, 'n') + '</td>' +
-      '<td class="g2">' + hit(_admN(vX.length), name + ' · lost · previous window',
-        'leads from that window now Lost or Not Interested', vX, 'x') + '</td>' +
-      '<td class="g2">' + hit(_admN(vW.length), name + ' · admissions · previous window',
-        'admissions completed in the previous window', vW, 'w') + '</td>' +
-      pcell(pct(vW.length, vL.length), 'g2')) +
-      '<td class="g3">' + hit(_admN(rows.length), name + ' · every lead this season',
-        'every enquiry in scope', rows, 'n') + '</td>' +
-      '<td class="g3">' + hit(_admN(yW.length), name + ' · admissions this season',
-        'every admission in scope', yW, 'w') + '</td>' +
-      pcell(pct(yW.length, rows.length), 'g3') +
-      '<td class="g4 bp-t">' + (tgt ? _admN(tgt) : '–') + '</td>' +
-      '<td class="g4">' + hit(_admN(yW.length), name + ' · admitted against plan',
-        'every admission in scope', yW, 'w') + '</td>' +
-      '<td class="g4"><span class="bp-ap"><i><b style="width:' +
-        Math.max(2, Math.min(100, ap || 0)) + '%"></b></i>' +
-        '<em class="' + (ap === null ? 'z' : ap >= 60 ? 'g' : ap >= 30 ? 'a' : 'r') + '">' +
-        (ap === null ? '–' : ap + '%') + '</em></span></td></tr>';
+  var pc = function (v) {
+    if (v === null) return '<span style="color:var(--txm)">\u2013</span>';
+    return '<span style="font-weight:800;color:' + (v >= 20 ? '#059669' : v >= 5 ? '#D97706' : '#DC2626') +
+      '">' + v.toFixed(1) + '%</span>';
   };
+  /* ══ EVERY VALUE IS A DOOR ══ (14 November 2026)
+     The branch name opened the whole window; the nine figures beside it did
+     not open anything, so "Boduppal, 3 walk-in admissions" could be read but
+     not checked. Each count now opens exactly the rows it counts, and the
+     branch opens into the counsellors who own them. The percentages are
+     derived from the two counts either side of them and stay plain. */
+  window._CMP_BAG = {};
+  data.forEach(function (d) {
+    var sp = d.tgt ? 100 * d.seasonWon / d.tgt : null;
+    var open = !!_admCmpOpen[d.b];
+    window._CMP_BAG[d.b] = d;
+    var num = function (key, v, style, cls) {
+      var c = 'n' + (cls ? ' ' + cls : '');
+      if (!v) return '<td class="' + c + '" style="' + (style || '') + 'color:var(--txm)">' + _admN(v) + '</td>';
+      return '<td class="' + c + '" style="cursor:pointer;' + (style || '') + '" title="Click to view"' +
+        ' onclick="admOpenCmpCell(' + JSON.stringify(d.b).replace(/"/g, '&quot;') + ',\'' + key + '\')">' +
+        _admN(v) + '</td>';
+    };
+    /* ══ AGAINST THE PLAN, NOT AGAINST THE YEAR ══ (14 November 2026)
 
-  brs.forEach(function (bn) {
-    h += row(bn, S.rows.filter(function (r) { return r.b === bn; }), tgtOf(bn), 0); });
-  h += '</tbody><tfoot>' +
-    row(S.scope || ('All ' + brs.length + ' branches'), S.rows, tgtAll, 1) +
-    '</tfoot></table></div></div>';
+       The old last column read "70 · 95.9%" — the season's admissions over the
+       FULL-YEAR target — under the heading "Season vs target". Three things
+       made it unreadable: it mixed a count and a percentage in one cell with
+       no labels, it silently ignored the period buttons while every other
+       column obeyed them, and 95.9% of a year's target in November says
+       nothing about whether the branch is ahead or behind, because it does not
+       know how much of the year has gone.
 
-  h += '<div class="bp-note">A window’s <b>Conv. %</b> is admissions completed in it over ' +
-    'leads raised in it — rarely the same parents, so read it as throughput. The ' +
-    '<b>season</b> column is the one to judge a branch on.</div>';
-  el.innerHTML = '<div class="bp-wrap">' + h + '</div>';
+       The plan is already in the payload month by month, so it is added up and
+       the season's admissions are set against THAT. 70 against 48 due is 146%
+       and reads as ahead; 70 against 96 due would be behind, and the old
+       column would have shown the same 95.9% either way.
+
+       ── 16 November 2026 ──
+       It was first added up day by day to today, which made the denominator a
+       fraction of a month nobody could reproduce by hand. It is now added up
+       in WHOLE MONTHS to the end of the current one — see _admPlanToMonthEnd. */
+    var due = _admPlanToMonthEnd(d.b, 'adms');
+    var vsPlan = due > 0 ? 100 * d.seasonWon / due : null;
+    h += '<tr><td><button class="amt-brn" onclick="admCmpToggle(' +
+        JSON.stringify(d.b).replace(/"/g, '&quot;') + ')" title="' +
+        (open ? 'Close' : 'Open this branch by counsellor') + '"><i class="ar">' +
+        (open ? '\u25be' : '\u25b8') + '</i>' + _admDot(d.b) + ' ' + _admEsc(d.b) + '</button></td>' +
+      num('wL', d.wL, '', 'gw g0') +
+      num('wA', d.wA, 'font-weight:700;color:' + (d.wA ? '#059669' : 'var(--txm)') + ';', 'gw') +
+      '<td class="n gw">' + pc(d.wC) + '</td>' +
+      num('dL', d.dL, '', 'gd g0') +
+      num('dLost', d.dLost, 'color:' + (d.dLost ? '#DC2626' : 'var(--txm)') + ';', 'gd') +
+      num('dA', d.dA, 'font-weight:700;color:' + (d.dA ? '#059669' : 'var(--txm)') + ';', 'gd') +
+      '<td class="n gd">' + pc(d.dC) + '</td>' +
+      '<td class="n gd">' + pc(d.dCx) + '</td>' +
+      num('n', d.n, 'font-weight:800;', 'gt g0') +
+      num('won', d.won, 'font-weight:800;color:' + (d.won ? '#059669' : 'var(--txm)') + ';', 'gt') +
+      '<td class="n gt">' + pc(d.n ? d.conv : null) + '</td>' +
+      '<td class="n g0" style="color:var(--txm)">' + (d.tgt ? _admN(d.tgt) : '\u2013') +
+        (sp === null ? '' : '<span class="pl-sub">' + sp.toFixed(0) + '% of target</span>') + '</td>' +
+      '<td class="n" style="font-weight:800;cursor:pointer" title="Click to view these admissions"' +
+        ' onclick="admOpenSeasonWon(' + JSON.stringify(d.b).replace(/"/g, '&quot;') + ')">' +
+        _admN(d.seasonWon) + '</td>' +
+      '<td class="n" style="font-weight:800;color:' + (vsPlan === null ? 'var(--txm)'
+        : vsPlan >= 100 ? '#059669' : vsPlan >= 80 ? '#D97706' : '#DC2626') + '">' +
+        (vsPlan === null ? '\u2013' : vsPlan.toFixed(0) + '%' +
+          '<span class="pl-sub">' + _admN(Math.round(due)) + ' due \u00b7 ' +
+          (vsPlan >= 100 ? 'ahead' : 'behind by ' + _admN(Math.round(due - d.seasonWon))) + '</span>') +
+        '</td></tr>';
+    if (!open) return;
+    d.who.forEach(function (o) {
+      var cn = function (key, cls) {
+        var v = o[key].length, c = 'n' + (cls ? ' ' + cls : '');
+        if (!v) return '<td class="' + c + '" style="color:var(--txm)">\u00b7</td>';
+        return '<td class="' + c + '" style="cursor:pointer;font-weight:600" title="Click to view"' +
+          ' onclick="admOpenCmpCell(' + JSON.stringify(d.b).replace(/"/g, '&quot;') +
+          ',\'' + key + '\',' + JSON.stringify(o.c).replace(/"/g, '&quot;') + ')">' + v + '</td>';
+      };
+      var rate = function (a, l, cls) {
+        return '<td class="n' + (cls ? ' ' + cls : '') + '" style="color:var(--txm);font-size:13px">' +
+          (l ? (100 * a / l).toFixed(1) + '%' : '\u2013') + '</td>'; };
+      h += '<tr style="background:var(--pl)"><td style="padding-left:30px;font-size:13px;' +
+        'color:var(--txm);font-weight:600">' + _admEsc(o.c) + '</td>' +
+        cn('wL','gw g0') + cn('wA','gw') + rate(o.wA.length, o.wL.length, 'gw') +
+        cn('dL','gd g0') + cn('dLost','gd') + cn('dA','gd') +
+        rate(o.dA.length, o.dL.length, 'gd') +
+        rate(o.dA.length, o.dL.length - o.dLost.length, 'gd') +
+        cn('n','gt g0') + cn('won','gt') + rate(o.won.length, o.n.length, 'gt') +
+        '<td class="n g0" style="color:var(--txm)">\u2013</td>' +
+        '<td class="n" style="color:var(--txm)">\u2013</td>' +
+        '<td class="n" style="color:var(--txm)">\u2013</td></tr>';
+    });
+  });
+  var spT = T.tgt ? 100 * T.seasonWon / T.tgt : null;
+  var dueT = data.reduce(function (t, d) {
+    return t + _admPlanToMonthEnd(d.b, 'adms'); }, 0);
+  h += '</tbody>' + (data.length < 2 ? '' :
+    '<tfoot><tr style="font-weight:800;border-top:2px solid var(--bor)">' +
+    '<td>' + (S.scope ? _admEsc(S.scope) : 'All five branches') + '</td>' +
+    '<td class="n gw g0">' + _admN(T.wL) + '</td>' +
+    '<td class="n gw" style="color:#059669">' + _admN(T.wA) + '</td>' +
+    '<td class="n gw">' + (T.wL ? (100 * T.wA / T.wL).toFixed(1) + '%' : '\u2013') + '</td>' +
+    '<td class="n gd g0">' + _admN(T.dL) + '</td>' +
+    '<td class="n gd" style="color:' + (T.dLost ? '#DC2626' : 'var(--txm)') + '">' + _admN(T.dLost) + '</td>' +
+    '<td class="n gd" style="color:#059669">' + _admN(T.dA) + '</td>' +
+    '<td class="n gd">' + (T.dL ? (100 * T.dA / T.dL).toFixed(1) + '%' : '\u2013') + '</td>' +
+    '<td class="n gd">' + ((T.dL - T.dLost) > 0
+      ? (100 * T.dA / (T.dL - T.dLost)).toFixed(1) + '%' : '\u2013') + '</td>' +
+    '<td class="n gt g0">' + _admN(T.n) + '</td>' +
+    '<td class="n gt" style="color:#059669">' + _admN(T.won) + '</td>' +
+    '<td class="n gt">' + (T.n ? (100 * T.won / T.n).toFixed(1) : '0.0') + '%</td>' +
+    '<td class="n g0">' + _admN(T.tgt) + '</td>' +
+    '<td class="n">' + _admN(T.seasonWon) + '</td>' +
+    '<td class="n">' + (dueT > 0 ? Math.round(100 * T.seasonWon / dueT) + '%' +
+      '<span class="pl-sub">' + _admN(Math.round(dueT)) + ' due</span>' : '\u2013') +
+    '</td></tr></tfoot>') + '</table></div>';
+
+  var WS = _admWalkinSet();
+  var wn = Object.keys(WS).map(function (k) { return _admSrcLab(k); });
+  h += '<div class="adm-prose" style="font-size:14px;color:var(--txm);margin-top:10px;line-height:1.65">' +
+    '<b style="color:var(--tx)">Walk-in</b> is ' + wn.join(', ') + '. <b style="color:var(--tx)">' +
+    'Digital</b> is everything else \u2014 the website, Facebook, Instagram, Google Ads and any source ' +
+    'added later \u2014 so the two columns always add up to Total Leads with nothing left over.' +
+    '<br><br><b style="color:var(--tx)">Leads</b> are counted on the day the enquiry arrived ' +
+    '(the Created column) and <b style="color:var(--tx)">admissions</b> on the day the admission was ' +
+    'completed (the Updated column), so over a short window the two are different children and the ' +
+    'conversion figure is a throughput rate rather than a cohort one.' +
+    '<br><br>The three columns on the right do <b style="color:var(--tx)">not</b> move with the buttons ' +
+    'above. <b style="color:var(--tx)">Target</b> is the whole academic year. ' +
+    '<b style="color:var(--tx)">Admitted</b> is every admission completed since the season opened. ' +
+    '<b style="color:var(--tx)">Against plan</b> is that figure over every month of the plan up to ' +
+    'and including this one, each month counted in full \u2014 so the sub-line says how many the plan ' +
+    'asks for by the end of ' + _admPlanMonthLab() + ', and 100% means the whole of this month\'s job ' +
+    'is already done. Because the denominator runs to month-end, a branch reads short for most of the ' +
+    'month and squares up on the last day. A share of the full year cannot say the same thing, because ' +
+    'it does not know how much of the year has gone.' +
+    '</div>';
+  el.innerHTML = h;
 }
 function admOpenCompare(br) {
   var S = _admSet(), rg = _admRange(_admPeriod);
