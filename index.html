@@ -5130,12 +5130,7 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 
       <div class="au-sec">
         <h3>📅 Parent visits, day by day</h3>
-        <div class="sub">How many parents are coming to campus, and when. <b>Booked</b> is the
-          campus visits a counsellor has scheduled, read from the visit-reminder task each one
-          raises — it runs ahead of today and is what the front desk should expect.
-          <b>Visited</b> is the parents who actually came, read from the stage log, so it stops
-          at the last export. The register has no visit-date column; both are derived. Pick a
-          branch, then click any day for the parents behind it.</div>
+        <div class="sub">Campus visits by day. <b>B</b> is booked, <b>V</b> is visited; click any figure for the parents behind it.</div>
         <div id="adm-visits"></div>
       </div>
 
@@ -26124,7 +26119,7 @@ function _admTouchDays(r) {
     var k = _admDay(d);
     if (k && !seen[k]) { seen[k] = 1; out.push(k); }
   };
-  (r.cm || []).forEach(function (raw) {
+  _admLogLines(r).forEach(function (raw) {
     var c = _admCmParse(raw);
     if (c && !c.sys) add(c.at);
   });
@@ -26304,7 +26299,7 @@ function _admNextStep(r) {
   if (!out) {
     /* otherwise the newest note that looks forward */
     var ents = [];
-    (r.cm || []).forEach(function (raw) {
+    _admLogLines(r).forEach(function (raw) {
       var c = _admCmParse(raw); if (c && !c.sys) ents.push({ at: c.at, t: c.body }); });
     (r.fu || []).forEach(function (raw) {
       var f = _admFuParse(raw); if (f && !f.auto && f.note) ents.push({ at: f.done || f.due, t: f.note }); });
@@ -26480,7 +26475,7 @@ function _admDropRisk(r, fit) {
 /* every dated entry against a lead, newest first — the whole written history */
 function _admTimeline(r) {
   var out = [];
-  (r.cm || []).forEach(function (raw) {
+  _admLogLines(r).forEach(function (raw) {
     var c = _admCmParse(raw);
     if (c) out.push({ at: c.at, kind: c.sys ? 'ERP migration \u00b7 not a follow-up'
                                              : (c.kind || 'comment'),
@@ -26738,17 +26733,136 @@ function _admVisitRecord(rows, evid) {
 var ADM_V_WALK  = /^walk[\s_-]*in$/i;
 var ADM_V_STAGE = /(\[06\s*-?\s*Visited)|(→\s*visited)/i;
 var ADM_V_SCHED = /(\[05\s*-?\s*Visit\s*Scheduled)|(→\s*visit_scheduled)/i;
-var ADM_V_FUT   = /\b(will|wants?|wish|plan(?:ning|s)?|ready|shall|going|expect)\b/i;
-var ADM_V_OLD   = /\b(last year|previous year|earlier this year|long back|already visited)\b/i;
-var ADM_V_DONE  = new RegExp(
-  '\\b(visited|came|attended)\\b.{0,32}\\b(campus|school|assessment|assesment|exam|interaction)\\b' +
-  '|\\b(campus|assessment|assesment|interaction|exam)\\b.{0,32}' +
-    '\\b(done|completed|wrote|written|attended|over)\\b' +
-  '|\\bcampus\\s+visit\\s+done\\b', 'i');
-var ADM_V_REL = ['tomorrow', 'day after tomorrow', 'this weekend', 'weekend', 'next week',
-  'this week', 'next month', 'next monday', 'next tuesday', 'next wednesday', 'next thursday',
-  'next friday', 'next saturday', 'next sunday', 'on monday', 'on tuesday', 'on wednesday',
-  'on thursday', 'on friday', 'on saturday', 'on sunday'];
+
+/* ══ THE WORDS THAT DECIDE A VISIT ══ (rebuilt 4 December 2026)
+
+   Counsellors type freely, and the phrasing drifts. Everything the detector
+   knows about language lives in this one block so it can be widened without
+   touching the counting logic: add a phrasing to the right list and every
+   figure on the panel picks it up.
+
+   Five questions are asked of a remark, in order:
+     SUBJECT  is a campus visit being talked about at all?
+     COMING   the same thing said without the word "visit" — bringing the
+              child in for an assessment, coming to the school
+     DONE     has it already happened?
+     FUTURE   is it still only intended?           (blocks DONE)
+     STALE    did it happen, but not on this date? (blocks DONE)
+
+   FUTURE and STALE beat DONE on purpose. "Will visit the campus" and
+   "visited the campus last year" both contain the words of a visit; neither
+   is a parent on site today, and counting them would inflate the only figure
+   on this tab the front desk actually plans around. */
+
+var ADM_VW_SUBJ = /\b(re)?visit(ed|ing|s)?\b|\bcampus\s*(tour|round|visit)\b|\bwalk[\s_-]?in\b/i;
+
+var ADM_VW_COME = new RegExp(
+  '\\b(com(?:e|ing)|came|bring(?:ing)?|brought|reach(?:ing|ed)?|turn(?:ing|ed)?\\s+up|' +
+  'drop(?:ping|ped)?\\s+in|attend(?:ing|ed)?)\\b[^.;\\n]{0,45}' +
+  '\\b(campus|school|assessment|assesment|assesment|interaction|interation|exam|test|' +
+  'demo|tour|counsell?ing)\\b', 'i');
+
+var ADM_VW_DONE = new RegExp(
+  /* someone arrived */
+  '\\b(visited|came|attended|reached|turned\\s+up|reported|shown\\s+around)\\b' +
+    '[^.;\\n]{0,40}\\b(campus|school|assessment|assesment|exam|test|interaction|' +
+    'interation|tour|today|here)\\b' +
+  /* or the thing that happens on site is finished */
+  '|\\b(campus\\s*visit|visit|assessment|assesment|interaction|interation|exam|test|' +
+    'orientation|counsell?ing)\\b[^.;\\n]{0,40}' +
+    '\\b(done|completed|complete|over|finished|held|wrote|written|writen|attended|taken|' +
+    'conducted|happened)\\b' +
+  /* or it is written the other way round */
+  '|\\b(done|completed|finished|conducted|wrote|written)\\b[^.;\\n]{0,28}' +
+    '\\b(campus\\s*visit|assessment|assesment|interaction|interation|exam|test)\\b' +
+  /* past tense only. An earlier draft allowed "visit(ed)?" here, which
+     matches the bare infinitive in "willing to visit the campus" and turned
+     a dozen intentions into arrivals. */
+  '|\\bvisited\\s+(the\\s+)?(campus|school)\\b', 'i');
+
+var ADM_VW_FUT = new RegExp(
+  /* "willing" and the common misspelling "wil" both appear and both escaped
+     a plain \bwill\b; so did the infinitive, as in "convince him to visit".
+     Each one here was found by reading what the rule wrongly counted. */
+  '\\b(will(?:ing)?|wil|shall|would|wants?|wanted|wish(?:es|ed)?|plan(?:ning|s|ned)?|' +
+  'ready|going\\s+to|expect(?:s|ed|ing)?|hopes?|hoping|may|might|try(?:ing)?|tried|' +
+  'request(?:ed|ing)?|asked\\s+to|yet\\s+to|likely|intend(?:s|ing|ed)?|thinking|' +
+  'interested\\s+to|decid(?:e|ed|ing)|convince[ds]?|suggest(?:ed|ing)?|' +
+  'confirm(?:ed)?\\s+(?:to|for)|scheduled\\s+for)\\b' +
+  '|\\bto\\s+(?:visit|come|bring)\\b', 'i');
+
+/* done, but not on the campus */
+var ADM_VW_OFFSITE = /\b(online|virtual(?:ly)?|video\s*call|zoom|google\s*meet|over\s+(?:the\s+)?phone|telephonic)\b/i;
+
+var ADM_VW_STALE = new RegExp(
+  '\\b(last\\s+year|previous\\s+year|earlier\\s+this\\s+year|long\\s+back|last\\s+month|' +
+  'already\\s+visited|visited\\s+(?:earlier|before|previously|last)|previously\\s+visited|' +
+  'past\\s+year)\\b', 'i');
+
+/* ── when is it, if the remark does not spell out a date? ──
+   _admTextDate already reads "13/12", "13th Dec" and "2026-12-13". This adds
+   the way people actually write it: "this Saturday", "by next week", "tom".
+   Weekday spelling is matched loosely on purpose — "wednusday", "thrusday"
+   and "saterday" all appear in the register. */
+var ADM_VW_DOW = [
+  [0, /\bsun(?:day)?\b/i],
+  [1, /\bmon(?:day)?\b/i],
+  [2, /\btue(?:s|sday|sdy)?\b/i],
+  [3, /\bwed(?:nes|nus|nus?s|nes?s)?(?:day)?\b/i],
+  [4, /\bthu(?:r|rs|rsday|sday|rsdy)?\b/i],
+  [5, /\bfri(?:day)?\b/i],
+  [6, /\bsat(?:ur)?(?:day)?\b/i]
+];
+
+function _admVWhen(text, anchor) {
+  var t = String(text || '').toLowerCase();
+  if (!t || !anchor) return '';
+
+  /* an explicit date always wins over a turn of phrase */
+  var d = _admTextDate(text, anchor);
+  if (d) return d;
+
+  var base = new Date(anchor.getTime()); base.setHours(0, 0, 0, 0);
+  var add = function (n) {
+    var x = new Date(base.getTime()); x.setDate(x.getDate() + n); return _admDay(x); };
+  var best = '';
+  var take = function (n) {
+    if (n < 0 || n > ADM_TXT_HORIZON) return;
+    var iso = add(n);
+    if (!best || iso < best) best = iso;          /* the soonest promise wins */
+  };
+
+  if (/\bday\s+after\s+tomorrow\b/.test(t)) take(2);
+  else if (/\btomorrow\b|\btom\b|\btmrw\b|\btmr\b|\btomm?or?row\b/.test(t)) take(1);
+  if (/\btoday\b|\bnow\b/.test(t)) take(0);
+
+  /* a named day: "this Saturday", "on Monday", "by Friday", "next Tuesday" */
+  for (var i = 0; i < ADM_VW_DOW.length; i++) {
+    var dow = ADM_VW_DOW[i][0], re = ADM_VW_DOW[i][1];
+    var m = re.exec(t);
+    if (!m) continue;
+    var ahead = ((dow - base.getDay()) % 7 + 7) % 7;
+    var before = t.slice(Math.max(0, m.index - 12), m.index);
+    if (/\bnext\s*$/.test(before)) ahead += 7;              /* next Tuesday */
+    else if (!ahead) ahead = 7;                             /* same weekday = next one */
+    take(ahead);
+  }
+
+  if (/\b(this|coming|by\s+this)\s+weekend\b|\bweekend\b/.test(t))
+    take(((6 - base.getDay()) % 7) || 7);                   /* the coming Saturday */
+  if (/\bnext\s+weekend\b/.test(t)) take((((6 - base.getDay()) % 7) || 7) + 7);
+  if (/\b(by\s+)?next\s+week\b/.test(t)) take(7);
+  if (/\b(by\s+)?this\s+week\b/.test(t)) take(3);
+  if (/\bnext\s+month\b/.test(t)) take(30);
+  if (/\bthis\s+month\s+end\b|\bmonth\s+end\b/.test(t)) {
+    var eom = new Date(base.getFullYear(), base.getMonth() + 1, 0);
+    take(Math.round((eom - base) / 86400000));
+  }
+  var n1 = /\b(?:in|after|within)\s+(\d{1,2})\s*(day|week)s?\b/.exec(t);
+  if (n1) take(parseInt(n1[1], 10) * (n1[2] === 'week' ? 7 : 1));
+
+  return best;
+}
 
 function _admVKey(r) {
   return (r && r.id) || ((r && r.b) + '|' + (r && r.name) + '|' + (r && r.ph));
@@ -26785,7 +26899,7 @@ function _admVisitData() {
         'Walk-in enquiry — the lead was raised at the gate with the parent present');
     }
 
-    (r.cm || []).forEach(function (raw) {
+    _admLogLines(r).forEach(function (raw) {
       var c = _admCmParse(raw);
       if (!c || !c.at || c.sys) return;              /* migration rows are not events */
       var day = _admDay(c.at), body = String(c.body || '');
@@ -26798,21 +26912,19 @@ function _admVisitData() {
         return;
       }
       /* V3 — the remark itself says a visit or assessment happened */
-      if (ADM_V_DONE.test(body) && !ADM_V_FUT.test(body) && !ADM_V_OLD.test(body)) {
+      if ((ADM_VW_DONE.test(body) || (ADM_VW_COME.test(body) && /\b(came|brought|reached| attended|turned\s+up)\b/i.test(body))) &&
+          !ADM_VW_FUT.test(body) && !ADM_VW_STALE.test(body) &&
+          !ADM_VW_OFFSITE.test(body)) {
         setV(day, 'remark', 'The note written this day says the visit happened — “' +
           trim(body) + '”');
       }
 
       /* B2 — a scheduled visit: the date has to come out of the text */
-      if (ADM_V_SCHED.test(raw) || /\bvisit/i.test(body)) {
-        var d2 = _admTextDate(body, c.at);
-        if (!d2) {
-          for (var i = 0; i < ADM_V_REL.length; i++) {
-            if (body.toLowerCase().indexOf(ADM_V_REL[i]) >= 0) {
-              d2 = _admRelDate(ADM_V_REL[i], c.at); if (d2) break;
-            }
-          }
-        }
+      /* the gate is the subject of the remark, not one keyword: "will bring
+         the child for the assessment on Saturday" books a visit without ever
+         using the word */
+      if (ADM_V_SCHED.test(raw) || ADM_VW_SUBJ.test(body) || ADM_VW_COME.test(body)) {
+        var d2 = _admVWhen(body, c.at);
         if (d2 && !/^20\d\d-\d\d-\d\d$/.test(d2)) d2 = '';
         if (d2) setB(d2, 'remark', 'Note of ' + _admFmtDay(c.at) + ' set this date — “' +
           trim(body) + '”');
@@ -27140,50 +27252,6 @@ function _admVisitCal() {
       'scheduled visits carry no date', [], '', '') +
   '</div></section></div></div></div>';
 
-
-  /* ── what the figures mean, and what built them ── */
-  var W = V.why || {}, nWalk = W['v:walk-in'] || 0, nStage = W['v:stage'] || 0,
-      nRem = W['v:remark'] || 0, nTask = W['b:task'] || 0, nBrem = W['b:remark'] || 0;
-  var tRows = uniq(onDay(V.booked, today));
-  h += '<div class="au-note" style="margin-top:12px"><b>Today, ' +
-    e(_admFmtDay(new Date(today + 'T00:00:00'))) + ': ' + _admN(tRows.length) +
-    ' visit' + (tRows.length === 1 ? '' : 's') + ' booked' +
-    (br ? ' at ' + e(br) : ' across the group') + '.</b> ' +
-    'Every figure on this panel opens \u2014 the four tiles, both halves of a day, the total ' +
-    'pill, the summary rows, the progress figure and the three insight tiles \u2014 and each ' +
-    'gives the full file on every parent behind it.' +
-    '<br><br><b>There is no visit-date column in the register, so a visit is pieced together ' +
-    'from everything that evidences one.</b> <b>Visited</b> counts a parent as having been on ' +
-    'campus on a day when any of three things is true, each counted once per parent per day so ' +
-    'a second or third visit counts again: the lead is a <b>walk-in</b>, in which case the ' +
-    'parent was at the gate on the day it was raised (' + _admN(nWalk) + ' leads); a genuine ' +
-    '<b>stage change into Visited</b>, written either as the current "[06- Visited]" or the ' +
-    'older "\u2192 visited" the 8-stage redesign left behind (' + _admN(nStage) + '); or a ' +
-    '<b>remark</b> that says the visit, assessment or interaction actually happened, with ' +
-    '"will", "wants to" and "last year" excluded so an intention is never read as an arrival (' +
-    _admN(nRem) + ').' +
-    '<br><br><b>Walk-ins were the correction that mattered.</b> They go from created to admitted ' +
-    'the same day and never touch a visit stage, so reading the stage alone showed no visits ' +
-    'behind most of the admissions and a conversion of zero. The migration rows that redesign ' +
-    'wrote \u2014 "[System] Restored to visited" and the rest \u2014 are excluded: they are all ' +
-    'stamped to three timestamps in early November and would have stacked a hundred visits that ' +
-    'never happened onto three days.' +
-    '<br><br><b>Booked</b> is the visit-reminder task the system raises when a visit is ' +
-    'scheduled (' + _admN(nTask) + ', counted once per lead per day because each visit raises ' +
-    'both a reminder and a two-hour nudge), plus the date read out of a remark that says the ' +
-    'parent will visit \u2014 "on 13th Dec", "this Saturday", "next week" resolved against the ' +
-    'day it was written (' + _admN(nBrem) + ').' +
-    (V.noDate ? ' <b>' + _admN(V.noDate) + ' scheduled visits carry no date anywhere in the ' +
-      'record</b> and are deliberately left off the calendar rather than guessed onto a day; ' +
-      'they are the single biggest thing that would sharpen this panel if counsellors set a ' +
-      'date when they move a lead to Visit Scheduled.' : '') +
-    (V.noShow ? ' ' + _admN(V.noShow) + ' visits are marked no-show and are not counted as ' +
-      'visits.' : '') +
-    '<br><br><b>Total is Booked + Visited</b>, two different events added, so a parent who books ' +
-    'and comes the same day is in both halves; the list behind a total de-duplicates and its ' +
-    'header says so. <b>Conversion</b> is the parents who visited this month and have since been ' +
-    'admitted, over all who visited this month \u2014 it climbs for weeks after a visit, so the ' +
-    'current month always reads lower than a finished one.</div>';
 
   el.innerHTML = h;
 }
@@ -27971,7 +28039,7 @@ function _admUnsJunk(r) {
 function _admUnsEngaged(r) {
   var clean = function (t) { return String(t || '').replace(ADM_UNS_NOT, ' '); };
   if (ADM_UNS_ENGAGED.test(clean(r.sub))) return true;
-  return (r.cm || []).some(function (c) {
+  return _admLogLines(r).some(function (c) {
     var m = /\[([^\]]*)\]/.exec(String(c));
     return m ? ADM_UNS_ENGAGED.test(clean(m[1])) : false;
   });
@@ -28118,7 +28186,7 @@ function admOpenUns(b) {
                 : f.open ? '<span style="color:' + (late ? 'var(--bad)' : 'var(--txm)') + '">pending' + (late ? ' — overdue' : '') + '</span>'
                 : '<span style="color:var(--txm)">–</span>') +
         '</td><td style="min-width:200px;color:var(--txm)">' + _admEsc(f.note || '') + '</td></tr>'; }).join('');
-    var cmRows = (r.cm || []).slice(-8).map(function (c) {
+    var cmRows = _admLogLines(r).slice(-8).map(function (c) {
       return '<tr><td colspan="4" style="color:var(--txm)">' + _admEsc(c) + '</td></tr>'; }).join('');
     var body = '<div style="overflow-x:auto"><table class="au-tbl" style="margin-top:8px;font-size:13px"><tbody>' +
       line('Why counted', U2.hit.map(function (k) {
@@ -30096,6 +30164,14 @@ function _admLogDay(line) {
    The overflow cell is cut back into its entries on the timestamp each one
    starts with. */
 var _ADM_LOGSPLIT = /(?=\b\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4},\s*\d{1,2}:\d{2}\s*[ap]m\s*\u00b7)/i;
+/* Every reader of the comment log goes through this, not through r.cm.
+   r.cm holds the ten numbered Comment columns; the eleventh entry onward
+   lands in r.addl, several to a cell. Six functions were reading r.cm
+   directly and so could not see the overflow — the visit calendar counted
+   580 visits against 589 in the register, and the follow-up panel put five
+   leads on the overdue list that had in fact been worked. The gap is small
+   and it is always the NEWEST lines that go missing, which are the ones that
+   matter most. */
 function _admLogLines(r) {
   var cm = (r && r.cm) || [], out = [];
   if (cm.forEach) cm.forEach(function (c) { if (c) out.push(String(c)); });
