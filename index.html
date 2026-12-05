@@ -1620,6 +1620,10 @@ table.vckt tr.vck-c td.nm{font-weight:600;color:var(--tx)}
    half only fit compressed, so this table runs tighter than the rest of the
    tab rather than hiding its oldest days behind a sideways scroll. */
 #pane-adm27 .amb-row>#adm-trend{min-width:0;display:flex}
+/* a branch user sees their own campus, so the cross-branch panels go */
+#pane-adm27.adm-onebranch #adm-trend{display:none!important}
+#pane-adm27.adm-onebranch .au-sec:has(#adm-compare),
+#pane-adm27.adm-onebranch .au-sec:has(#adm-wrank){display:none!important}
 /* ── THE HAIRLINE ACROSS THE PANELS (5 Dec 2026) ──
    At browser zooms other than 100% a single device-pixel row of the whole
    scrolling area stops being painted and the page shows through. Measured on
@@ -2553,7 +2557,7 @@ const ROLE_TABS = {
      were invisible to principals — including the Team Activity tab they are
      expected to file their own observations into. Both are branch-filtered
      server-side, so a principal sees only their own campus. */
-  principal:         ['overview','glance','admp','care','observations','admissions','grievance',
+  principal:         ['overview','glance','admp','care','observations','admissions','adm27','grievance',
                       'transport','it','pt1','audit','ptm','term1','auravya','civil','syl','meet','kptm',
                       /* A principal is accountable for admin tasks, safety issues and vacancies at
                          their own campus, so they need these three. All are branch-filtered
@@ -31190,10 +31194,24 @@ function _admPaint() {
       return t.kind === 'enquiry' && (!S.scope || t.branch === S.scope); }).length) +
     ' branch tracker' + (((R.tabs || []).filter(function (t) {
       return t.kind === 'enquiry' && (!S.scope || t.branch === S.scope); }).length === 1) ? '' : 's') + ' read';
-  _admNotes(); _admKpis(); _ambMonthStatus(); _admTrend();
-  _admCompare(); _admPlanPanel(); _admYoY();
+  /* ── ONE BRANCH, NOT FIVE ── (5 December 2026)
+     A principal's account carries a branch, and _admSet() pins every figure
+     on this tab to it, so each panel already shows their campus alone. Three
+     panels are comparisons BETWEEN branches and say nothing once there is
+     only one column to draw: the seven-day branch strip, the branch
+     comparison, and the counsellor ranking, which ranks counsellors across
+     the group. They are not rendered and their sections are hidden, rather
+     than left on the page as a single lonely row. */
+  var _oneBr = !!window._USER_BRANCH;
+  var _pane = document.getElementById('pane-adm27');
+  if (_pane) _pane.classList[_oneBr ? 'add' : 'remove']('adm-onebranch');
+
+  _admNotes(); _admKpis(); _ambMonthStatus();
+  if (!_oneBr) { _admTrend(); _admCompare(); }
+  _admPlanPanel(); _admYoY();
   _admFunnel(); _admSource(); _admClassPanel(); _admVisitCal(); _admLeadYears(); _admPace();
-  _admWalkRank(); _admFollow();
+  if (!_oneBr) _admWalkRank();
+  _admFollow();
   _admLean();                      // the prose goes last, once everything is drawn
   var l = document.getElementById('adm-loader'), b = document.getElementById('adm-body');
   if (l) l.style.display = 'none';
