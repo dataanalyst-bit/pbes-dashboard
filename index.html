@@ -1620,17 +1620,21 @@ table.vckt tr.vck-c td.nm{font-weight:600;color:var(--tx)}
    half only fit compressed, so this table runs tighter than the rest of the
    tab rather than hiding its oldest days behind a sideways scroll. */
 #pane-adm27 .amb-row>#adm-trend{min-width:0;display:flex}
-/* ── THE WHITE LINE ACROSS THE PANEL (5 Dec 2026) ──
-   At some window widths the card loses a single scanline: its gradient, its
-   border AND its drop shadow all disappear for one row and the page shows
-   through. That is a browser paint gap, not a style — the card's own box is
-   712.69px tall, so at certain widths its edges land between device pixels
-   and one row of the layer never gets rastered. Nothing in CSS can stop the
-   gap, but the container sits exactly on the card's box (zero inset at every
-   width), so giving it the same fill means the gap has nothing light left to
-   reveal. Invisible when there is no gap. */
-#pane-adm27 #adm-trend{background:linear-gradient(180deg,#0D1B38 0%,#0A152C 100%);
-  border-radius:16px}
+/* ── THE HAIRLINE ACROSS THE PANELS (5 Dec 2026) ──
+   At browser zooms other than 100% a single device-pixel row of the whole
+   scrolling area stops being painted and the page shows through. Measured on
+   the 90% capture: at y=444 every panel AND the space between them is the
+   page colour, while the rows either side are each panel's own fill. So the
+   gap is one dropped scanline of the composited content layer, not a border,
+   a gap or a shadow — which is why a background on the container behind a
+   card cannot help: it lives in the same layer and is dropped with it.
+   Giving each panel its own layer fixes it, because a layer rasterises as a
+   unit and the parent's tile grid cannot cut a row out of it. Verified that
+   no panel holds a fixed or sticky descendant, so this changes no layout. */
+#pane-adm27 .au-sec > [id^="adm-"],
+#pane-adm27 .amb-row > [id^="adm-"],
+#pane-adm27 #adm-kpis{transform:translateZ(0)}
+
 #pane-adm27 .amb-row>#adm-month{min-width:0}
 /* the table fills the card's height rather than leaving a band of white under
    it: the two cards match, so the rows take the slack */
@@ -3956,6 +3960,80 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 [data-theme="dark"] #adm-source .sw-won .sw-t th.sw-brh{background:#1C2416;color:#CFE6D8;
   border-bottom-color:#2A3524}
 
+/* ══ EXECUTIVE OVERVIEW — presentation layer (5 Dec 2026) ══
+   Styling only; every id, onclick and drill-down is untouched. */
+#pane-overview .sh{position:relative;overflow:hidden;border-radius:20px;padding:16px 22px;
+  margin-bottom:15px;border:1px solid #DCE7F8;align-items:center;
+  background:linear-gradient(135deg,#E9F1FE 0%,#F6FAFF 46%,#E6EFFD 100%)}
+#pane-overview .sh-l{display:flex;align-items:center;gap:14px;position:relative;z-index:2}
+#pane-overview .sh h2{display:flex;align-items:center;gap:11px;margin:0;font-size:31px;
+  font-weight:900;letter-spacing:-.6px;color:#15294B}
+#pane-overview .sh h2::before{content:'\1F4CA';font-size:27px}
+#pane-overview .sh .tag{background:#DCEAFE;color:#1B57C4;border:1px solid #BFD8FA;
+  border-radius:999px;padding:6px 16px;font-size:12px;font-weight:900;letter-spacing:.7px;
+  text-transform:uppercase}
+#pane-overview .ov-art{position:absolute;right:18px;top:50%;transform:translateY(-50%);
+  pointer-events:none;opacity:.95;z-index:1}
+#pane-overview .ov-wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:38px;
+  display:block;z-index:0}
+
+/* ── KPI cards ── */
+#pane-overview .krow{gap:12px}
+#pane-overview .kc{border-radius:17px;padding:15px 17px 14px;border:1px solid #E6ECF7;
+  background:#fff;box-shadow:0 3px 13px rgba(20,45,100,.07);overflow:hidden}
+#pane-overview .kc:hover{box-shadow:0 7px 20px rgba(20,45,100,.13)}
+#pane-overview .kc::before{top:0;bottom:0;left:0;right:auto;width:5px;height:auto;
+  border-radius:17px 0 0 17px}
+#pane-overview .kc-lbl{font-size:10.5px;font-weight:900;letter-spacing:.8px;color:#64748B;
+  padding-right:54px;margin-bottom:7px;line-height:1.3}
+#pane-overview .kc-val{font-size:35px;font-weight:900;letter-spacing:-1.2px;color:#13223F;
+  line-height:1}
+#pane-overview .kc-sub{font-size:11px;color:#7C8CA6;margin-top:6px;font-weight:600}
+#pane-overview .kc-ico{right:14px;top:14px;width:44px;height:44px;border-radius:50%;font-size:20px;
+  box-shadow:none}
+#pane-overview .kc.clickable::after{right:16px;bottom:12px}
+
+/* ── department snapshot ── */
+#pane-overview #ov-dept-card{border-radius:20px;border:1px solid #DCE7F8;
+  background:linear-gradient(135deg,#EDF4FE 0%,#F8FBFF 50%,#EAF2FD 100%);overflow:hidden}
+#pane-overview #ov-dept-card>.ch{align-items:center;gap:12px;padding:14px 18px 10px;border:0}
+#pane-overview #ov-dept-card>.ch h3{display:flex;align-items:center;gap:10px;font-size:21px;
+  font-weight:900;color:#15294B;white-space:nowrap}
+#pane-overview #ov-dept-card>.ch h3::after{content:'';display:block;width:min(52vw,760px);height:2px;
+  margin-left:4px;border-radius:2px;background:linear-gradient(90deg,#3B82F6,#BFD8FA 70%,transparent)}
+#pane-overview #ov-dept-card>.ch .fnote{background:none;border:0;padding:0;
+  color:#7C8CA6;font-size:11.5px;font-weight:600;flex:0 0 100%;margin-top:2px}
+#pane-overview .ovd-grid{grid-template-columns:repeat(auto-fit,minmax(192px,1fr));gap:12px}
+#pane-overview .ovd{background:#fff;border:1px solid #E6ECF7;border-radius:15px;padding:13px 14px 12px;
+  box-shadow:0 3px 11px rgba(20,45,100,.06)}
+#pane-overview .ovd::after{display:none}
+#pane-overview .ovd:hover{box-shadow:0 7px 18px rgba(20,45,100,.12);border-color:#C9DCF8}
+#pane-overview .ovd-k{display:flex;align-items:flex-start;gap:9px;font-size:10.5px;font-weight:900;
+  letter-spacing:.7px;color:#64748B;line-height:1.3;padding-left:0;min-height:30px}
+#pane-overview .ovd-ic{width:30px;height:30px;border-radius:9px;flex:0 0 auto;display:flex;
+  align-items:center;justify-content:center;font-size:16px;background:#EEF4FE}
+#pane-overview .ovd-v{font-size:31px;font-weight:900;letter-spacing:-1px;margin:6px 0 0}
+#pane-overview .ovd-bar{display:block;height:6px;border-radius:99px;background:#E8EDF6;
+  margin:8px 0 7px;overflow:hidden}
+#pane-overview .ovd-bar i{display:block;height:100%;border-radius:99px}
+#pane-overview .ovd-rule{display:block;height:6px;margin:8px 0 7px}
+#pane-overview .ovd-rule::before{content:'';display:block;height:2px;margin-top:2px;border-radius:2px;
+  background:#E8EDF6}
+#pane-overview .ovd-s{font-size:10.5px;color:#7C8CA6;font-weight:600;line-height:1.45}
+[data-theme="dark"] #pane-overview .sh{background:linear-gradient(135deg,#111C33,#16233D,#111C33);
+  border-color:#24354F}
+[data-theme="dark"] #pane-overview .sh h2{color:#E6EEFC}
+[data-theme="dark"] #pane-overview .sh .tag{background:#1B2E4D;color:#8FC2FF;border-color:#2A4468}
+[data-theme="dark"] #pane-overview .kc{background:#131E35;border-color:#24354F}
+[data-theme="dark"] #pane-overview .kc-val{color:#E6EEFC}
+[data-theme="dark"] #pane-overview #ov-dept-card{background:linear-gradient(135deg,#101B30,#14203A);
+  border-color:#24354F}
+[data-theme="dark"] #pane-overview #ov-dept-card>.ch h3{color:#E6EEFC}
+[data-theme="dark"] #pane-overview .ovd{background:#131E35;border-color:#24354F}
+[data-theme="dark"] #pane-overview .ovd-ic{background:#1B2A45}
+[data-theme="dark"] #pane-overview .ovd-bar,
+[data-theme="dark"] #pane-overview .ovd-rule::before{background:#24354F}
+
 #adm-class .gq-wrap{border-radius:20px;padding:14px;
   background:linear-gradient(135deg,#EAF2FF 0%,#F2ECFC 52%,#EAF4FF 100%)}
 [data-theme="dark"] #adm-class .gq-wrap{background:linear-gradient(135deg,#101A2B,#171331,#101A2B)}
@@ -4491,7 +4569,7 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 
 <!-- ═══ OVERVIEW ═══ -->
 <div id="pane-overview" class="pane active">
-  <div class="sh"><div class="sh-l"><h2>Executive Overview</h2><span class="tag" id="ov-tag">All Branches · All Months</span></div></div>
+  <div class="sh"><div class="sh-l"><h2>Executive Overview</h2><span class="tag" id="ov-tag">All Branches · All Months</span></div><svg class="ov-wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path fill="#D8E7FB" opacity=".55" d="M0,34 C180,8 330,52 520,32 C700,14 870,48 1040,28 C1110,20 1160,26 1200,22 L1200,60 L0,60 Z"/><path fill="#C9DEF9" opacity=".45" d="M0,46 C180,24 330,62 520,44 C700,28 870,58 1040,42 C1110,36 1160,40 1200,37 L1200,60 L0,60 Z"/></svg><svg class="ov-art" viewBox="0 0 230 86" width="206" height="77" fill="none" aria-hidden="true"><path fill="#8FBE7A" d="M14 72c0-9 6-16 13-16s13 7 13 16z"/><rect x="25" y="66" width="4" height="12" fill="#7C6243"/><path fill="#8FBE7A" d="M190 72c0-9 6-16 13-16s13 7 13 16z"/><rect x="201" y="66" width="4" height="12" fill="#7C6243"/><rect x="62" y="34" width="106" height="44" rx="3" fill="#F2F7FF" stroke="#9FC0E8" stroke-width="2"/><path fill="#C6DCF6" stroke="#9FC0E8" stroke-width="2" d="M58 34l57-22 57 22z"/><rect x="112" y="4" width="2.6" height="12" fill="#7C8CA6"/><path fill="#E05A5A" d="M114.6 4.6l13 4-13 4z"/><rect x="74" y="46" width="12" height="13" rx="1.6" fill="#BBD6F4"/><rect x="94" y="46" width="12" height="13" rx="1.6" fill="#BBD6F4"/><rect x="124" y="46" width="12" height="13" rx="1.6" fill="#BBD6F4"/><rect x="144" y="46" width="12" height="13" rx="1.6" fill="#BBD6F4"/><rect x="106" y="60" width="18" height="18" rx="1.6" fill="#9FC0E8"/></svg></div>
   <!-- Row 1: Core operational KPIs -->
   <div class="krow k5">
     <div class="kc blue clickable" onclick="viewStudentsByBranch()" title="Click to view branch-wise student count"><div class="kc-ico">👦</div><div class="kc-lbl">Total Students</div><div class="kc-val" id="ov-stu">—</div><div class="kc-sub">5 active campuses + Akshara · click to view</div></div>
@@ -4510,8 +4588,8 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
     <div class="kc teal"><div class="kc-ico">😊</div><div class="kc-lbl">Parents Satisfied</div><div class="kc-val" id="ov-sat">–</div><div class="kc-sub" id="ov-sat-s">Satisfaction rate</div></div>
   </div>
 
-    <div class="card" style="margin-bottom:16px;">
-    <div class="ch"><h3>🧭 Department snapshot</h3>
+    <div class="card" id="ov-dept-card" style="margin-bottom:16px;">
+    <div class="ch"><h3>📚 Department Snapshot</h3>
       <span class="fnote" id="ov-dept-fn">Transport, IT and the care-call backlog · follows the Branch dropdown · click a tile for its tab</span></div>
     <div class="cb" style="padding:14px 18px;"><div id="ov-dept" class="ovd-grid"></div></div>
   </div>
@@ -7581,9 +7659,16 @@ function renderOvDept(){
   var t=[];
   var tile=function(o){
     var go = o.act ? o.act : (o.tab?'switchTab(\''+o.tab+'\')':'');
+    /* the bar is drawn only where the headline IS a percentage, so it can
+       never imply a ratio the tile does not actually hold; the others keep a
+       plain rule so every tile stays the same height */
+    var meter = (typeof o.pct === 'number' && isFinite(o.pct))
+      ? '<span class="ovd-bar"><i style="width:' + Math.max(0, Math.min(100, o.pct)) +
+        '%;background:' + (o.col || 'var(--p)') + '"></i></span>'
+      : '<span class="ovd-rule"></span>';
     t.push('<div class="ovd'+(go?' ovd-go':'')+'"'+(go?' onclick="'+go+'" title="Click for the detail"':'')+'>'+
-      '<div class="ovd-k">'+o.icon+' '+o.label+'</div>'+
-      '<div class="ovd-v" style="color:'+(o.col||'var(--tx)')+'">'+o.val+'</div>'+
+      '<div class="ovd-k"><span class="ovd-ic">'+o.icon+'</span><span>'+o.label+'</span></div>'+
+      '<div class="ovd-v" style="color:'+(o.col||'var(--tx)')+'">'+o.val+'</div>'+ meter +
       '<div class="ovd-s">'+(o.sub||'')+'</div></div>');
   };
   var col=function(v,good,warn){ return v==null?'var(--txm)':v>=good?'#059669':v>=warn?'#D97706':'#DC2626'; };
@@ -7594,7 +7679,7 @@ function renderOvDept(){
     var rows=[]; scope.forEach(function(b){ rows=rows.concat(_trBusRows(T,b)); });
     var occ=_trOcc(rows);
     tile({icon:'\ud83d\ude8c',label:'Bus seats used',val:occ.seats?occ.pct+'%':'\u2014',
-      col:col(occ.seats?occ.pct:null,80,65),act:'ovBuses()',
+      col:col(occ.seats?occ.pct:null,80,65),act:'ovBuses()',pct:occ.seats?occ.pct:null,
       sub:occ.seats?fi(occ.riders)+' of '+fi(occ.seats)+' seats \u00b7 '+occ.active+' bus'+(occ.active===1?'':'es')+' running':'no fleet data'});
     if(typeof _trDocList==='function'){
       var exp=0,soon=0;
@@ -7616,7 +7701,7 @@ function renderOvDept(){
     var tot=0,wk=0,dn=0,pd=0;
     cur.forEach(function(r){ tot+=(+r.Total||0); wk+=(+r.Working||0); dn+=(+r.NotWorking||0); pd+=(+r.Pending||0); });
     var p=tot?Math.round(wk/tot*100):null;
-    tile({icon:'\ud83d\udcbb',label:'IT assets working',val:p==null?'\u2014':p+'%',col:col(p,95,85),tab:'it',
+    tile({icon:'\ud83d\udcbb',label:'IT assets working',val:p==null?'\u2014':p+'%',col:col(p,95,85),tab:'it',pct:p,
       sub:tot?fi(wk)+' of '+fi(tot)+' checked'+(dn?' \u00b7 '+dn+' down':'')+(pd?' \u00b7 '+pd+' pending':''):'nothing checked yet'});
   }
 
