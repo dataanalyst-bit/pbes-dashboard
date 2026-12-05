@@ -4092,12 +4092,13 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
   padding:10px 8px!important;border:0!important;border-bottom:2px solid #C9A227!important;
   text-align:center!important;white-space:nowrap}
 #sc-card thead th:first-child{text-align:left!important;padding-left:14px!important;font-size:15px!important}
-#sc-card thead th .sc-bi{display:block;font-size:17px;line-height:1.1;margin-bottom:1px}
+#sc-card thead th .sc-bi{display:block;line-height:0;margin-bottom:3px}
 #sc-card tbody td{border-bottom:1px solid #E6EDE8!important;font-size:13px}
 #sc-card tbody tr:nth-child(even) td{background:#F7FBF8}
 #sc-card tbody td:first-child{font-weight:800!important;color:#0C3B26!important;
-  font-size:13.5px!important;min-width:186px;line-height:1.35}
-#sc-card thead th:first-child{min-width:186px}
+  font-size:13.5px!important;width:236px;min-width:236px;line-height:1.35;
+  padding-right:18px!important}
+#sc-card thead th:first-child{width:236px;min-width:236px}
 #sc-card tbody td:first-child small{display:block;margin-top:1px}
 #sc-card tbody td span[style*="font-weight"]{font-size:17px!important;font-weight:900!important}
 #sc-card tbody td small{color:#6B7F74!important;font-size:10.5px!important}
@@ -4113,9 +4114,17 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 .sc-cb{background:#FBF7E8;padding:9px}
 .sc-wr{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:10px;
   margin-bottom:5px;background:#fff;border:1px solid #E6E0CB}
+.sc-we{width:28px;height:28px;border-radius:9px;flex:0 0 auto;display:flex;align-items:center;
+  justify-content:center;background:#E6F2EA}
+.sc-wb svg{flex:0 0 auto}
+.sc-wb0{background:#EEF0EC!important;border-color:#DCDCD0!important;color:#6B7F74!important}
+#sc-card .sc-cat{display:flex;align-items:flex-start;gap:9px}
+#sc-card .sc-cat>svg{flex:0 0 auto;margin-top:2px}
+#sc-card .sc-cat>span{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
+#sc-card thead th .sc-bi svg{display:block;margin:0 auto}
+.sc-rw svg{display:block;margin:0 auto}
 .sc-wr:last-child{margin-bottom:0}
 .sc-wn{flex:1 1 auto;font-size:13px;font-weight:800;color:#12342A;line-height:1.25}
-.sc-we{font-size:16px;flex:0 0 auto}
 .sc-wb{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;border-radius:999px;
   padding:4px 11px;background:linear-gradient(170deg,#FBF0C8,#F0DE9C);border:1px solid #D8C98A;
   font-size:12.5px;font-weight:900;color:#3A2B05;max-width:48%;text-align:right;line-height:1.25}
@@ -4126,7 +4135,7 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 .sc-rc.p2{background:linear-gradient(175deg,#FAFBFC,#E4E8EC);border-color:#B6BEC6}
 .sc-rc.p3{background:linear-gradient(175deg,#FDF1E4,#F2DAC2);border-color:#C9904F}
 .sc-rp{font-size:12px;font-weight:900;color:#3A2B05;display:block}
-.sc-rw{font-size:19px;line-height:1.1;display:block}
+.sc-rw{display:block;line-height:0;margin-bottom:1px}
 .sc-rn{display:block;font-size:12px;font-weight:900;color:#12342A;margin-top:2px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-rv{display:block;font-size:21px;font-weight:900;color:#0C3B26;margin-top:4px;letter-spacing:-.5px}
@@ -12140,11 +12149,66 @@ function vigSafetyStats(rows){
   return {total,open:open_,closed,adminClosed,awaitingAdmin,onTime,onTimePct,closurePct,adminPct,score,u};
 }
 
-/* ══ THE SCORECARD'S TWO SIDE CARDS ══ (5 December 2026)
+/* ══ THE SCORECARD'S ICONS AND TWO SIDE CARDS ══ (5 December 2026)
    Read back off the table renderRankings() has just drawn, so they cannot
    disagree with it: the winner of a category is the badge that row already
    printed, and a branch's overall figure is the mean of the very numbers in
-   its own column. Nothing is recomputed from the source data here. */
+   its own column. Nothing is recomputed from the source data here.
+   The icons are drawn rather than typed: an emoji takes its colour and its
+   weight from whatever font the machine happens to have, which is why the
+   same glyph reads as a bold mark on one screen and a grey smudge on
+   another. These are strokes, so they are the same everywhere. */
+var SC_IC = {
+  phone:'<path d="M6.3 3.5h3.1l1.6 3.9-2 1.4a11.9 11.9 0 005.4 5.4l1.4-2 3.9 1.6v3.1a2 2 0 01-2.2 2A17 17 0 014.3 5.7a2 2 0 012-2.2z"/>',
+  clipchk:'<rect x="4.6" y="4.4" width="14.8" height="16.2" rx="2.6"/><path d="M8.8 2.8h6.4v3.4H8.8z"/><path d="M8.6 12.2l1.9 1.9 3.6-3.8"/>',
+  shieldstar:'<path d="M12 2.6l7.4 3v5.6c0 4.5-3.1 8.7-7.4 10-4.3-1.3-7.4-5.5-7.4-10V5.6z"/><path d="M12 8.1l1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z"/>',
+  books:'<path d="M12 6.6L3.4 10 12 13.4 20.6 10z"/><path d="M3.4 14L12 17.4 20.6 14M3.4 17.8L12 21.2l8.6-3.4"/>',
+  people:'<path d="M9 11.2a3.1 3.1 0 100-6.2 3.1 3.1 0 000 6.2zm7.1 0a2.7 2.7 0 100-5.4 2.7 2.7 0 000 5.4zM2.8 19.2c0-2.7 2.8-4.4 6.2-4.4s6.2 1.7 6.2 4.4M16.2 15c2.8.2 5 1.8 5 4.2"/>',
+  clip:'<rect x="4.6" y="4.4" width="14.8" height="16.2" rx="2.6"/><path d="M8.8 2.8h6.4v3.4H8.8z"/><path d="M8.6 11.4h6.8M8.6 15.2h4.6"/>',
+  hands:'<path d="M2.6 12.4l3.6-3.6 3.4 1.8 3.2-1.8 3.2 1.8 3.4-1.8 2 2"/><path d="M6.2 12.4l3.4 3.4a2 2 0 002.8 0l1-1 2.2 2.2a1.8 1.8 0 002.6-2.5l-3.6-3.7"/>',
+  school:'<path d="M12 2.8L3.4 7.2 12 11.6l8.6-4.4z"/><path d="M6.4 9.6v6.8c0 2 2.5 3.4 5.6 3.4s5.6-1.4 5.6-3.4V9.6M12 14.2v5.6"/>',
+  trophy:'<path d="M7.6 3.6h8.8v4.8a4.4 4.4 0 01-8.8 0z"/><path d="M7.6 5.4H5.2a2.2 2.2 0 000 4.4H6M16.4 5.4h2.4a2.2 2.2 0 010 4.4H18M9.6 20.4h4.8M12 12.8v7.6"/>'
+};
+function scSvg(k, size, col) {
+  return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="' +
+    col + '" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    (SC_IC[k] || SC_IC.clip) + '</svg>';
+}
+function scCatKey(lab) {
+  var s = String(lab || '').toLowerCase();
+  if (/care call/.test(s)) return 'phone';
+  if (/observation/.test(s)) return 'clipchk';
+  if (/school audit/.test(s)) return 'shieldstar';
+  if (/non-?academic/.test(s)) return 'books';
+  if (/hr |hiring|recruit/.test(s)) return 'people';
+  if (/admin/.test(s)) return 'clip';
+  if (/vigilance|safety/.test(s)) return 'shieldstar';
+  if (/grievance/.test(s)) return 'hands';
+  return 'clip';
+}
+/* gold, silver and bronze drawn as a medal in a laurel, not as an emoji */
+function scMedal(place) {
+  var P = [['#F7E08A','#C9A227','#8A6B14'], ['#F3F6F9','#BFC7CF','#8E979F'],
+           ['#F6D6B2','#C9904F','#8E5C2A']][place] || ['#E8EEF2','#AEB7BF','#7E878F'];
+  var leaf = '', i, t, a, x, y;
+  for (i = 0; i < 5; i++) {
+    t = i / 4;
+    for (a = 0; a < 2; a++) {
+      var th = (a ? 1 : -1) * (150 - t * 70) * Math.PI / 180;
+      x = 20 + 15 * Math.sin(th); y = 20 - 15 * Math.cos(th);
+      leaf += '<ellipse cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="4.4" ry="1.9" fill="' +
+        P[2] + '" opacity="' + (0.55 + t * 0.45).toFixed(2) + '" transform="rotate(' +
+        ((a ? 1 : -1) * (150 - t * 70)).toFixed(0) + ' ' + x.toFixed(1) + ' ' + y.toFixed(1) + ')"/>';
+    }
+  }
+  return '<svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">' + leaf +
+    '<defs><linearGradient id="scM' + place + '" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0%" stop-color="' + P[0] + '"/><stop offset="100%" stop-color="' + P[1] + '"/>' +
+    '</linearGradient></defs><circle cx="20" cy="20" r="9.6" fill="url(#scM' + place + ')" stroke="' +
+    P[2] + '" stroke-width="1.6"/><text x="20" y="24.2" text-anchor="middle" font-size="10.5" ' +
+    'font-weight="900" fill="' + P[2] + '">' + (place + 1) + '</text></svg>';
+}
+
 function scSideCards() {
   var tb = document.getElementById('rank-tbody');
   var wBox = document.getElementById('sc-winners'), oBox = document.getElementById('sc-overall');
@@ -12154,11 +12218,10 @@ function scSideCards() {
   var brs = [], i;
   for (i = 1; i < head.length - 1; i++) brs.push(head[i].textContent.replace(/[●•]/g, '').trim());
 
-  /* a building over each branch name, and the Winner column folded away —
-     it lives in the card beside the table now */
+  /* a drawn building over each branch name, and the Winner column folded
+     away — it lives in the card beside the table now */
   for (i = 1; i < head.length - 1; i++) {
-    if (!head[i].querySelector('.sc-bi'))
-      head[i].innerHTML = '<span class="sc-bi">🏫</span>' + brs[i - 1];
+    head[i].innerHTML = '<span class="sc-bi">' + scSvg('school', 19, '#F2CE6A') + '</span>' + brs[i - 1];
   }
   head[head.length - 1].classList.add('sc-hidecol');
 
@@ -12168,16 +12231,20 @@ function scSideCards() {
   [].forEach.call(tb.rows, function (tr) {
     var tds = tr.cells;
     if (tds.length < brs.length + 2) { tr.classList.add('sc-hidecol'); return; }
-    /* the heading only — the month under it is not part of the name */
     var c0 = tds[0].cloneNode(true);
-    [].forEach.call(c0.querySelectorAll('small,br,div'), function (x) {
-      x.parentNode.removeChild(x); });
+    [].forEach.call(c0.querySelectorAll('small,br,div'), function (x) { x.parentNode.removeChild(x); });
     var name = c0.textContent.replace(/\s+/g, ' ').trim();
     if (/overall ranking/i.test(name)) { tr.classList.add('sc-hidecol'); return; }
-    var em = (name.match(/^[^A-Za-z0-9]+/) || [''])[0].trim();
     var lab = name.replace(/^[^A-Za-z0-9]+/, '').trim();
+    var key = scCatKey(lab);
 
-    /* the headline figure of each cell — the big span the row printed */
+    /* the emoji the row printed is swapped for the drawn icon */
+    if (!tds[0].querySelector('.sc-cat')) {
+      var inner = tds[0].innerHTML.replace(/^\s*(?:<[^>]+>\s*)*?[^<A-Za-z0-9]+/, '');
+      tds[0].innerHTML = '<span class="sc-cat">' + scSvg(key, 19, '#0E6B45') +
+        '<span>' + inner + '</span></span>';
+    }
+
     for (var k = 0; k < brs.length; k++) {
       var sp = tds[k + 1].querySelector('span');
       var m = sp ? /-?\d+(\.\d+)?/.exec(sp.textContent.replace(/,/g, '')) : null;
@@ -12186,12 +12253,11 @@ function scSideCards() {
     var wc = tds[brs.length + 1];
     var wtxt = wc ? wc.textContent.replace(/[\uD83C-\uDBFF][\uDC00-\uDFFF]/g, '').trim() : '';
     if (wc) wc.classList.add('sc-hidecol');
-    wins += '<div class="sc-wr"><span class="sc-we">' + (em || '•') + '</span>' +
+    wins += '<div class="sc-wr"><span class="sc-we">' + scSvg(key, 18, '#0E6B45') + '</span>' +
       '<span class="sc-wn">' + lab + '</span>' +
       (wtxt && wtxt !== '–'
-        ? '<span class="sc-wb">🏆 ' + wtxt + '</span>'
-        : '<span class="sc-wb" style="background:#EEF0EC;border-color:#DCDCD0;color:#6B7F74">–</span>') +
-      '</div>';
+        ? '<span class="sc-wb">' + scSvg('trophy', 15, '#8A6B14') + wtxt + '</span>'
+        : '<span class="sc-wb sc-wb0">–</span>') + '</div>';
   });
   wBox.innerHTML = wins || '<div class="sc-wr"><span class="sc-wn">No rows yet</span></div>';
 
@@ -12199,11 +12265,10 @@ function scSideCards() {
     .map(function (b) { return { b: b, v: sums[b] / cnts[b], n: cnts[b] }; })
     .sort(function (x, y) { return y.v - x.v; });
   var ORD = ['1st', '2nd', '3rd', '4th', '5th'];
-  var WR = ['🥇', '🥈', '🥉', '🎖️', '🎖️'];
   oBox.innerHTML = rank.length
     ? '<div class="sc-rk">' + rank.map(function (o, k) {
         return '<div class="sc-rc' + (k < 3 ? ' p' + (k + 1) : '') + '">' +
-          '<span class="sc-rw">' + (WR[k] || WR[4]) + '</span>' +
+          '<span class="sc-rw">' + scMedal(k) + '</span>' +
           '<span class="sc-rp">' + (ORD[k] || (k + 1)) + '</span>' +
           '<span class="sc-rn" title="' + o.b + '">' + o.b + '</span>' +
           '<span class="sc-rv">' + o.v.toFixed(1) + '</span>' +
