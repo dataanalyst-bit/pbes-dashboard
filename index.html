@@ -28374,10 +28374,10 @@ function _admVKey(r) {
 
 function _admVisitData() {
   var S = _admSet();
-  var sig = S.rows.length + '|' + S.season + '|' + S.scope + '|v3';
+  var sig = S.rows.length + '|' + S.season + '|' + S.scope + '|v4';
   if (_admVisCache && _admVisCache.sig === sig) return _admVisCache;
 
-  var booked = {}, visited = {}, why = {}, noDate = 0, noShow = 0;
+  var booked = {}, visited = {}, fixed = {}, why = {}, noDate = 0, noShow = 0;
   var noDateBy = {}, noShowBy = {};   /* the branch pills filter these too */
   var bump = function (k) { why[k] = (why[k] || 0) + 1; };
   /* Each entry carries the lead AND the thing that put it on this day. The
@@ -28393,9 +28393,10 @@ function _admVisitData() {
     return t.length > (n || 110) ? t.slice(0, n || 110) + '…' : t; };
 
   S.rows.forEach(function (r) {
-    var vs = {}, bs = {};
+    var vs = {}, bs = {}, fsd = {};
     var setV = function (d, kind, note) { if (d && !vs[d]) vs[d] = { k: kind, n: note }; };
     var setB = function (d, kind, note) { if (d && !bs[d]) bs[d] = { k: kind, n: note }; };
+    var setF = function (d, kind, note) { if (d && !fsd[d]) fsd[d] = { k: kind, n: note }; };
 
     /* V1 — a walk-in parent was at the gate on the day the lead was raised */
     if (ADM_V_WALK.test(String(r.src || ''))) {
@@ -28434,6 +28435,24 @@ function _admVisitData() {
           trim(body) + '”');
         else if (ADM_V_SCHED.test(raw)) {
           noDate++; noDateBy[r.b] = (noDateBy[r.b] || 0) + 1; }
+
+        /* ── THE DAY A BOOKING WAS FIXED (5 December 2026) ──
+           Not the same question as B. B is the day a visit is DUE; this is
+           the day the parent agreed to come, read off the log line that made
+           the arrangement — either the stage moving to 05 Visit Scheduled, or
+           a note that set a date. So the day here is the day the counsellor
+           wrote it, never the visit's own date. One per lead per day, so a
+           parent who is re-booked twice in one day counts once.
+           A booking that exists ONLY as a reminder task cannot appear here:
+           the task carries the visit's date and no record of when it was
+           raised, and a date that is not in the sheet will not be invented. */
+        if (d2 || ADM_V_SCHED.test(raw)) {
+          setF(day, d2 ? 'remark' : 'stage',
+            d2 ? 'Booked on this day for ' + _admFmtDay(new Date(d2 + 'T00:00:00')) +
+                 (trim(body) ? ' — \u201c' + trim(body) + '\u201d' : '')
+               : 'Moved to Visit Scheduled on this day' +
+                 (trim(body) ? ' — \u201c' + trim(body) + '\u201d' : ''));
+        }
       }
     });
 
@@ -28456,9 +28475,11 @@ function _admVisitData() {
       put(visited, d, r, vs[d].k, vs[d].n); bump('v:' + vs[d].k); });
     Object.keys(bs).forEach(function (d) {
       put(booked, d, r, bs[d].k, bs[d].n); bump('b:' + bs[d].k); });
+    Object.keys(fsd).forEach(function (d) {
+      put(fixed, d, r, fsd[d].k, fsd[d].n); bump('f:' + fsd[d].k); });
   });
 
-  _admVisCache = { sig: sig, booked: booked, visited: visited, why: why,
+  _admVisCache = { sig: sig, booked: booked, visited: visited, fixed: fixed, why: why,
                    noDate: noDate, noShow: noShow,
                    noDateBy: noDateBy, noShowBy: noShowBy };
   return _admVisCache;
@@ -28596,7 +28617,7 @@ function _admVisitCal() {
       '<span class="vc-leg">' +
         '<span><b class="vc-kl n-b">B</b> Booked Visits</span>' +
         '<span><b class="vc-kl n-v">V</b> Visited</span>' +
-        '<span><i class="vc-dot d-t"></i>Total (B + V)</span>' +
+        '<span><i class="vc-dot d-t"></i>New bookings fixed</span>' +
       '</span></header><div class="vc-grid">';
   ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(function (w, i) {
     h += '<div class="vc-wd' + (i === 0 || i === 6 ? ' we' : (i === 1 ? ' mo' : '')) + '">' +
@@ -28605,10 +28626,11 @@ function _admVisitCal() {
   for (var d2 = 1; d2 <= lastD; d2++) {
     var key = _admDay(new Date(Y, MO, d2));
     var bk = onDay(V.booked, key), vs = onDay(V.visited, key), tot = bk.length + vs.length;
+    var fx = onDay(V.fixed || {}, key);
     var wd = new Date(Y, MO, d2).getDay(), isTo = key === today;
     var dl = _admFmtDay(new Date(key + 'T00:00:00')) + (br ? ' · ' + br : '');
     h += '<div class="vc-day' + (isTo ? ' today' : '') + (wd === 0 || wd === 6 ? ' we' : '') +
-      (tot ? ' has' : '') + '">' +
+      (tot || fx.length ? ' has' : '') + '">' +
       '<span class="vc-dn">' + d2 + (isTo ? ' · Today' : '') + '</span>' +
       (tot
         ? '<span class="vc-fig">' +
@@ -28619,8 +28641,13 @@ function _admVisitCal() {
             hit('<i class="vc-k">V</i>' + vs.length, dl + ' · visited',
               'parents logged as having visited on this day', vs, 'vc-n n-v',
               vs.length + ' actually visited on this day') +
-          '</span>' +
-          hit(_admN(tot), dl, 'booked and visited on this day', bk.concat(vs), 'vc-pill')
+          '</span>'
+        : '') +
+      (fx.length
+        ? hit(_admN(fx.length), dl + ' \u00b7 bookings fixed',
+            'parents who fixed a visit on this day \u2014 the day the booking was made, ' +
+            'not the day of the visit', fx, 'vc-pill',
+            fx.length + ' booking' + (fx.length === 1 ? '' : 's') + ' made on this day')
         : '') + '</div>';
   }
   h += '</div></section>';
