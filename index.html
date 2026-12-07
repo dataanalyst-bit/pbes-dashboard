@@ -27232,6 +27232,40 @@ var ADM_HANDOVERS = [
 ];
 var ADM_HANDOVER_CLOSED = { admitted: 1, lost: 1, not_interested: 1 };
 
+/* ══ COUNSELLORS WHO HAVE LEFT ═══════════════════════════════════════
+   NOTHING IS REMOVED. Every lead, admission and follow-up a departed
+   counsellor worked stays in the file and keeps counting everywhere else on
+   this tab — branch totals, the plan, the trend, the season figures. Their
+   admissions are the branch's admissions.
+
+   The ONE place they are held out is the Counsellor Performance Ranking,
+   because a rank compares people working the same book over the same period.
+   Varsha's season ended on 25 November; ranking her against counsellors still
+   taking walk-ins measures two different things and moves the group rate
+   everyone else is read against. She is named under the table instead, with
+   her own figures, and is simply not ranked.
+
+   `until` is the counsellor's last working day. Add a row when the next one
+   leaves; nothing else needs changing. */
+var ADM_INACTIVE = [
+  { branch: 'Gowdavalli', name: 'Varsha Tumpally', until: '2026-11-25' }
+];
+/* '2026-11-25' → '25 Nov 2026' */
+function _admDayLbl(iso) {
+  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(iso || '');
+  var M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return (+m[3]) + ' ' + M[(+m[2]) - 1] + ' ' + m[1];
+}
+function _admInactive(name, branch) {
+  for (var i = 0; i < ADM_INACTIVE.length; i++) {
+    var X = ADM_INACTIVE[i];
+    if (X.branch && branch !== X.branch) continue;
+    if (_admNameEq(name, X.name)) return X;
+  }
+  return null;
+}
+
 /* `to` is matched on the first name as well as the full one, because the
    export is not consistent about surnames — "Vanaja" and "Vanaja <surname>"
    are the same person. That shortcut is only safe because a handover is
@@ -27466,13 +27500,20 @@ function _admWalkRank() {
     o.rate = o.w ? 100 * o.won / o.w : null;
     return o;
   });
+  /* Counsellors who have left come out of the ranked population BEFORE rank,
+     thin and none are formed, so they are absent from the table, from the
+     group rate and from the per-branch read-outs that rank[] feeds. They are
+     listed under the table with their own figures. */
+  var off = list.filter(function (o) { return !!_admInactive(o.c, o.b); })
+                .sort(function (a, b) { return b.all.length - a.all.length; });
+  list = list.filter(function (o) { return !_admInactive(o.c, o.b); });
   var rank = list.filter(function (o) { return o.w >= ADM_CMIN_W; })
                  .sort(function (a, b) { return b.rate - a.rate || b.w - a.w; });
   var thin = list.filter(function (o) { return o.w > 0 && o.w < ADM_CMIN_W; })
                  .sort(function (a, b) { return b.w - a.w; });
   var none = list.filter(function (o) { return !o.w; })
                  .sort(function (a, b) { return b.all.length - a.all.length; });
-  if (!rank.length && !thin.length) {
+  if (!rank.length && !thin.length && !off.length) {
     el.innerHTML = '<div class="au-empty">No counsellor in this scope holds a walk-in enquiry.</div>';
     return;
   }
@@ -27757,7 +27798,16 @@ function _admWalkRank() {
          function (o) { return o.won + ' of ' + o.w; }) +
     side(none, 'No walk-in at all',
          'holding only digital leads, so there is no walk-in rate to rank',
-         function (o) { return _admN(o.all.length) + ' digital'; }) + '</div>';
+         function (o) { return _admN(o.all.length) + ' digital'; }) +
+    side(off, 'No longer at the branch',
+         'their season is kept in full everywhere else on this tab, but a rank ' +
+         'compares people working the same book over the same period',
+         function (o) {
+           var X = _admInactive(o.c, o.b);
+           var upto = X && X.until ? ' · to ' + _admDayLbl(X.until) : '';
+           return (o.w ? o.won + ' of ' + o.w + ' walk-ins · ' +
+                   Math.round(o.rate) + '%' : _admN(o.all.length) + ' leads') + upto;
+         }) + '</div>';
   /* Say so when a handover moved rows, rather than leaving somebody to wonder
      why a counsellor who has left is still on the table. */
   var moved = _admHandoverCount(S.rows);
@@ -27769,7 +27819,7 @@ function _admWalkRank() {
         for (var i = 0; i < ADM_HANDOVERS.length; i++) if (ADM_HANDOVERS[i].before === nm) H = ADM_HANDOVERS[i];
         return _admN(moved[nm]) + ' closed lead' + (moved[nm] === 1 ? '' : 's') +
           ' at ' + _admEsc(H ? H.branch : '') + ' that the export now names ' +
-          _admEsc(H ? H.to : '') + ' on closed before ' + _admEsc(H ? H.from : '') +
+          _admEsc(H ? H.to : '') + ' on, closed before ' + _admEsc(H ? _admDayLbl(H.from) : '') +
           ', so they count for <b>' + _admEsc(nm) + '</b>, who did that work.';
       }).join(' ') +
       ' Leads still open count for whoever is working them now.</div>';
