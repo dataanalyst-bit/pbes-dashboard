@@ -1,4 +1,12 @@
 // functions/api/data.js
+// v7 — ?section=tlog → the GPS travel log behind the Transport tab's Travel
+//      Logs switch. Added to ALLOWED_SECTIONS, and branch-filtered in step 4:
+//      the rows name every vehicle and every movement time at every campus, and
+//      the derived figures (branches, vehicle count, date range, the
+//      Transport_Vehicle reconciliation) are rebuilt from the rows that are
+//      left, so a chart cannot hand back the group totals the row filter just
+//      removed. Default edge TTL applies — the export is replaced once a month,
+//      so thirty minutes is right and no override is needed.
 // v6 — branch matching is normalised (see sameBranch) and a tab emptied by the
 //      filter carries a `_branchFilter` note so the dashboard can explain it.
 //      `diag` blocks from Apps Script pass through untouched (they are not
@@ -49,7 +57,7 @@ const CACHE_TTL_SECONDS = 300; // edge freshness window (Apps Script keep-warm k
 // still one entry here — plus one line in step 4 if it carries personal data.
 const ALLOWED_SECTIONS = {
   pt1: 1, audit: 1, ptm: 1, civil: 1, syl: 1, vchk: 1, kptm: 1, sylc: 1,
-  term1: 1, meet: 1, dm: 1, naa: 1, bio: 1, adm27: 1, auravya: 1
+  term1: 1, meet: 1, dm: 1, naa: 1, bio: 1, adm27: 1, auravya: 1, tlog: 1
 };
 
 // Heavier than the main payload and most sections change only when marks are
@@ -443,6 +451,11 @@ export async function onRequestGet({ request, env }) {
      left rather than sent whole — a grid built over all five branches would
      hand back the totals the row filter just removed. */
   if (section === "adm27") return withCookie(json(filterAdm27ByBranch(data, userBranch)));
+  /* The travel log names every bus at every campus and when each one moved.
+     It is not student data, but it is another campus's operations, and the
+     rule in this file is that a branch account is filtered server-side rather
+     than trusted to hide it in the browser. */
+  if (section === "tlog") return withCookie(json(filterTlogByBranch(data, userBranch)));
   // Digital marketing: a record belongs to the campus its ads were run FOR,
   // which is not always the account that paid — a Boduppal account runs
   // Bachupally hiring ads. servedList is what the builder resolved, so filter on
@@ -611,6 +624,57 @@ function filterAdm27ByBranch(data, branch) {
       blankDate:   enq.filter((r) => !r.d).length,
     }),
   }) });
+}
+
+/* ── the travel log's own branch filter ────────────────────────────────────
+   TLOG_RAW is one row per vehicle per day, each carrying its branch, so the
+   rows themselves filter straightforwardly. What needs care is everything
+   derived from them: the branch list, the vehicle count, the date range and
+   the Transport_Vehicle reconciliation are all computed over the whole group
+   upstream, and shipping those unchanged would hand a principal the totals the
+   row filter had just taken away. Each is rebuilt from the rows that survive.
+
+   `second` (how much the duplicate GPS device reported) and `rawRows` are
+   group figures with no per-branch split in the payload, so they are dropped
+   rather than left standing for one campus. The panel prints that chip only
+   when the figure is there. */
+const PBES_BRANCHES = ["Bachupally", "Boduppal", "Keesara", "Pocharam", "Gowdavalli"];
+function filterTlogByBranch(data, branch) {
+  const R = data && data.TLOG_RAW;
+  if (!R || !Array.isArray(R.rows)) return data;
+
+  const rows = R.rows.filter((r) => r && sameBranch(r.b, branch));
+  const veh = {}, days = {};
+  rows.forEach((r) => { veh[r.v] = 1; days[r.d] = 1; });
+  const D = Object.keys(days).sort();
+
+  /* the reconciliation against Transport_Vehicle, cut to this campus's buses.
+     `untracked` is a list of vehicles with no GPS at all and carries no branch
+     of its own, so it cannot be split and is not sent. */
+  const J = (R.join && typeof R.join === "object") ? R.join : {};
+  const mine = (k) => !!veh[Array.isArray(k) ? k[0] : k];
+  const keep = (list) => (Array.isArray(list) ? list.filter(mine) : []);
+  const folded = keep(J.folded), ambiguous = keep(J.ambiguous), unmatched = keep(J.unmatched);
+
+  return { ...data, TLOG_RAW: { ...R,
+    rows,
+    branches: rows.length ? [branch] : [],
+    vehicles: Object.keys(veh).length,
+    days: D,
+    from: D[0] || "",
+    to: D[D.length - 1] || "",
+    rawRows: 0,
+    second: null,
+    join: {
+      matched: Math.max(0, Object.keys(veh).length - unmatched.length),
+      folded, ambiguous, unmatched, untracked: [],
+    },
+    /* a note naming another campus is not this campus's reading */
+    notes: Array.isArray(R.notes) ? R.notes.filter((n) => {
+      const t = String(n == null ? "" : n);
+      return !PBES_BRANCHES.some((b) => !sameBranch(b, branch) && new RegExp(b, "i").test(t));
+    }) : [],
+  } };
 }
 
 function filterTablesByBranch(data, branch, wrapper) {
