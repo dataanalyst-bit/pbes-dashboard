@@ -47638,9 +47638,23 @@ async function loadTlog(force) {
 
     var res = await _lazyFetch('tlog', force, session, 55000);
     if (res.status === 401) { await sb.auth.signOut(); window.location.href = 'login.html'; return; }
-    if (!res.ok) throw new Error('HTTP ' + res.status + ' from /api/data. A 404 usually means the ' +
-      'Apps Script deployment is stale — Deploy → Manage deployments → edit the EXISTING ' +
-      'deployment → New version, so the /exec URL stays the same.');
+    if (!res.ok) {
+      /* Say what the server actually said. A section the proxy has never heard
+         of and a deployment that is out of date fail in completely different
+         places, and one message for both sends people to the wrong one. */
+      var body = '';
+      try { body = String(await res.text() || '').slice(0, 400); } catch (e) {}
+      var why = (res.status === 400 || res.status === 403)
+        ? 'The /api/data function rejected "section=tlog" before it reached Apps Script. That '
+          + 'function keeps its own list of sections it will forward, and tlog is not on it yet — '
+          + 'add it beside adm27 and civil in functions/api/data.js and redeploy the Pages project.'
+        : (res.status === 404)
+          ? 'The Apps Script deployment is stale — Deploy → Manage deployments → edit the '
+            + 'EXISTING deployment → New version, so the /exec URL stays the same.'
+          : 'The data service answered ' + res.status + '.';
+      throw new Error('HTTP ' + res.status + ' from /api/data. ' + why +
+        (body ? '  The server said: ' + body : ''));
+    }
     var d = await res.json();
     if (d && d.error) throw new Error(d.message || 'Upstream error');
     var raw = (d && d.TLOG_RAW) ? d.TLOG_RAW : (d && d.rows ? d : null);
