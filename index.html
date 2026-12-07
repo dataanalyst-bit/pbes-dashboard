@@ -47767,9 +47767,12 @@ function _tlRender() {
     '<span class="tl-chip">' + _tlN(nD) + ' days</span>' +
     '<span class="tl-chip">' + _tlN(nB) + ' buses tracked</span>' +
     (lock ? '<span class="tl-chip">' + _tlEsc(lock) + ' only</span>' : '') +
-    '<span style="margin-left:auto">GPS export, read live · ' +
-      (R.second && R.second.days ? _tlN(R.second.days) + ' second-device vehicle-days held back' :
-       'single feed per bus') + '</span></div>';
+    /* the second-device count is a group figure with no per-branch split, so a
+       branch account is not sent one — say nothing rather than claim one feed */
+    '<span style="margin-left:auto">GPS export, read live' +
+      (R.second ? ' · ' + (R.second.days
+        ? _tlN(R.second.days) + ' second-device vehicle-days held back'
+        : 'single feed per bus') : '') + '</span></div>';
 
   var poss = list.reduce(function (t, o) { return t + o.poss; }, 0);
   h += _tlKpis(km, mv, duty, ran, Math.max(0, poss - ran), nB, nD);
