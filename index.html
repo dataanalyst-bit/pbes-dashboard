@@ -4731,7 +4731,7 @@ tr.tl-sub-row table{margin:0}
 #pane-transport #tr-switch{
   border:1px solid rgba(212,175,55,.5);background:rgba(255,255,255,.06);
 }
-#pane-transport .ex-sw{color:var(--goldL)}
+#pane-transport .ex-sw{color:#F7E9B8;font-weight:800;letter-spacing:.2px}
 #pane-transport .ex-sw:hover:not(.on){color:#FFF;background:rgba(212,175,55,.14)}
 #pane-transport .ex-sw.on{
   background:linear-gradient(135deg,var(--gold),#B8902A);color:#06301F;font-weight:800;
@@ -4823,6 +4823,54 @@ tr.tl-sub-row table{margin:0}
 #pane-transport .tl-brow svg{flex:none;color:var(--goldD)}
 #pane-transport .tl-brow .k{color:var(--txm);flex:1}
 #pane-transport .tl-brow .n{font-weight:800;font-variant-numeric:tabular-nums;font-size:14px}
+/* ── the KPI tiles are buttons now: each one opens branch by branch ── */
+#pane-transport .tl-kbtn{
+  text-align:left;font:inherit;cursor:pointer;width:100%;position:relative;
+  padding-bottom:30px;transition:transform .12s,box-shadow .12s,outline-color .12s;
+  outline:2px solid transparent;outline-offset:2px;
+}
+#pane-transport .tl-kbtn:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(3,30,20,.45)}
+#pane-transport .tl-kbtn.on{outline-color:var(--gold)}
+#pane-transport .tl-kgo{
+  position:absolute;left:17px;bottom:11px;font-size:11px;font-weight:800;letter-spacing:.4px;
+  color:var(--goldL);text-transform:uppercase;
+}
+#pane-transport .tl-drill{margin-top:-4px}
+#pane-transport .tl-dot{
+  width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:8px;
+  vertical-align:-1px;flex:none;
+}
+#pane-transport .tl-none{color:var(--txl);font-weight:600}
+#pane-transport .tl-d3h{
+  padding:10px 12px 9px;font-size:12px;font-weight:600;color:var(--txm);line-height:1.55;
+  border-bottom:1px solid rgba(212,175,55,.25);
+}
+#pane-transport .tl-d3h b{color:var(--tx);font-weight:800}
+#pane-transport .tl-d3h svg{vertical-align:-3px;color:var(--goldD);margin-right:4px}
+/* ── set solid, so every figure reads at a glance ── */
+#pane-transport table.tl-t{font-size:13.5px}
+#pane-transport table.tl-t th{font-size:10.5px;font-weight:800;padding:10px 13px}
+#pane-transport table.tl-t td{
+  padding:11px 13px;color:var(--tx);font-weight:600;line-height:1.35;
+}
+#pane-transport table.tl-t td b{font-weight:800;font-size:14.5px;letter-spacing:-.2px}
+#pane-transport .tl-sub{
+  font-size:11px;font-weight:600;color:var(--txm);margin-top:3px;letter-spacing:.1px;
+}
+#pane-transport .tl-cell{
+  font-weight:800;font-size:14.5px;padding:4px 11px;letter-spacing:-.2px;
+}
+#pane-transport table.tl-t2{font-size:13px}
+#pane-transport table.tl-t2 td b{font-size:14px}
+#pane-transport table.tl-t3{font-size:12.5px}
+#pane-transport table.tl-t3 td b{font-size:13.5px}
+#pane-transport .tl-kc .l{font-size:10.5px;font-weight:800}
+#pane-transport .tl-kc .v{font-size:29px;font-weight:800;letter-spacing:-.8px;margin:7px 0 4px}
+#pane-transport .tl-kc .s{font-size:12px;font-weight:600}
+#pane-transport .tl-ch h3{font-size:15px}
+#pane-transport .tl-ch .n{font-size:12px;font-weight:600}
+#pane-transport .tl-note{font-size:12.5px;font-weight:500;line-height:1.65;color:var(--txm)}
+#pane-transport .tl-note b{color:var(--tx);font-weight:800}
 #pane-transport .tl-sv text{fill:var(--txm)}
 @media (max-width:760px){
   #pane-transport{padding:12px 10px 16px;border-radius:14px}
@@ -37215,7 +37263,12 @@ async function loadCivil(force){
     { id:'audit', fn:function(){ return window.loadAudit    && loadAudit(false);    } },
     { id:'ptm',   fn:function(){ return window.loadPTM      && loadPTM(false);      } },
     { id:'term1', fn:function(){ return window.loadTerm1    && loadTerm1(false);    } },
-    { id:'civil', fn:function(){ return window.loadCivil    && loadCivil(false);    } }
+    { id:'civil', fn:function(){ return window.loadCivil    && loadCivil(false);    } },
+    /* The travel log reads a second workbook, so it is the slowest of the set
+       and goes last — but it is warmed, because waiting for it on a click is
+       exactly what this queue exists to prevent. Its tab id is the pane's,
+       not the section's: the Travel Logs view lives inside Transport. */
+    { id:'transport', fn:function(){ return window.loadTlog && loadTlog(false); } }
   ];
 
   function allowed(id){
@@ -47788,11 +47841,38 @@ function trView(v) {
 /* ── the feed ────────────────────────────────────────────────────────────── */
 async function loadTlog(force) {
   if (_tlLoading) return;
-  if (_tlLoaded && !force) { _tlRender(); return; }
+  /* ── NEVER MAKE ANYONE WAIT FOR A COPY WE ALREADY HAVE ────────────────────
+     This read is the heaviest on the dashboard: Apps Script goes to a second
+     workbook, 49,322 segment rows, and collapses them to vehicle-days. Asking
+     for it on every switch is what made the tab sit on "Reading the travel
+     log" — so it now behaves like Civil, PT-1 and Admissions:
+
+       · whatever is in memory is painted at once, before any await;
+       · a copy stored in IndexedDB paints on a cold page load;
+       · the network is only asked again after a minute (_liveDue), and that
+         refresh happens behind what is already on screen;
+       · when the server's own copy is over ten minutes old, _liveMark asks
+         for a rebuild in the background — which is what tlog's entry in
+         SECTION_SERVE_STALE expects the browser to do. Without it the stale
+         copy was served for ever and nothing ever triggered the rebuild. */
+  if (_tlLoaded && !force) {
+    _tlRender();
+    /* guarded: this block lives in its own script tag, and a helper that has
+       not parsed yet must not take the whole panel down */
+    if (typeof _liveDue !== 'function' || !_liveDue('tlog')) return;
+  }
   _tlLoading = true;
   var box = document.getElementById('tr-view-tlog');
   if (box && !_tlLoaded) box.innerHTML = '<div class="tl-empty">Reading the travel log…</div>';
   try {
+    if (!force && !_tlLoaded) {
+      try {
+        var c = (typeof idbGet === 'function') ? await idbGet('pbes_tlog_v1') : null;
+        if (c && c.data && c.data.rows && (Date.now() - c.t) < 24 * 3600 * 1000) {
+          _TLOG = c.data; _tlLoaded = true; _tlRender();
+        }
+      } catch (e) {}
+    }
     var session = null;
     try { var s = await sb.auth.getSession(); session = s && s.data && s.data.session; } catch (e) {}
     if (!session) { window.location.href = 'login.html'; return; }
@@ -47821,8 +47901,15 @@ async function loadTlog(force) {
     var raw = (d && d.TLOG_RAW) ? d.TLOG_RAW : (d && d.rows ? d : null);
     if (!raw) throw new Error('No travel log in the answer. Check that /api/data forwards ' +
       '?section=tlog and that Code.gs carries the tlog entry in LAZY_SECTIONS.');
+    var changed = ((typeof _liveMark === 'function')
+      ? _liveMark('tlog', raw.generatedAt, function () { loadTlog(true); },
+          function () { return _tlLoading; }, 10 * 60000)
+      : true) || !_tlLoaded;
     _TLOG = raw; _tlLoaded = true;
-    _tlRender();
+    try { if (typeof idbSet === 'function') idbSet('pbes_tlog_v1', { t: Date.now(), data: raw }); } catch (e) {}
+    /* repaint only when the copy actually differs: a needless repaint closes
+       whatever branch and bus the reader had open */
+    if (changed) _tlRender();
   } catch (err) {
     if (box && !_tlLoaded) {
       box.innerHTML = (typeof _feedFailBox === 'function')
@@ -47836,8 +47923,9 @@ async function loadTlog(force) {
 function _tlAgg(rows) {
   var B = {};
   rows.forEach(function (r) {
-    var x = B[r.b] || (B[r.b] = { b: r.b, vd: 0, ran: 0, km: 0, mv: 0, duty: 0, tr: 0,
-      veh: {}, days: {}, zero: 0, top: 0, over: 0, starts: [], ends: [] });
+    var x = B[r.b] || (B[r.b] = { b: r.b, vd: 0, ran: 0, km: 0, mv: 0, mvD: 0, duty: 0,
+      dutyDays: 0, odd: 0, tr: 0, veh: {}, days: {}, zero: 0, top: 0, over: 0,
+      starts: [], ends: [] });
     x.vd++; x.km += (r.km || 0); x.mv += (r.mv || 0); x.tr += (r.tr || 0);
     x.veh[r.v] = 1; x.days[r.d] = 1;
     if ((r.mx || 0) > x.top) x.top = r.mx || 0;
@@ -47846,16 +47934,20 @@ function _tlAgg(rows) {
     /* a bus that logged no distance did not run that day — it is availability,
        not a zero to average into the distance */
     if (!r.km || f == null || l == null || l <= f) { x.zero++; return; }
-    x.ran++; x.duty += (l - f); x.starts.push(f); x.ends.push(l);
+    x.ran++; x.starts.push(f); x.ends.push(l);
+    /* a window that closed before the movement did crossed midnight — see the
+       note on _tlStats. Its distance counts; its duty maths cannot. */
+    if ((l - f) < (r.mv || 0)) { x.odd++; return; }
+    x.dutyDays++; x.duty += (l - f); x.mvD += (r.mv || 0);
   });
   return Object.keys(B).map(function (k) {
     var x = B[k];
     x.buses = Object.keys(x.veh).length;
     x.nDays = Object.keys(x.days).length;
     x.kmDay = x.ran ? x.km / x.ran : 0;              // km per bus per running day
-    x.mvDay = x.ran ? x.mv / x.ran : 0;              // moving minutes per running day
-    x.dutyDay = x.ran ? x.duty / x.ran : 0;          // first move → last move
-    x.idle = x.duty ? 100 * (1 - x.mv / x.duty) : 0; // standing time inside that span
+    x.mvDay = x.dutyDays ? x.mvD / x.dutyDays : 0;   // moving minutes per running day
+    x.dutyDay = x.dutyDays ? x.duty / x.dutyDays : 0; // first move → last move
+    x.idle = x.duty ? Math.max(0, 100 * (1 - x.mvD / x.duty)) : 0; // standing in that span
     x.spd = x.mv ? x.km / (x.mv / 60) : 0;           // average speed while moving
     x.trDay = x.ran ? x.tr / x.ran : 0;
     /* Every bus-day the month could have held, against the ones that carried a
@@ -47930,13 +48022,14 @@ function _tlRender() {
     (lock ? '<span class="tl-chip">' + _tlEsc(lock) + ' only</span>' : '') +
     /* the second-device count is a group figure with no per-branch split, so a
        branch account is not sent one — say nothing rather than claim one feed */
-    '<span style="margin-left:auto">GPS export, read live' +
+    '<span style="margin-left:auto">' +
+      ((typeof _liveLabel === 'function' && R.generatedAt) ? _tlEsc(_liveLabel(R.generatedAt)) + ' · ' : '') +
+      'GPS export, read live' +
       (R.second ? ' · ' + (R.second.days
         ? _tlN(R.second.days) + ' second-device vehicle-days held back'
         : 'single feed per bus') : '') + '</span></div>';
 
-  var poss = list.reduce(function (t, o) { return t + o.poss; }, 0);
-  h += _tlKpis(km, mv, duty, ran, Math.max(0, poss - ran), nB, nD);
+  h += _tlKpiRow(rows);
   h += _tlHaltCard(rows, !!lock);
   h += _tlScore(list, !!lock);
   h += _tlDayBars(list);
@@ -47946,27 +48039,166 @@ function _tlRender() {
   box.innerHTML = h;
 }
 
-function _tlKpis(km, mv, duty, ran, zero, nB, nD) {
-  var kmDay = ran ? km / ran : 0;
-  var mvDay = ran ? mv / ran : 0;
-  var idle = duty ? 100 * (1 - mv / duty) : 0;
-  var spd = mv ? km / (mv / 60) : 0;
-  var k = function (acc, lab, val, sub) {
-    return '<div class="tl-kc" style="--acc:' + acc + '"><div class="l">' + lab + '</div>' +
-      '<div class="v">' + val + '</div><div class="s">' + sub + '</div></div>';
+/* ══ WHAT THE FLEET COSTS, NOT WHAT IT DID ════════════════════════════════
+   Totals say how big the fleet is. These five say how well it is working, and
+   every one of them differs branch to branch, so each is worth opening:
+
+     Fleet utilisation  movement as a share of the time a bus and driver are
+                        committed. 38.5% across the group in November.
+     Idle commitment    the same thing in hours, because an hour is what gets
+                        paid for: 8,913 bus-hours standing on duty in a month.
+     Road pace          minutes to cover a kilometre. Bachupally needs 5.00,
+                        Gowdavalli 2.86 — the clearest measure of what city
+                        traffic costs, and it is not the driver's doing.
+     Halt burden        halts every 10 km, so a long route and a short one are
+                        comparable.
+     Days to look at    bus-days that are not ordinary: no trip recorded, a
+                        duty window past 14 hours, or a segment averaged over
+                        60 km/h. 134 of 1,617 in November.
+
+   Every tile opens branch by branch, and a branch opens bus by bus. */
+var _tlKpi = null, _tlKpiB = null;
+function tlKpi(k) { _tlKpi = (_tlKpi === k) ? null : k; _tlKpiB = null; _tlRender(); }
+function tlKpiBranch(b) { _tlKpiB = (_tlKpiB === b) ? null : b; _tlRender(); }
+
+/* ── WHY SOME DAYS ARE LEFT OUT OF THE DUTY MATHS ────────────────────────
+   First and last movement reach the browser as clock times with no date on
+   them. A bus whose last trip ends after midnight therefore reports a window
+   that cannot hold the movement inside it — one Bachupally day shows three
+   minutes of window against sixty-four hours of movement. It is 21 of 1,515
+   running days in November, 1.4%, and it is what produced a standing time of
+   minus one hour.
+
+   Those days still count their distance and their halts, which are sound.
+   They are kept out of utilisation, idle and standing, which divide by the
+   window, and they are counted into "Days to look at", which is where a
+   question about the data belongs. */
+function _tlStats(rows) {
+  var s = { km: 0, mv: 0, mvD: 0, duty: 0, dutyDays: 0, ran: 0, vd: 0, halts: 0,
+            noTrip: 0, over: 0, longDuty: 0, odd: 0, veh: {}, days: {} };
+  rows.forEach(function (r) {
+    s.vd++; s.veh[r.v] = 1; s.days[r.d] = 1;
+    s.km += (r.km || 0); s.mv += (r.mv || 0); s.halts += (r.sc && r.sc[0]) || 0;
+    var f = _tlMin(r.f), l = _tlMin(r.l);
+    if (!r.km || f == null || l == null || l <= f) { s.noTrip++; return; }
+    s.ran++;
+    var dd = l - f;
+    if ((r.mx || 0) > 60) s.over++;
+    if (dd > 14 * 60) s.longDuty++;
+    if (dd < (r.mv || 0)) { s.odd++; return; }      // the window crossed midnight
+    s.dutyDays++; s.duty += dd; s.mvD += (r.mv || 0);
+  });
+  s.buses = Object.keys(s.veh).length;
+  s.nDays = Object.keys(s.days).length;
+  s.poss  = s.buses * s.nDays;
+  s.flags = s.noTrip + s.over + s.longDuty + s.odd;
+  return s;
+}
+
+var TL_KPI = [
+  { k: 'util', lab: 'Fleet utilisation', acc: '#0E7A52', hiGood: true,
+    val: function (s) { return s.duty ? 100 * s.mvD / s.duty : 0; },
+    fmt: function (v) { return _tlN(v, 1) + '%'; },
+    sub: function (s) { return _tlHm(s.dutyDays ? s.mvD / s.dutyDays : 0) + ' moving in ' +
+      _tlHm(s.dutyDays ? s.duty / s.dutyDays : 0) + ' on duty'; },
+    why: 'Movement as a share of the time a bus and a driver are committed to the day. ' +
+         'It is the one figure that treats a long route and a short one alike.' },
+  { k: 'idle', lab: 'Idle commitment', acc: '#B45309', hiGood: false,
+    val: function (s) { return Math.max(0, s.duty - s.mvD) / 60; },
+    fmt: function (v) { return _tlN(v) + ' h'; },
+    sub: function (s) { return 'bus-hours standing, driver attached'; },
+    why: 'The same thing in hours, because hours are what get paid for. A school run is two ' +
+         'peaks with a wait between them, so this will never be zero — but it is the largest ' +
+         'single cost in the fleet and it is worth knowing its size.' },
+  { k: 'pace', lab: 'Road pace', acc: '#6D28D9', hiGood: false,
+    val: function (s) { return s.km ? s.mv / s.km : 0; },
+    fmt: function (v) { return _tlN(v, 2) + ' min/km'; },
+    sub: function (s) { return 'to cover one kilometre'; },
+    why: 'How long a kilometre takes. This is traffic, not driving — the branches that need ' +
+         'longest per kilometre are the ones inside the city, and no amount of scheduling ' +
+         'changes it. Compare a branch with the branch nearest it, not with the group.' },
+  { k: 'halt', lab: 'Halt burden', acc: '#1D4ED8', hiGood: false,
+    val: function (s) { return s.km ? 10 * s.halts / s.km : 0; },
+    fmt: function (v) { return _tlN(v, 2); },
+    sub: function (s) { return 'halts every 10 km'; },
+    why: 'Halts measured against distance rather than against the day, so a long route and a ' +
+         'short one are comparable. A bus well above its branch is stopping more often than ' +
+         'the road it covers explains.' },
+  { k: 'flag', lab: 'Days to look at', acc: '#B91C1C', hiGood: false,
+    val: function (s) { return s.flags; },
+    fmt: function (v) { return _tlN(v); },
+    sub: function (s) { return _tlN(s.noTrip) + ' no trip · ' + _tlN(s.longDuty) +
+      ' over 14 h · ' + _tlN(s.odd) + ' past midnight · ' + _tlN(s.over) + ' over 60'; },
+    why: 'Bus-days that are not ordinary: nothing recorded at all, a duty window past fourteen ' +
+         'hours, or a segment averaging over 60 km/h. Each is a question rather than a verdict ' +
+         '— a missing day can be a spare bus or a tracker that was not sending, and a window ' +
+         'that ends past midnight is read from clock times with no date on them, so it ' +
+         'closes before the movement does.' }
+];
+
+function _tlKpiRow(rows) {
+  var all = _tlStats(rows);
+  var tiles = TL_KPI.map(function (d) {
+    var on = _tlKpi === d.k;
+    return '<button class="tl-kc tl-kbtn' + (on ? ' on' : '') + '" style="--acc:' + d.acc +
+      '" onclick="tlKpi(' + JSON.stringify(d.k).replace(/"/g, '&quot;') + ')">' +
+      '<div class="l">' + d.lab + '</div>' +
+      '<div class="v">' + d.fmt(d.val(all)) + '</div>' +
+      '<div class="s">' + d.sub(all) + '</div>' +
+      '<span class="tl-kgo">' + (on ? '▴ close' : '▾ branch wise') + '</span></button>';
+  }).join('');
+  return '<div class="tl-k">' + tiles + '</div>' + (_tlKpi ? _tlKpiDrill(rows) : '');
+}
+
+/* one tile, opened: every branch on that measure, and a branch opens its buses */
+function _tlKpiDrill(rows) {
+  var d = null;
+  TL_KPI.forEach(function (x) { if (x.k === _tlKpi) d = x; });
+  if (!d) return '';
+  var by = {};
+  rows.forEach(function (r) { (by[r.b] || (by[r.b] = [])).push(r); });
+  var list = Object.keys(by).map(function (b) {
+    var s = _tlStats(by[b]); s.name = b; s.rows = by[b]; s.v = d.val(s); return s;
+  }).sort(function (a, b) { return d.hiGood ? b.v - a.v : a.v - b.v; });
+  var rank = _tlRank(list, function (o) { return o.v; }, d.hiGood);
+
+  var line = function (name, s, cls, open, click, dot) {
+    return '<tr' + (click ? ' class="clk' + (open ? ' on' : '') + '" onclick="' + click + '"' : '') + '>' +
+      '<td>' + (click ? '<span class="tl-caret' + (open ? ' on' : '') + '">▸</span>' : '') +
+        (dot ? '<i class="tl-dot" style="background:' + dot + '"></i>' : '') +
+        '<b>' + _tlEsc(name) + '</b></td>' +
+      '<td>' + _tlPill(cls, d.fmt(d.val(s))) + '</td>' +
+      '<td><b>' + _tlN(s.km) + '</b><span class="tl-sub">km</span></td>' +
+      '<td><b>' + _tlHm(s.dutyDays ? s.mvD / s.dutyDays : 0) + '</b><span class="tl-sub">moving a day</span></td>' +
+      '<td><b>' + _tlHm(s.dutyDays ? Math.max(0, s.duty - s.mvD) / s.dutyDays : 0) + '</b><span class="tl-sub">standing a day</span></td>' +
+      '<td><b>' + _tlN(s.ran) + ' / ' + _tlN(s.poss) + '</b><span class="tl-sub">bus-days run</span></td></tr>';
   };
-  return '<div class="tl-k">' +
-    k('#1E4FD8', 'Distance covered', _tlN(km) + ' km',
-      _tlN(kmDay, 1) + ' km per bus on a day it ran') +
-    k('#0D9488', 'On the road', _tlHm(mvDay),
-      'a bus moves this much of its day') +
-    k('#D97706', 'Standing', Math.round(idle) + '%',
-      'of the duty day parked, engine off or on') +
-    k('#7C3AED', 'Average speed', _tlN(spd, 1) + ' km/h',
-      'while actually moving, not door to door') +
-    k(zero ? '#DC2626' : '#059669', 'Bus-days with no trip', _tlN(zero),
-      'of ' + _tlN(ran + zero) + ' the month could have run') +
-    '</div>';
+
+  var body = list.map(function (o) {
+    var open = o.name === _tlKpiB;
+    var row = line(o.name, o, rank(o), open,
+      'tlKpiBranch(' + JSON.stringify(o.name).replace(/"/g, '&quot;') + ')', _tlCol(o.name));
+    if (!open) return row;
+    var V = {};
+    o.rows.forEach(function (r) { (V[r.v] || (V[r.v] = [])).push(r); });
+    var vl = Object.keys(V).map(function (v) {
+      var s = _tlStats(V[v]); s.name = v; s.v = d.val(s); return s;
+    }).sort(function (a, b) { return d.hiGood ? b.v - a.v : a.v - b.v; });
+    var vr = _tlRank(vl, function (x) { return x.v; }, d.hiGood);
+    return row + '<tr class="tl-sub-row"><td colspan="6">' +
+      '<table class="tl-t tl-t2"><thead><tr><th>Vehicle</th><th>' + _tlEsc(d.lab) +
+      '</th><th>Distance</th><th>Moving</th><th>Standing</th><th>Days run</th></tr></thead><tbody>' +
+      vl.map(function (x) { return line(x.name, x, vr(x), false, '', ''); }).join('') +
+      '</tbody></table></td></tr>';
+  }).join('');
+
+  return '<div class="tl-card tl-drill"><div class="tl-ch"><h3>' + _tlIco('chart') + ' ' +
+    _tlEsc(d.lab) + ' — branch by branch</h3>' +
+    '<span class="n">Tap a branch for its buses.</span></div>' +
+    '<div class="tl-cb flush"><table class="tl-t"><thead><tr><th>Branch</th><th>' +
+    _tlEsc(d.lab) + '</th><th>Distance</th><th>Moving</th><th>Standing</th><th>Days run</th>' +
+    '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+    '<p class="tl-note">' + d.why + '</p></div>';
 }
 
 function _tlScore(list, lock) {
@@ -48274,13 +48506,21 @@ function _tlIco(k, c) {
     '<path d="' + P[k] + '"/></svg>';
 }
 
+function _tlRouteLab(r) {
+  var t = String(r || '').trim();
+  if (!t) return '';
+  /* the register sometimes writes "Route 1" and sometimes "1" — "Route Route 1"
+     is what happens when that is not checked */
+  return /^route\b/i.test(t) ? t : 'Route ' + t;
+}
+
 function _tlHaltCard(rows, lock) {
   var bandN = (_TLOG && Array.isArray(_TLOG.haltBands)) ? _TLOG.haltBands.length : 4;
   if (_tlBand >= bandN) _tlBand = 0;
   var cnt = function (r) { return (r.sc && r.sc[_tlBand]) || 0; };
   if (!rows.some(function (r) { return r.sc; })) {
     return '<div class="tl-card"><div class="tl-ch"><h3>' + _tlIco('pause') +
-      ' Branch &amp; Route Analysis</h3></div><div class="tl-cb"><div class="tl-empty">' +
+      ' Halts on the Route</h3></div><div class="tl-cb"><div class="tl-empty">' +
       'This travel log was built before halts were counted. Run <b>refreshTlogCache()</b> ' +
       'in the Apps Script editor, then reload.</div></div></div>';
   }
@@ -48305,42 +48545,24 @@ function _tlHaltCard(rows, lock) {
     return o;
   }).sort(function (a, b) { return b.n - a.n; });
 
-  var tBus = list.reduce(function (t, o) { return t + o.buses; }, 0);
-  var tN   = list.reduce(function (t, o) { return t + o.n; }, 0);
-  var tVd  = list.reduce(function (t, o) { return t + o.vd; }, 0);
-  var tMx  = list.reduce(function (t, o) { return Math.max(t, o.mx); }, 0);
-
   var sw = TL_BAND_LAB.slice(0, bandN).map(function (lab, i) {
     return '<button class="ex-sw' + (i === _tlBand ? ' on' : '') + '" onclick="tlBand(' + i + ')">' +
       lab + '</button>'; }).join('');
 
-  var kpi = function (acc, lab, val, sub) {
-    return '<div class="tl-kc" style="--acc:' + acc + '"><div class="l">' + lab + '</div>' +
-      '<div class="v">' + val + '</div><div class="s">' + sub + '</div></div>'; };
-  var k = '<div class="tl-k" style="padding:16px 17px 2px;margin:0">' +
-    kpi('#0E7A52', 'Total buses', _tlN(tBus), lock ? _tlEsc(lock) : _tlN(list.length) + ' branches') +
-    kpi('#6D28D9', 'Total halts', _tlN(tN), TL_BAND_LAB[_tlBand].toLowerCase()) +
-    kpi('#15803D', 'Halts per bus a day', _tlN(tVd ? tN / tVd : 0, 1), 'across ' + _tlN(tVd) + ' bus-days') +
-    kpi('#B45309', 'Longest single halt', _tlDur(tMx), 'on a route, not overnight') +
-    '</div>';
-
   var cN = _tlRank(list, function (o) { return o.per; }, false);
-  var cards = list.map(function (o) {
+  var body = list.map(function (o) {
     var open = o.b === _tlHB;
-    var row = function (ic, key, val) {
-      return '<div class="tl-brow">' + _tlIco(ic) + '<span class="k">' + key + '</span>' +
-        '<span class="n">' + val + '</span></div>'; };
-    return '<button class="tl-bcard' + (open ? ' on' : '') + '" onclick="tlHaltBranch(' +
+    var row = '<tr class="clk' + (open ? ' on' : '') + '" onclick="tlHaltBranch(' +
       JSON.stringify(o.b).replace(/"/g, '&quot;') + ')">' +
-      '<header><span class="tl-caret' + (open ? ' on' : '') + '">▸</span>' +
-        '<b>' + _tlEsc(o.b) + '</b>' +
-        '<i style="width:11px;height:11px;border-radius:50%;background:' + _tlCol(o.b) + '"></i>' +
-      '</header>' +
-      row('bus', 'Buses', _tlN(o.buses)) +
-      row('pause', 'Halts ' + TL_BAND_LAB[_tlBand].toLowerCase(), '<b>' + _tlN(o.n) + '</b>') +
-      row('chart', 'Halts / bus / day', _tlPill(cN(o), _tlN(o.per, 1))) +
-      row('clock', 'Longest halt', _tlDur(o.mx)) +
-      '</button>';
+      '<td><span class="tl-caret' + (open ? ' on' : '') + '">▸</span>' +
+        '<i class="tl-dot" style="background:' + _tlCol(o.b) + '"></i><b>' + _tlEsc(o.b) + '</b></td>' +
+      '<td><b>' + _tlN(o.buses) + '</b><span class="tl-sub">buses</span></td>' +
+      '<td><b>' + _tlN(o.n) + '</b><span class="tl-sub">halts ' +
+        TL_BAND_LAB[_tlBand].toLowerCase() + '</span></td>' +
+      '<td>' + _tlPill(cN(o), _tlN(o.per, 1), 'per bus a day') + '</td>' +
+      '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest single halt</span></td></tr>';
+    if (!open) return row;
+    return row + '<tr class="tl-sub-row"><td colspan="5">' + _tlVehHalts(V, o.b) + '</td></tr>';
   }).join('');
 
   var flat = (function () {
@@ -48350,16 +48572,17 @@ function _tlHaltCard(rows, lock) {
     if (hi - lo > lo * 0.2) return '';
     return '<p class="tl-note"><b>Every branch halts at much the same rate</b> — ' +
       _tlN(lo, 1) + ' to ' + _tlN(hi, 1) + ' halts a bus a day. That is the shape of a school ' +
-      'route, not a difference in how the branches are run, so very little separates them here. ' +
-      'What differs is the totals, which follow fleet size, and individual buses — which is what ' +
-      'the sections below are for.</p>';
+      'route, not a difference in how the branches are run. What differs is the totals, which ' +
+      'follow fleet size, and individual buses — which is what opening a branch is for.</p>';
   })();
 
-  var h = '<div class="tl-card"><div class="tl-ch"><h3>' + _tlIco('route') +
-    ' Branch &amp; Route Analysis</h3>' +
-    '<span class="n">Tap a branch for route and day-wise detail.</span>' +
+  return '<div class="tl-card"><div class="tl-ch"><h3>' + _tlIco('pause') +
+    ' Halts on the Route</h3>' +
+    '<span class="n">Tap a branch for its routes, then a route for its days.</span>' +
     '<span class="ex-switch">' + sw + '</span></div>' +
-    k + '<div class="tl-bcards">' + cards + '</div>' + flat +
+    '<div class="tl-cb flush"><table class="tl-t"><thead><tr>' +
+    '<th>Branch</th><th>Buses</th><th>Halts</th><th>Per bus a day</th><th>Longest</th>' +
+    '</tr></thead><tbody>' + body + '</tbody></table></div>' + flat +
     '<p class="tl-note"><b>Over 30 seconds means every halt in the log.</b> The export records ' +
     'whole minutes and nothing shorter — the shortest halt in the month is one minute — so no ' +
     'shorter stop exists to count. Use the longer bands to separate a set-down at a gate from a ' +
@@ -48367,46 +48590,41 @@ function _tlHaltCard(rows, lock) {
     'between the day\'s first and last movement.' +
     (lock ? '' : ' Route numbers come from the route register on the Fleet view; a bus with no ' +
       'route on record is listed last.') + '</p></div>';
-
-  if (_tlHB) h += _tlVehHalts(V, _tlHB);
-  if (_tlHV && V[_tlHV]) h += _tlDayHalts(V[_tlHV]);
-  return h;
 }
 
-/* level two — one branch's buses, by route number */
+/* level two, inside the branch row — the branch's buses by route number */
 function _tlVehHalts(V, branch) {
   var list = Object.keys(V).filter(function (k) { return V[k].b === branch; })
     .map(function (k) { return V[k]; }).sort(_tlRouteSort);
-  var head = '<div class="tl-card"><div class="tl-ch"><h3>' + _tlIco('route') + ' ' +
-    _tlEsc(branch) + ' — Route Details</h3><span class="n">' + _tlN(list.length) +
-    ' buses, by route number. Tap one for its days.</span></div>';
-  if (!list.length) return head + '<div class="tl-cb"><div class="tl-empty">No bus at this branch.</div></div></div>';
+  if (!list.length) return '<div class="tl-empty">No bus at this branch.</div>';
   var cN = _tlRank(list, function (o) { return o.vd ? o.n / o.vd : 0; }, false);
   var body = list.map(function (o) {
     var open = (o.b + '|' + o.v) === _tlHV;
-    return '<tr class="clk' + (open ? ' on' : '') + '" onclick="tlHaltVeh(' +
+    var row = '<tr class="clk' + (open ? ' on' : '') + '" onclick="tlHaltVeh(' +
       JSON.stringify(o.b + '|' + o.v).replace(/"/g, '&quot;') + ')">' +
       '<td><span class="tl-caret' + (open ? ' on' : '') + '">▸</span><b>' +
-        (o.route ? 'Route ' + _tlEsc(o.route)
-                 : '<span style="color:var(--txl)">no route on record</span>') + '</b></td>' +
-      '<td>' + _tlEsc(o.v) + '<span class="tl-sub">' + _tlN(o.vd) + ' days run</span></td>' +
+        (o.route ? _tlEsc(_tlRouteLab(o.route))
+                 : '<span class="tl-none">no route on record</span>') + '</b></td>' +
+      '<td><b>' + _tlEsc(o.v) + '</b><span class="tl-sub">' + _tlN(o.vd) + ' days run</span></td>' +
       '<td><b>' + _tlN(o.n) + '</b><span class="tl-sub">halts</span></td>' +
       '<td>' + _tlPill(cN(o), _tlN(o.vd ? o.n / o.vd : 0, 1), 'a day') + '</td>' +
-      '<td>' + _tlDur(o.mx) + '<span class="tl-sub">longest</span></td></tr>';
+      '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest</span></td></tr>';
+    if (!open) return row;
+    return row + '<tr class="tl-sub-row"><td colspan="5">' + _tlDayHalts(o) + '</td></tr>';
   }).join('');
-  return head + '<div class="tl-cb flush"><table class="tl-t"><thead><tr>' +
+  return '<table class="tl-t tl-t2"><thead><tr>' +
     '<th>Route</th><th>Vehicle</th><th>Halts</th><th>Per day</th><th>Longest</th>' +
-    '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+    '</tr></thead><tbody>' + body + '</tbody></table>';
 }
 
-/* level three — one bus, day by day */
+/* level three, inside the route row — that bus, day by day */
 function _tlDayHalts(o) {
   var days = o.days.slice().sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
   /* ── marked against this bus, not against a number somebody chose ──────────
      Every school bus has one long halt a day: the wait at school between the
      morning and the afternoon run. Colouring anything over half an hour marks
-     almost every row, which tells nobody anything. A day is marked here only
-     when it stands well clear of what THIS bus usually does. */
+     almost every row. A day is marked only when it stands well clear of what
+     THIS bus usually does. */
   var med = function (f) {
     var a = days.map(f).filter(function (v) { return isFinite(v); })
                 .sort(function (x, y) { return x - y; });
@@ -48421,21 +48639,18 @@ function _tlDayHalts(o) {
     return '<tr><td><b>' + _tlEsc(_tlDay(r.d)) + '</b></td>' +
       '<td>' + _tlPill(hotN ? 'tl-warn' : 'tl-mid', _tlN(n), n === 1 ? 'halt' : 'halts') + '</td>' +
       '<td>' + _tlPill(hotX ? 'tl-warn' : 'tl-mid', _tlDur(x), 'longest') + '</td>' +
-      '<td>' + _tlN(r.km, 1) + '<span class="tl-sub">km</span></td>' +
-      '<td>' + _tlHm(r.mv) + '<span class="tl-sub">moving</span></td>' +
-      '<td>' + _tlEsc(r.f || '–') + ' – ' + _tlEsc(r.l || '–') +
-        '<span class="tl-sub">on duty</span></td></tr>';
+      '<td><b>' + _tlN(r.km, 1) + '</b><span class="tl-sub">km</span></td>' +
+      '<td><b>' + _tlHm(r.mv) + '</b><span class="tl-sub">moving</span></td>' +
+      '<td><b>' + _tlEsc(r.f || '–') + ' – ' + _tlEsc(r.l || '–') +
+        '</b><span class="tl-sub">on duty</span></td></tr>';
   }).join('');
-  return '<div class="tl-card"><div class="tl-ch"><h3>' + _tlIco('cal') +
-    ' Day-wise Halt Analysis — ' + _tlEsc(o.b) + ' · ' + _tlEsc(o.v) +
-    (o.route ? ' · Route ' + _tlEsc(o.route) : '') + '</h3>' +
-    '<span class="n">A day is marked only where it stands well clear of what this bus usually ' +
-    'does — half again its own median of ' + _tlN(mN) + ' halts and ' + _tlDur(mX) + '. Every bus ' +
-    'has one long halt a day waiting at school between the two runs, so a fixed threshold would ' +
-    'mark almost every row.</span></div>' +
-    '<div class="tl-cb flush"><table class="tl-t"><thead><tr>' +
+  return '<div class="tl-d3h">' + _tlIco('cal') + ' <b>' + _tlEsc(o.v) + '</b>' +
+    (o.route ? ' · ' + _tlEsc(_tlRouteLab(o.route)) : '') +
+    ' — day by day. A day is marked only where it stands well clear of this bus’s own ' +
+    'median of ' + _tlN(mN) + ' halts and ' + _tlDur(mX) + '.</div>' +
+    '<table class="tl-t tl-t3"><thead><tr>' +
     '<th>Day</th><th>Halts</th><th>Longest halt</th><th>Distance</th><th>Moving time</th>' +
-    '<th>Window (on duty)</th></tr></thead><tbody>' + body + '</tbody></table></div></div>';
+    '<th>Window (on duty)</th></tr></thead><tbody>' + body + '</tbody></table>';
 }
 
 /* open the Travel Logs view when the tab is opened straight into it */
