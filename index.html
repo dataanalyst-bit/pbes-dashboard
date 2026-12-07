@@ -48529,19 +48529,24 @@ function _tlHaltCard(rows, lock) {
   var B = {}, V = {};
   rows.forEach(function (r) {
     var n = cnt(r);
-    var b = B[r.b] || (B[r.b] = { b: r.b, veh: {}, n: 0, vd: 0, mx: 0 });
-    b.veh[r.v] = 1; b.n += n; b.vd++;
+    var b = B[r.b] || (B[r.b] = { b: r.b, veh: {}, n: 0, vd: 0, mx: 0, lo: 0, lot: 0 });
+    b.veh[r.v] = 1; b.n += n; b.vd++; b.lo += (r.lo || 0); b.lot += (r.lot || 0);
     if ((r.sx || 0) > b.mx) b.mx = r.sx || 0;
     var k = r.b + '|' + r.v;
-    var v = V[k] || (V[k] = { b: r.b, v: r.v, route: RT[r.v] || '', n: 0, vd: 0, mx: 0, days: [] });
-    v.n += n; v.vd++;
+    var v = V[k] || (V[k] = { b: r.b, v: r.v, route: RT[r.v] || '', n: 0, vd: 0, mx: 0,
+      lo: 0, lot: 0, days: [] });
+    v.n += n; v.vd++; v.lo += (r.lo || 0); v.lot += (r.lot || 0);
     if ((r.sx || 0) > v.mx) v.mx = r.sx || 0;
     v.days.push(r);
   });
+  /* an older cached payload has no layover split; the column is then absent
+     rather than shown as a row of zeros */
+  var hasLo = rows.some(function (r) { return r.lo != null; });
   var list = Object.keys(B).map(function (k) {
     var o = B[k];
     o.buses = Object.keys(o.veh).length;
     o.per = o.vd ? o.n / o.vd : 0;
+    o.loH = o.lot / 60;
     return o;
   }).sort(function (a, b) { return b.n - a.n; });
 
@@ -48560,9 +48565,12 @@ function _tlHaltCard(rows, lock) {
       '<td><b>' + _tlN(o.n) + '</b><span class="tl-sub">halts ' +
         TL_BAND_LAB[_tlBand].toLowerCase() + '</span></td>' +
       '<td>' + _tlPill(cN(o), _tlN(o.per, 1), 'per bus a day') + '</td>' +
-      '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest single halt</span></td></tr>';
+      '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest route halt</span></td>' +
+      (hasLo ? '<td><b>' + _tlN(o.loH) + ' h</b><span class="tl-sub">' + _tlN(o.lo) +
+        ' waits between runs</span></td>' : '') + '</tr>';
     if (!open) return row;
-    return row + '<tr class="tl-sub-row"><td colspan="5">' + _tlVehHalts(V, o.b) + '</td></tr>';
+    return row + '<tr class="tl-sub-row"><td colspan="' + (hasLo ? 6 : 5) + '">' +
+      _tlVehHalts(V, o.b) + '</td></tr>';
   }).join('');
 
   var flat = (function () {
@@ -48581,8 +48589,15 @@ function _tlHaltCard(rows, lock) {
     '<span class="n">Tap a branch for its routes, then a route for its days.</span>' +
     '<span class="ex-switch">' + sw + '</span></div>' +
     '<div class="tl-cb flush"><table class="tl-t"><thead><tr>' +
-    '<th>Branch</th><th>Buses</th><th>Halts</th><th>Per bus a day</th><th>Longest</th>' +
+    '<th>Branch</th><th>Buses</th><th>Route halts</th><th>Per bus a day</th>' +
+    '<th>Longest route halt</th>' + (hasLo ? '<th>Between runs</th>' : '') +
     '</tr></thead><tbody>' + body + '</tbody></table></div>' + flat +
+    (hasLo ? '<p class="tl-note"><b>The wait at school is not a halt on the route.</b> A bus ' +
+      'parks between the morning and the afternoon run, and that wait is a stationary segment ' +
+      'like any other \u2014 it was being reported as the longest halt, hours long, on nearly every ' +
+      'day. A stop of ' + _tlN((_TLOG && _TLOG.layoverMin) || 45) + ' minutes or more is now ' +
+      'counted and timed in its own column instead. Nothing is lost: that standing time still ' +
+      'belongs to the duty day, which is what <b>Idle commitment</b> above measures.</p>' : '') +
     '<p class="tl-note"><b>Over 30 seconds means every halt in the log.</b> The export records ' +
     'whole minutes and nothing shorter — the shortest halt in the month is one minute — so no ' +
     'shorter stop exists to count. Use the longer bands to separate a set-down at a gate from a ' +
@@ -48597,6 +48612,7 @@ function _tlVehHalts(V, branch) {
   var list = Object.keys(V).filter(function (k) { return V[k].b === branch; })
     .map(function (k) { return V[k]; }).sort(_tlRouteSort);
   if (!list.length) return '<div class="tl-empty">No bus at this branch.</div>';
+  var hasLo = list.some(function (o) { return o.lo != null; });
   var cN = _tlRank(list, function (o) { return o.vd ? o.n / o.vd : 0; }, false);
   var body = list.map(function (o) {
     var open = (o.b + '|' + o.v) === _tlHV;
@@ -48608,12 +48624,16 @@ function _tlVehHalts(V, branch) {
       '<td><b>' + _tlEsc(o.v) + '</b><span class="tl-sub">' + _tlN(o.vd) + ' days run</span></td>' +
       '<td><b>' + _tlN(o.n) + '</b><span class="tl-sub">halts</span></td>' +
       '<td>' + _tlPill(cN(o), _tlN(o.vd ? o.n / o.vd : 0, 1), 'a day') + '</td>' +
-      '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest</span></td></tr>';
+      '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest route halt</span></td>' +
+      (hasLo ? '<td><b>' + _tlN(o.lot / 60) + ' h</b><span class="tl-sub">' + _tlN(o.lo) +
+        ' waits between runs</span></td>' : '') + '</tr>';
     if (!open) return row;
-    return row + '<tr class="tl-sub-row"><td colspan="5">' + _tlDayHalts(o) + '</td></tr>';
+    return row + '<tr class="tl-sub-row"><td colspan="' + (hasLo ? 6 : 5) + '">' +
+      _tlDayHalts(o) + '</td></tr>';
   }).join('');
   return '<table class="tl-t tl-t2"><thead><tr>' +
-    '<th>Route</th><th>Vehicle</th><th>Halts</th><th>Per day</th><th>Longest</th>' +
+    '<th>Route</th><th>Vehicle</th><th>Route halts</th><th>Per day</th>' +
+    '<th>Longest route halt</th>' + (hasLo ? '<th>Between runs</th>' : '') +
     '</tr></thead><tbody>' + body + '</tbody></table>';
 }
 
@@ -48632,13 +48652,16 @@ function _tlDayHalts(o) {
   };
   var mN = med(function (r) { return (r.sc && r.sc[_tlBand]) || 0; });
   var mX = med(function (r) { return r.sx || 0; });
+  var hasLo = days.some(function (r) { return r.lo != null; });
   var body = days.map(function (r) {
     var n = (r.sc && r.sc[_tlBand]) || 0, x = r.sx || 0;
     var hotN = mN >= 3 && n >= mN * 1.5 && n >= mN + 4;
     var hotX = mX >= 20 && x >= mX * 1.5 && x >= mX + 30;
     return '<tr><td><b>' + _tlEsc(_tlDay(r.d)) + '</b></td>' +
       '<td>' + _tlPill(hotN ? 'tl-warn' : 'tl-mid', _tlN(n), n === 1 ? 'halt' : 'halts') + '</td>' +
-      '<td>' + _tlPill(hotX ? 'tl-warn' : 'tl-mid', _tlDur(x), 'longest') + '</td>' +
+      '<td>' + _tlPill(hotX ? 'tl-warn' : 'tl-mid', _tlDur(x), 'longest route halt') + '</td>' +
+      (hasLo ? '<td><b>' + _tlDur(r.lot || 0) + '</b><span class="tl-sub">' +
+        ((r.lo || 0) === 1 ? '1 wait' : _tlN(r.lo || 0) + ' waits') + ' between runs</span></td>' : '') +
       '<td><b>' + _tlN(r.km, 1) + '</b><span class="tl-sub">km</span></td>' +
       '<td><b>' + _tlHm(r.mv) + '</b><span class="tl-sub">moving</span></td>' +
       '<td><b>' + _tlEsc(r.f || '–') + ' – ' + _tlEsc(r.l || '–') +
@@ -48649,8 +48672,10 @@ function _tlDayHalts(o) {
     ' — day by day. A day is marked only where it stands well clear of this bus’s own ' +
     'median of ' + _tlN(mN) + ' halts and ' + _tlDur(mX) + '.</div>' +
     '<table class="tl-t tl-t3"><thead><tr>' +
-    '<th>Day</th><th>Halts</th><th>Longest halt</th><th>Distance</th><th>Moving time</th>' +
-    '<th>Window (on duty)</th></tr></thead><tbody>' + body + '</tbody></table>';
+    '<th>Day</th><th>Route halts</th><th>Longest route halt</th>' +
+    (hasLo ? '<th>Between runs</th>' : '') +
+    '<th>Distance</th><th>Moving time</th><th>Window (on duty)</th>' +
+    '</tr></thead><tbody>' + body + '</tbody></table>';
 }
 
 /* open the Travel Logs view when the tab is opened straight into it */
