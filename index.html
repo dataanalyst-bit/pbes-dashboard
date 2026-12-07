@@ -8185,7 +8185,7 @@ function viewConfirmedAdmissions(season){
     window.__OV_A27={rows:A27.rows.map(function(r){
       return {Branch:r.b, Student:r.name||'–', Grade:r.cls||'–',
               Source:src(r.src), Stage:lab(r.st), Created:r.d||'–',
-              Counsellor:r.owner||'–', Phone:r.ph||'–'}; })};
+              Counsellor:_admCName(r), Phone:r.ph||'–'}; })};
     ovGroup('🎓 Confirmed admissions — AY '+A27.season,
       _ovNum(A27.total)+' admitted of '+_ovNum(A27.enq)+' enquiries · '+
         (A27.branches.length>1?'all branches':A27.branches[0])+
@@ -27197,13 +27197,116 @@ function _admFollowUps() {
   _admFuCache = { sig: sig, list: out };
   return out;
 }
+/* ══ COUNSELLOR HANDOVERS ══════════════════════════════════════════
+   A counsellor leaving does not take their season with them, and the export
+   does not help: when Vanaja took Gowdavalli over on 26 November 2026 the CRM
+   reassigned EVERY Gowdavalli row to her, admissions Varsha had already closed
+   included. Read as it stands, Varsha's season disappears and Vanaja is
+   credited with work done before she arrived.
+
+   WHAT COUNTS FOR WHOM. A closed lead belongs to whoever closed it, on the day
+   it closed. An open lead belongs to whoever is working it now:
+
+     admitted / lost / not interested, dated before 26 Nov  →  Varsha
+     admitted / lost / not interested, dated on or after    →  Vanaja
+     still open, whenever it was created                    →  Vanaja
+
+   THE DATE is _admWonDay(r) — the log's own stage-change day where the row has
+   one, then Stage Entered. Updated is deliberately not trusted on its own: a
+   bulk edit re-stamps it, and 88 of the 130 admitted rows carry the same
+   Updated of 10 November. Stage Entered is when the row reached the stage it
+   is at now, which on a closed row is the day it closed.
+
+   WHY A LOST LEAD IS DATED TOO rather than left with the open book. If only
+   admissions were dated back, every lead Varsha lost would count against
+   Vanaja, and Varsha's own book would be nothing but her admissions — a
+   flawless conversion rate on a book of winners. Dating every closed outcome
+   keeps both counsellors' numerator and denominator made of the same leads.
+   To credit admissions alone, set ADM_HANDOVER_CLOSED to { admitted: 1 }.
+
+   Add a row when the next handover happens; nothing else needs changing.
+   `to` is the name the export now shows, `before` is who actually did the
+   earlier work, `from` is the new counsellor's first day. */
+var ADM_HANDOVERS = [
+  { branch: 'Gowdavalli', to: 'Vanaja', before: 'Varsha Tumpally', from: '2026-11-26' }
+];
+var ADM_HANDOVER_CLOSED = { admitted: 1, lost: 1, not_interested: 1 };
+
+/* `to` is matched on the first name as well as the full one, because the
+   export is not consistent about surnames — "Vanaja" and "Vanaja <surname>"
+   are the same person. That shortcut is only safe because a handover is
+   scoped to one branch; `before` is written out in full exactly as the sheet
+   spells it, so the rows moved back land on the counsellor's existing row
+   instead of opening a second one beside it. */
+function _admNameEq(a, b) {
+  var A = String(a || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  var B = String(b || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!A || !B) return false;
+  if (A === B) return true;
+  return A.split(' ')[0] === B.split(' ')[0];
+}
+/* Who a row actually belongs to, or '' when no handover applies — the caller
+   then keeps whatever the export wrote. */
+function _admHandover(r) {
+  if (!r) return '';
+  for (var i = 0; i < ADM_HANDOVERS.length; i++) {
+    var H = ADM_HANDOVERS[i];
+    if (H.branch && r.b !== H.branch) continue;
+    if (!_admNameEq(r.owner, H.to)) continue;
+    if (!ADM_HANDOVER_CLOSED[r.st]) return '';     // still open: the new counsellor's
+    var day = _admWonDay(r);
+    return (day && day < H.from) ? H.before : '';
+  }
+  return '';
+}
+/* How many rows a handover moved, for the note under the ranking table. */
+function _admHandoverCount(rows) {
+  var out = {};
+  (rows || []).forEach(function (r) {
+    var b = _admHandover(r);
+    if (b) out[b] = (out[b] || 0) + 1;
+  });
+  return out;
+}
 /* a counsellor's name, normalised only for case and spacing: two spellings of
-   one person would otherwise be two rows */
+   one person would otherwise be two rows. Every panel on this tab reads the
+   counsellor through here, so the handover above is applied once. */
 function _admCName(r) {
-  var v = String((r && r.owner) || '').trim();
+  var v = _admHandover(r) || String((r && r.owner) || '').trim();
   if (!v) return '(not assigned)';
   return v.replace(/\s+/g, ' ');
 }
+
+/* ══ WHO IS ON THE BOOK, AND WHEN ════════════════════════════════════
+   Open the dashboard, press F12, and run:   admCounsellors('Gowdavalli')
+   (or admCounsellors() for every branch).
+
+   It prints each counsellor exactly as the export spells them, how many rows
+   they hold, how many of those are closed, and the first and last day their
+   work is dated — which is what a handover row has to be written from. Names
+   typed from memory are how a handover silently never fires. */
+window.admCounsellors = function (branch) {
+  var R = (typeof _admRaw !== 'undefined') ? _admRaw : null;
+  if (!R || !R.enq) { console.log('The admissions feed has not loaded yet.'); return; }
+  var by = {};
+  R.enq.forEach(function (r) {
+    if (branch && r.b !== branch) return;
+    var raw = String(r.owner || '').trim() || '(not assigned)';
+    var o = by[r.b + ' · ' + raw] || (by[r.b + ' · ' + raw] =
+      { branch: r.b, 'as written': raw, rows: 0, closed: 0, admitted: 0,
+        from: '', to: '', 'counts as': '' });
+    o.rows++;
+    if (ADM_HANDOVER_CLOSED[r.st]) o.closed++;
+    if (r.st === 'admitted') o.admitted++;
+    var d = _admWonDay(r);
+    if (d) { if (!o.from || d < o.from) o.from = d; if (d > o.to) o.to = d; }
+    var now = _admCName(r);
+    if (o['counts as'].indexOf(now) < 0) o['counts as'] += (o['counts as'] ? ' + ' : '') + now;
+  });
+  var list = Object.keys(by).sort().map(function (k) { return by[k]; });
+  if (console.table) console.table(list); else console.log(list);
+  return list;
+};
 function _admCKey(n) { return String(n).toLowerCase(); }
 
 function _admDay(d) {
@@ -27345,7 +27448,7 @@ function admOpenTrend() {
 function _admWalkRank() {
   var el = document.getElementById('adm-wrank'); if (!el) return;
   var S = _admSet();
-  var named = S.rows.filter(function (r) { return String(r.owner || '').trim(); });
+  var named = S.rows.filter(function (r) { return _admCName(r) !== '(not assigned)'; });
   if (!named.length) {
     el.innerHTML = '<div class="au-empty">No lead in this scope names a counsellor.</div>'; return;
   }
@@ -27655,6 +27758,22 @@ function _admWalkRank() {
     side(none, 'No walk-in at all',
          'holding only digital leads, so there is no walk-in rate to rank',
          function (o) { return _admN(o.all.length) + ' digital'; }) + '</div>';
+  /* Say so when a handover moved rows, rather than leaving somebody to wonder
+     why a counsellor who has left is still on the table. */
+  var moved = _admHandoverCount(S.rows);
+  var mk = Object.keys(moved);
+  if (mk.length) {
+    h += '<div class="au-note"><b>Counsellor handover applied.</b> ' +
+      mk.map(function (nm) {
+        var H = null;
+        for (var i = 0; i < ADM_HANDOVERS.length; i++) if (ADM_HANDOVERS[i].before === nm) H = ADM_HANDOVERS[i];
+        return _admN(moved[nm]) + ' closed lead' + (moved[nm] === 1 ? '' : 's') +
+          ' at ' + _admEsc(H ? H.branch : '') + ' that the export now names ' +
+          _admEsc(H ? H.to : '') + ' on closed before ' + _admEsc(H ? H.from : '') +
+          ', so they count for <b>' + _admEsc(nm) + '</b>, who did that work.';
+      }).join(' ') +
+      ' Leads still open count for whoever is working them now.</div>';
+  }
   el.innerHTML = h;
 }
 function admOpenWRank(id) {
@@ -30399,7 +30518,7 @@ function admOpenUns(b) {
       line('Stage', _admEsc(typeof _admStageLab === 'function' ? _admStageLab(r.st) : r.st) + (r.sub ? ' · ' + _admEsc(r.sub) : '')) +
       (r.lost ? line('Lost reason', _admEsc(r.lost)) : '') +
       line('Source', _admEsc(r.src || '–') + ' · ' + _admEsc(r.ch || '')) +
-      line('Counsellor', _admEsc(r.owner || '(not assigned)')) +
+      line('Counsellor', _admEsc(_admCName(r))) +
       line('Enquired', _admEsc(r.d ? _admDate(String(r.d).slice(0, 10)) : '–') +
         ' · last worked ' + _admEsc(_admWorkedOn(r) ? _admDate(_admWorkedOn(r)) : 'never')) +
       '</tbody></table></div>' +
@@ -30421,7 +30540,7 @@ function admOpenUns(b) {
     modalAllRows = list.map(function (r, i) {
       return { Rank: i + 1, Branch: r.b, Id: r.id, Student: r.name, Class: r.cls, Parent: r.parent, Phone: r.ph,
         Why: r.__uns.hit.map(labOf).join(' + '), Stage: r.st, Sub: r.sub || '', Lost: r.lost || '',
-        Owner: r.owner || '', Enquired: r.d || '', Last: r.__uns.last || '', Waiting: r.__uns.waited == null ? '' : r.__uns.waited }; });
+        Owner: _admCName(r), Enquired: r.d || '', Last: r.__uns.last || '', Waiting: r.__uns.waited == null ? '' : r.__uns.waited }; });
     window._modalColumns = [{ key: 'Rank', label: 'Rank' }, { key: 'Branch', label: 'Branch' }, { key: 'Id', label: 'Enquiry ID' },
       { key: 'Student', label: 'Student' }, { key: 'Class', label: 'Class' }, { key: 'Parent', label: 'Parent' },
       { key: 'Phone', label: 'Phone' }, { key: 'Why', label: 'Why counted' }, { key: 'Stage', label: 'Stage' },
@@ -32152,7 +32271,7 @@ function _admCompare() {
              who: (function () {
                var m = {};
                mine.forEach(function (r) {
-                 var c = String(r.owner || '').trim() || '(not assigned)';
+                 var c = _admCName(r);
                  var o = m[c] || (m[c] = { c: c, wL: [], wA: [], dL: [], dLost: [], dA: [], n: [], won: [] });
                  if (inWin(r.d)) { o.n.push(r); (_admIsWalk(r) ? o.wL : o.dL).push(r);
                    if (!_admIsWalk(r) && r.st === 'lost') o.dLost.push(r); }
@@ -32815,7 +32934,7 @@ function _admTrend() {
       seasonA++;
       seasonAByBranch[r.b] = (seasonAByBranch[r.b] || 0) + 1;
     }
-    var c = String(r.owner || '').trim() || '(not assigned)';
+    var c = _admCName(r);
     var cre = String(r.d || '').slice(0, 10);
     var won = _admIsWon(r) ? _admWonDay(r) : '';
     /* every counsellor the branch has, whether or not they show in the
@@ -33166,7 +33285,7 @@ function _admPlanPanel() {
        many were placed that way. */
     if (!isL && (!ym || MM.indexOf(ym) < 0)) { ym = thisYm; offPlan++; }
     if (!ym) return;
-    var c = String(r.owner || '').trim() || '(not assigned)';
+    var c = _admCName(r);
     (who[r.b] || (who[r.b] = {}))[c] = 1;
     got[r.b + '|' + ym] = (got[r.b + '|' + ym] || 0) + 1;
     got[r.b + SEPC + c + '|' + ym] = (got[r.b + SEPC + c + '|' + ym] || 0) + 1;
@@ -33176,7 +33295,7 @@ function _admPlanPanel() {
   });
   /* a counsellor with nothing this season still gets a row of dashes */
   S.rows.forEach(function (r) {
-    var c = String(r.owner || '').trim() || '(not assigned)';
+    var c = _admCName(r);
     (who[r.b] || (who[r.b] = {}))[c] = 1;
   });
   window._PLAN_BAG = bag;
