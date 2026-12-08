@@ -5270,6 +5270,26 @@ tr.tl-sub-row table{margin:0}
 #pane-audit .au-hbar .au-htitle p,
 #pane-audit .au-month-note{display:none!important}
 </style>
+<style>
+/* ── BRANCH SCORECARD · navy, gold and teal (8 December 2026) ──
+   Colour only. The three header bands are the ones the table already drew;
+   this restates them in the requested palette. */
+#pane-audit #au-score thead th{
+  background:linear-gradient(180deg,#24496F,#17304E)!important;color:#EAF2FA!important;
+  border-bottom:1px solid #0E2238!important;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+#pane-audit #au-score thead th.au-gh-count{
+  background:linear-gradient(180deg,#C9A227,#A8841A)!important;color:#fff!important;
+  border-bottom-color:#8C6D12!important}
+#pane-audit #au-score thead th.au-gh-month{
+  background:linear-gradient(180deg,#0F8A99,#0A6B79)!important;color:#fff!important;
+  border-bottom-color:#085B66!important}
+#pane-audit #au-score tbody td:first-child{color:#17304E}
+[data-theme="dark"] #pane-audit #au-score tbody td:first-child{color:#CFE2F7}
+#pane-audit #au-score td[style*="#FEF3C7"]{background:#FCF4DC!important}
+[data-theme="dark"] #pane-audit #au-score td[style*="#FEF3C7"]{background:#23304A!important}
+#pane-audit #au-score tbody tr:hover td{background:#EEF5FC}
+[data-theme="dark"] #pane-audit #au-score tbody tr:hover td{background:#14263D}
+</style>
 </head>
 <body>
 <header class="hdr">
@@ -7274,7 +7294,7 @@ tr.tl-sub-row table{margin:0}
       <div class="au-kpis" id="au-kpis"></div>
 
       <div class="au-sec">
-        <h3>Branch scorecard</h3>
+        <h3>📊 Branch Scorecard</h3>
         <div class="sub">Compliance is <b>(Yes + ½ × In Progress) ÷ (Yes + No + In Progress)</b> across the five stage
           columns — the same formula as the sheet's own <b>Score %</b> column, applied once to the pooled counts.
           In Progress earns half credit: started but not finished is neither a pass nor the same as never having
@@ -23219,15 +23239,17 @@ window.AUDIT = (function () {
     $('au-score').innerHTML =
       '<div style="overflow-x:auto"><table class="au-tbl brfz"><thead>' +
       '<tr><th rowspan="2">Branch</th><th class="n" rowspan="2">Compliance</th><th rowspan="2"></th><th class="n" rowspan="2">Change</th>' +
-      (focus ? '<th class="au-gh-count" colspan="5" style="text-align:center;' + HLH + '">' + esc(A.monthShort(focus)) +
+      (focus ? '<th class="au-gh-count" colspan="6" style="text-align:center;' + HLH + '">' + esc(A.monthShort(focus)) +
         (VIEW.month ? ' \u00b7 selected' : String(focus).toLowerCase().indexOf(nowName.toLowerCase()) === 0 ? ' \u00b7 current month' : ' \u00b7 latest audit') + ' \u2014 counts</th>' : '') +
-      '<th class="au-gh-month" colspan="' + D.months.length + '" style="text-align:center">Score by month \u00b7 newest first</th>' +
+      '<th class="au-gh-month" colspan="' + (focus ? D.months.length - 1 : D.months.length) +
+        '" style="text-align:center">Score by month \u00b7 newest first</th>' +
       '<th class="n" rowspan="2">Best</th><th class="n" rowspan="2">Weakest</th></tr><tr>' +
       (focus ? ['Yes', 'No', 'In progress', 'NA / NR', 'Items scored'].map(function (h) {
         return '<th class="n au-gh-count" style="' + HLH + '">' + h + '</th>'; }).join('') : '') +
       order.map(function (i) {
         var m = D.months[i];
-        return '<th class="n" style="' + (m === focus ? HLH : '') + '">' + esc(A.monthShort(m)) + '</th>'; }).join('') +
+        return '<th class="n' + (m === focus ? ' au-gh-count' : '') + '" style="' +
+          (m === focus ? HLH : '') + '">' + esc(A.monthShort(m)) + '</th>'; }).join('') +
       '</tr></thead><tbody>' +
       rows.map(function (r) {
         var c = cnt(r.b);
@@ -45460,6 +45482,8 @@ window.renderCivilTab = function (raw) {
   0 14px 32px -14px rgba(11,93,51,.3)}
 #pane-audit table.aw-t td:nth-child(4){text-align:center}
 #pane-audit table.aw-t th:nth-child(4){text-align:center}
+
+
 </style>
 <script>
 (function(){
