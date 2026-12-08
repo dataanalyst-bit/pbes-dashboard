@@ -5047,8 +5047,18 @@ tr.tl-sub-row table{margin:0}
 #pane-audit .au-sec .sub{font-size:12px;color:var(--au-ink2);line-height:1.6;font-weight:500}
 
 /* ── scorecard ──────────────────────────────────────────────────────────── */
-#pane-audit #au-score table.au-tbl{border-collapse:separate;border-spacing:0;border-radius:12px;
-  overflow:hidden;border:1px solid var(--au-line)}
+/* ── 8 Dec: border-collapse must stay COLLAPSE here ──
+   Setting it to separate switched on the sticky header that table.hdfz adds,
+   which had never engaged on this table. The heading then pinned itself
+   part-way down and sat over the rows, leaving a gap where it used to be.
+   The rounded frame is drawn on the corner cells instead, which works with
+   collapsed borders and leaves the header where it has always been. */
+#pane-audit #au-score table.au-tbl{border-collapse:collapse;border:1px solid var(--au-line)}
+#pane-audit #au-score thead tr:first-child th:first-child{border-top-left-radius:12px}
+#pane-audit #au-score thead tr:first-child th:last-child{border-top-right-radius:12px}
+#pane-audit #au-score tbody tr:last-child td:first-child{border-bottom-left-radius:12px}
+#pane-audit #au-score tbody tr:last-child td:last-child{border-bottom-right-radius:12px}
+#pane-audit #au-score thead th{position:static!important}
 #pane-audit #au-score thead th{background:linear-gradient(180deg,#EFEAF8,#E4DCF3);color:#4A3A72;
   font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
   border-bottom:1px solid var(--au-line);padding:11px 12px}
@@ -5103,6 +5113,10 @@ tr.tl-sub-row table{margin:0}
   padding:8px 15px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 #pane-audit .au-hbar .vt-toggle button.on{background:var(--au-gold);color:#2A1B00}
 #pane-audit table.auhm{border-collapse:separate;border-spacing:3px}
+/* separate borders are what give the heatmap its gapped tiles, but they also
+   wake the sticky heading that table.hdfz adds and that collapsed borders had
+   always left inert. Hold it where it was. */
+#pane-audit table.auhm thead th{position:static!important}
 #pane-audit table.auhm thead th{background:linear-gradient(180deg,#1B4780,#133A6B);color:#fff;
   font-size:10.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;padding:11px 10px;
   border-radius:7px;text-align:center;border:0}
