@@ -2535,7 +2535,7 @@ const ROLE_TABS = {
   auditor:           null,   // Academic Auditor — every tab, every branch
   /* 28 Sep 2026: Consolidated Glance added to every role. management and
      auditor already see every tab; principal already had it. */
-  admin_manager:     ['glance','admin','vigilance','civil','purchase','transport','it','naa','bio','pt1','adm27'],
+  admin_manager:     ['glance','admin','vigilance','civil','purchase','transport','it','naa','bio','pt1','adm27','monitor'],
   vigilance_officer: ['glance','admin','vigilance','civil','naa'],
   // ── branch roles ──
   hr:                ['glance','hr','observations','naa','bio'],
@@ -4877,6 +4877,268 @@ tr.tl-sub-row table{margin:0}
   #pane-transport .tl-bcards{padding:12px}
 }
 </style>
+<style>
+/* ════════ SYSTEM MONITOR ════════
+   Flat, with depth. The content is status and numbers, so nothing here
+   rotates or tilts: the depth is shadow and layering only, which is what
+   makes a card feel solid without making a figure harder to read. */
+#pane-monitor .dg-hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+#pane-monitor .dg-chip{display:inline-flex;align-items:center;gap:6px;background:var(--pl);
+  border:1px solid var(--bor);border-radius:999px;padding:4px 11px;font-size:11.5px;
+  font-weight:700;color:var(--tx)}
+#pane-monitor .dg-btn{margin-left:auto;background:var(--p);color:#fff;border:0;border-radius:9px;
+  padding:8px 16px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer;
+  box-shadow:0 4px 12px rgba(30,79,216,.3);transition:transform .12s,box-shadow .12s}
+#pane-monitor .dg-btn:hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(30,79,216,.38)}
+#pane-monitor .dg-k{display:grid;gap:13px;grid-template-columns:repeat(auto-fit,minmax(186px,1fr));
+  margin-bottom:18px}
+#pane-monitor .dg-kc{background:var(--sur);border:1px solid var(--bor);border-radius:15px;
+  padding:15px 17px 16px;position:relative;overflow:hidden;
+  box-shadow:0 1px 2px rgba(15,23,42,.05),0 8px 20px -6px rgba(15,23,42,.14);
+  transition:transform .13s,box-shadow .13s}
+#pane-monitor .dg-kc:hover{transform:translateY(-2px);
+  box-shadow:0 2px 4px rgba(15,23,42,.06),0 16px 30px -8px rgba(15,23,42,.2)}
+#pane-monitor .dg-kc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--p)}
+#pane-monitor .dg-kc.ok::before{background:var(--g)}
+#pane-monitor .dg-kc.warn::before{background:var(--a)}
+#pane-monitor .dg-kc.bad::before{background:var(--r)}
+#pane-monitor .dg-kc .l{font-size:10px;font-weight:800;color:var(--txm);text-transform:uppercase;
+  letter-spacing:.6px}
+#pane-monitor .dg-kc .v{font-family:'Plus Jakarta Sans',sans-serif;font-size:26px;font-weight:800;
+  color:var(--tx);line-height:1.05;margin:7px 0 4px;letter-spacing:-.6px}
+#pane-monitor .dg-kc .s{font-size:11.5px;font-weight:600;color:var(--txm);line-height:1.45}
+#pane-monitor .dg-card{background:var(--sur);border:1px solid var(--bor);border-radius:15px;
+  margin-bottom:16px;overflow:hidden;
+  box-shadow:0 1px 2px rgba(15,23,42,.05),0 10px 24px -8px rgba(15,23,42,.14)}
+#pane-monitor .dg-ch{padding:13px 18px;border-bottom:1px solid var(--bor);background:var(--pl);
+  display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#pane-monitor .dg-ch h3{margin:0;font-size:14.5px;font-weight:800;color:var(--tx)}
+#pane-monitor .dg-ch .n{font-size:12px;font-weight:600;color:var(--txm);flex:1 1 240px;line-height:1.5}
+#pane-monitor .dg-cb{padding:15px 18px}
+#pane-monitor .dg-cb.flush{padding:0}
+#pane-monitor table.dg-t{width:100%;border-collapse:collapse;font-size:13px}
+#pane-monitor table.dg-t th{padding:10px 14px;text-align:right;font-size:10px;font-weight:800;
+  color:var(--txm);text-transform:uppercase;letter-spacing:.5px;border-bottom:1.5px solid var(--bor);
+  white-space:nowrap}
+#pane-monitor table.dg-t th:first-child,#pane-monitor table.dg-t td:first-child{text-align:left}
+#pane-monitor table.dg-t td{padding:11px 14px;text-align:right;border-bottom:1px solid var(--bor);
+  color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums;line-height:1.35}
+#pane-monitor table.dg-t td b{font-weight:800;font-size:14px}
+#pane-monitor table.dg-t tbody tr:hover td{background:var(--pl)}
+#pane-monitor .dg-sub{display:block;font-size:11px;font-weight:600;color:var(--txm);margin-top:3px}
+#pane-monitor .dg-none{color:var(--txl);font-weight:600}
+#pane-monitor .dg-pill{display:inline-block;padding:3px 11px;border-radius:7px;font-size:12.5px;
+  font-weight:800}
+#pane-monitor .dg-pill.ok{background:var(--gl);color:var(--g)}
+#pane-monitor .dg-pill.warn{background:var(--al);color:var(--a)}
+#pane-monitor .dg-pill.bad{background:var(--rl);color:var(--r)}
+#pane-monitor .dg-pill.info{background:var(--pl);color:var(--p)}
+#pane-monitor .dg-note{font-size:12px;font-weight:500;line-height:1.65;color:var(--txm);
+  padding:12px 18px 15px;margin:0;border-top:1px solid var(--bor)}
+#pane-monitor .dg-note b{color:var(--tx);font-weight:800}
+#pane-monitor .dg-note.bad{background:var(--rl);color:var(--r);border-top-color:var(--r)}
+#pane-monitor .dg-note.bad b{color:var(--r)}
+#pane-monitor .dg-rots{display:flex;gap:7px;flex-wrap:wrap}
+#pane-monitor .dg-rot{display:inline-block;padding:4px 11px;border-radius:7px;background:var(--bg);
+  border:1px solid var(--bor);font-size:11.5px;font-weight:700;color:var(--txm)}
+#pane-monitor .dg-rot.next{background:var(--p);border-color:var(--p);color:#fff;
+  box-shadow:0 3px 9px rgba(30,79,216,.3)}
+#pane-monitor .dg-kv{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;
+  padding:7px 0;border-bottom:1px solid var(--bor);font-size:12.5px}
+#pane-monitor .dg-kv:last-child{border-bottom:0}
+#pane-monitor .dg-kv>span:first-child{color:var(--txm);font-weight:600;min-width:150px}
+#pane-monitor .dg-kv b{font-weight:800;color:var(--tx)}
+#pane-monitor .dg-miss{background:var(--rl);border:1px solid var(--r);border-radius:11px;
+  padding:11px 14px;margin-bottom:12px}
+#pane-monitor .dg-miss>b{color:var(--r);font-size:12.5px;font-weight:800;display:block;margin-bottom:5px}
+#pane-monitor .dg-miss .dg-kv{border-bottom-color:rgba(185,28,28,.2)}
+#pane-monitor .dg-url{font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all;
+  font-weight:600}
+#pane-monitor .dg-empty{padding:34px 18px;text-align:center;font-size:13.5px;font-weight:600;
+  color:var(--txm)}
+@media (max-width:760px){
+  #pane-monitor .dg-cb{padding:12px}
+  #pane-monitor table.dg-t th,#pane-monitor table.dg-t td{padding:9px 10px;font-size:12px}
+  #pane-monitor .dg-kv>span:first-child{min-width:0;flex:1 1 100%}
+}
+</style>
+<style>
+/* ══════════════════════════════════════════════════════════════════════════
+   SCHOOL AUDIT  ·  theme pass (8 December 2026)
+   Colour, type and chrome only. Every figure, every denominator and every
+   drill-down is the code that was already here — nothing in this block can
+   change a number, because nothing in it is read by the maths.
+   ══════════════════════════════════════════════════════════════════════════ */
+#pane-audit{--au-ink:#15386B;--au-ink2:#3C6499;--au-line:#CFE2F3;
+  --au-blue:#1D6FC9;--au-green:#16A34A;--au-amber:#E08A1E;--au-red:#D64545;
+  --au-purple:#7C4DD6;--au-teal:#0E9B92;--au-navy:#133A6B;--au-gold:#F2A93B}
+[data-theme="dark"] #pane-audit{--au-ink:#DCE9F8;--au-ink2:#9FBCDE;--au-line:#2A4166;
+  --au-blue:#5FA3E8;--au-green:#3DD68C;--au-amber:#F0A94B;--au-red:#F07676;
+  --au-purple:#A98BEE;--au-teal:#3FBDB4;--au-navy:#1B3A6B;--au-gold:#F2A93B}
+/* the scorecard marks its focus month with an inline cream fill; on a dark
+   page that reads as mud, so the same highlight is restated in dark ink */
+[data-theme="dark"] #pane-audit #au-score td[style*="#FEF3C7"],
+[data-theme="dark"] #pane-audit #au-score th[style*="#FEF3C7"]{background:#23304A!important}
+
+/* ── banner ─────────────────────────────────────────────────────────────── */
+#pane-audit .au-head{position:relative;overflow:hidden;border-radius:18px;
+  padding:20px 24px;margin-bottom:18px;border:1px solid var(--au-line);
+  background:linear-gradient(118deg,#EAF4FD 0%,#DCEDFB 46%,#CFE6F9 100%);
+  display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
+[data-theme="dark"] #pane-audit .au-head{background:linear-gradient(118deg,#12263F,#0E1E33)}
+#pane-audit .au-head::after{content:'';position:absolute;right:-60px;top:-70px;width:420px;height:300px;
+  border-radius:50%;background:radial-gradient(circle at 30% 40%,rgba(255,255,255,.75),transparent 62%);
+  pointer-events:none}
+[data-theme="dark"] #pane-audit .au-head::after{background:radial-gradient(circle at 30% 40%,rgba(120,180,255,.1),transparent 62%)}
+#pane-audit .au-head>*{position:relative;z-index:1}
+#pane-audit .au-crest{width:52px;height:52px;flex:none;border-radius:14px;background:#fff;
+  display:grid;place-items:center;font-size:26px;box-shadow:0 4px 14px rgba(21,56,107,.16)}
+[data-theme="dark"] #pane-audit .au-crest{background:#1B3355}
+#pane-audit .au-head h2{font-size:27px!important;font-weight:800!important;color:var(--au-ink);
+  letter-spacing:-.6px;line-height:1.1}
+#pane-audit #au-meta{font-size:13px;color:var(--au-ink2);font-weight:600}
+#pane-audit .au-ctl{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#pane-audit .scope-chip,#pane-audit .exm-status{background:#fff;border:1px solid var(--au-line);
+  border-radius:999px;padding:7px 15px;font-size:12.5px;font-weight:700;color:var(--au-ink);
+  box-shadow:0 2px 8px rgba(21,56,107,.08)}
+[data-theme="dark"] #pane-audit .scope-chip,[data-theme="dark"] #pane-audit .exm-status{background:#1B3355}
+
+/* ── KPI row ────────────────────────────────────────────────────────────── */
+#pane-audit .au-kpis{gap:14px;grid-template-columns:repeat(6,minmax(0,1fr))}
+@media(max-width:1500px){#pane-audit .au-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){#pane-audit .au-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#pane-audit .exm-status:empty{display:none}
+#pane-audit .au-kpi{position:relative;overflow:hidden;text-align:left;border-radius:16px;
+  padding:16px 18px 17px;border:1px solid var(--au-line);background:var(--k-bg,#F2F7FD);
+  cursor:pointer;transition:transform .13s,box-shadow .13s;
+  box-shadow:0 1px 2px rgba(21,56,107,.05),0 10px 22px -10px rgba(21,56,107,.2)}
+#pane-audit .au-kpi:hover{transform:translateY(-2px);
+  box-shadow:0 2px 4px rgba(21,56,107,.07),0 18px 34px -12px rgba(21,56,107,.28)}
+#pane-audit .au-kpi::after{content:'';position:absolute;right:-42px;bottom:-56px;width:150px;height:120px;
+  border-radius:50%;background:rgba(255,255,255,.5);pointer-events:none}
+[data-theme="dark"] #pane-audit .au-kpi::after{background:rgba(255,255,255,.04)}
+#pane-audit .au-kpi>*{position:relative;z-index:1}
+#pane-audit .au-kpi .au-ic{width:40px;height:40px;border-radius:12px;background:#fff;display:grid;
+  place-items:center;font-size:20px;margin-bottom:11px;box-shadow:0 2px 8px rgba(21,56,107,.12)}
+[data-theme="dark"] #pane-audit .au-kpi .au-ic{background:rgba(255,255,255,.1)}
+#pane-audit .au-kpi .v{font-size:32px!important;font-weight:800!important;letter-spacing:-1px;
+  line-height:1;margin:0 0 5px}
+#pane-audit .au-kpi .k{font-size:10.5px!important;font-weight:800!important;letter-spacing:.7px;
+  text-transform:uppercase;color:var(--au-ink2)!important;margin-bottom:7px}
+#pane-audit .au-kpi .d{font-size:11.5px!important;font-weight:500!important;line-height:1.5;
+  color:var(--au-ink2)!important}
+#pane-audit .au-kpi .au-ic{color:var(--k-fg,#1D6FC9)}
+#pane-audit .au-kpi.t-green {--k-bg:#E7F7EF} #pane-audit .au-kpi.t-green  .au-ic{color:var(--au-green)}
+#pane-audit .au-kpi.t-blue  {--k-bg:#E6F1FC} #pane-audit .au-kpi.t-blue   .au-ic{color:var(--au-blue)}
+#pane-audit .au-kpi.t-purple{--k-bg:#F0EAFB} #pane-audit .au-kpi.t-purple .au-ic{color:var(--au-purple)}
+#pane-audit .au-kpi.t-orange{--k-bg:#FDF0E2} #pane-audit .au-kpi.t-orange .au-ic{color:var(--au-amber)}
+#pane-audit .au-kpi.t-teal  {--k-bg:#E3F6F4} #pane-audit .au-kpi.t-teal   .au-ic{color:var(--au-teal)}
+[data-theme="dark"] #pane-audit .au-kpi.t-green {--k-bg:#102B20}
+[data-theme="dark"] #pane-audit .au-kpi.t-blue  {--k-bg:#102339}
+[data-theme="dark"] #pane-audit .au-kpi.t-purple{--k-bg:#1D1733}
+[data-theme="dark"] #pane-audit .au-kpi.t-orange{--k-bg:#2E2111}
+[data-theme="dark"] #pane-audit .au-kpi.t-teal  {--k-bg:#0D2A28}
+
+/* ── sections ───────────────────────────────────────────────────────────── */
+#pane-audit .au-sec{background:var(--sur);border:1px solid var(--au-line);border-radius:16px;
+  padding:18px 20px 20px;box-shadow:0 1px 2px rgba(21,56,107,.05),0 10px 24px -12px rgba(21,56,107,.18)}
+#pane-audit .au-sec>h3{font-size:17px;font-weight:800;color:var(--au-ink);display:flex;
+  align-items:center;gap:9px;margin:0 0 4px}
+#pane-audit .au-sec .sub{font-size:12px;color:var(--au-ink2);line-height:1.6;font-weight:500}
+
+/* ── scorecard ──────────────────────────────────────────────────────────── */
+#pane-audit #au-score table.au-tbl{border-collapse:separate;border-spacing:0;border-radius:12px;
+  overflow:hidden;border:1px solid var(--au-line)}
+#pane-audit #au-score thead th{background:linear-gradient(180deg,#EFEAF8,#E4DCF3);color:#4A3A72;
+  font-size:10.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
+  border-bottom:1px solid var(--au-line);padding:11px 12px}
+[data-theme="dark"] #pane-audit #au-score thead th{background:linear-gradient(180deg,#241D3A,#1C1730);color:#C9B9EC}
+#pane-audit #au-score thead th.au-gh-count{background:linear-gradient(180deg,#F7A83A,#EC9513)!important;
+  color:#fff!important;text-shadow:0 1px 1px rgba(0,0,0,.18)}
+#pane-audit #au-score thead th.au-gh-month{background:linear-gradient(180deg,#5399DE,#3B7FC4)!important;
+  color:#fff!important;text-shadow:0 1px 1px rgba(0,0,0,.18)}
+#pane-audit #au-score tbody td{padding:11px 12px;font-size:13px;font-weight:600;
+  border-bottom:1px solid var(--au-line)}
+#pane-audit #au-score tbody tr:hover td{background:#F4F9FE}
+[data-theme="dark"] #pane-audit #au-score tbody tr:hover td{background:#14263D}
+#pane-audit #au-score tbody td:first-child{font-weight:800;color:var(--au-ink)}
+#pane-audit .au-bar{height:11px;border-radius:999px;background:#E3EDF7;overflow:visible;position:relative}
+[data-theme="dark"] #pane-audit .au-bar{background:#1E3454}
+#pane-audit .au-bar i{display:block;height:100%;border-radius:999px;
+  box-shadow:inset 0 -1px 0 rgba(0,0,0,.08)}
+#pane-audit .au-bar .tgt{position:absolute;top:-2px;bottom:-2px;width:2px;background:#9FB6CE;border-radius:2px}
+
+/* ── trend ──────────────────────────────────────────────────────────────── */
+#pane-audit .au-sec:has(#au-trend)>h3,#pane-audit .au-sec:has(#au-trend)>.sub{display:none}
+#pane-audit .au-trendhd{margin:0 0 4px;font-size:19px;font-weight:800;color:var(--au-ink);letter-spacing:-.4px}
+#pane-audit .au-trendsub{margin:0 0 14px;font-size:12.5px;font-weight:600;color:var(--au-ink2)}
+#pane-audit .au-trendwrap{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+#pane-audit .au-trendwrap svg{flex:1 1 440px;min-width:0}
+#pane-audit .au-tlgd{flex:0 0 164px;display:flex;flex-direction:column;gap:9px;padding-top:8px}
+#pane-audit .au-tlgd .r{display:flex;align-items:center;gap:9px}
+#pane-audit .au-tlgd .p{min-width:46px;text-align:center;border-radius:9px;padding:5px 8px;
+  font-size:12.5px;font-weight:800;color:#fff;box-shadow:0 3px 9px rgba(21,56,107,.18)}
+#pane-audit .au-tlgd .nm{font-size:12.5px;font-weight:700;color:var(--au-ink)}
+@media(max-width:820px){#pane-audit .au-tlgd{flex:1 1 100%;flex-direction:row;flex-wrap:wrap;padding-top:0}}
+
+/* ── heatmap ────────────────────────────────────────────────────────────── */
+#pane-audit .au-hbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:-18px -20px 16px;
+  padding:15px 20px;background:linear-gradient(100deg,#164277 0%,#113862 55%,#0D2B4D 100%);
+  border-radius:16px 16px 0 0;border-bottom:3px solid var(--au-gold)}
+#pane-audit .au-hbar .au-crest2{width:42px;height:42px;flex:none;border-radius:11px;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.26);display:grid;
+  place-items:center;font-size:21px}
+#pane-audit .au-hbar .au-brand{font-size:12px;font-weight:800;color:#fff;line-height:1.25;
+  letter-spacing:.4px;text-transform:uppercase}
+#pane-audit .au-hbar .au-brand small{display:block;font-size:10px;font-weight:600;
+  color:rgba(255,255,255,.62);text-transform:none;letter-spacing:0}
+#pane-audit .au-hbar .au-htitle{flex:1 1 260px;min-width:0}
+#pane-audit .au-hbar .au-htitle h3{margin:0;font-size:20px;font-weight:800;color:#fff;letter-spacing:-.4px}
+#pane-audit .au-hbar .au-htitle h3 em{font-style:normal;color:var(--au-gold)}
+#pane-audit .au-hbar .au-htitle p{margin:3px 0 0;font-size:11.5px;font-weight:500;
+  color:rgba(255,255,255,.72);line-height:1.5}
+#pane-audit .au-hbar .vt-toggle{margin-left:auto;flex:none;background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.22);border-radius:10px;overflow:hidden;display:flex}
+#pane-audit .au-hbar .vt-toggle button{background:transparent;border:0;color:rgba(255,255,255,.8);
+  padding:8px 15px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+#pane-audit .au-hbar .vt-toggle button.on{background:var(--au-gold);color:#2A1B00}
+#pane-audit table.auhm{border-collapse:separate;border-spacing:3px}
+#pane-audit table.auhm thead th{background:linear-gradient(180deg,#1B4780,#133A6B);color:#fff;
+  font-size:10.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;padding:11px 10px;
+  border-radius:7px;text-align:center;border:0}
+#pane-audit table.auhm thead th.nm{text-align:left}
+#pane-audit table.auhm td.nm{font-size:12.5px;font-weight:700;color:var(--au-ink);
+  background:var(--sur);border-radius:7px;padding:9px 11px}
+#pane-audit table.auhm td.nm.sub{font-weight:500;color:var(--au-ink2);font-size:11.5px}
+#pane-audit table.auhm td.au-t{border-radius:7px;text-align:center;padding:8px 6px;
+  font-weight:800;font-size:15px;line-height:1.05;cursor:pointer;
+  transition:transform .1s,box-shadow .1s}
+#pane-audit table.auhm td.au-t:hover{transform:scale(1.05);
+  box-shadow:0 4px 12px rgba(21,56,107,.3);position:relative;z-index:2}
+#pane-audit table.auhm td.au-t .n{display:block}
+#pane-audit table.auhm td.au-t .s{display:block;font-size:9.5px;font-weight:600;opacity:.82;margin-top:1px}
+#pane-audit table.auhm td.au-t.itm{font-size:13px}
+#pane-audit .au-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:13px;font-size:12px;
+  font-weight:600;color:var(--au-ink2)}
+#pane-audit .au-legend span{display:inline-flex;align-items:center;gap:7px}
+#pane-audit .au-legend i{width:15px;height:15px;border-radius:4px;display:inline-block}
+#pane-audit .au-info{display:flex;gap:11px;margin-top:14px;padding:13px 16px;border-radius:11px;
+  background:#EEF5FC;border:1px solid var(--au-line);font-size:12px;line-height:1.65;
+  color:var(--au-ink2);font-weight:500}
+[data-theme="dark"] #pane-audit .au-info{background:#13253C}
+#pane-audit .au-info b{color:var(--au-ink);font-weight:800}
+#pane-audit .au-info .i{flex:none;width:21px;height:21px;border-radius:50%;background:var(--au-blue);
+  color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800;font-style:italic}
+#pane-audit .au-rail button.on{background:var(--au-navy);border-color:var(--au-navy)}
+#pane-audit .au-note{font-size:11.5px;color:var(--au-ink2);line-height:1.65;font-weight:500}
+@media(max-width:760px){
+  #pane-audit .au-head{padding:16px 17px}
+  #pane-audit .au-head h2{font-size:21px!important}
+  #pane-audit .au-kpi .v{font-size:26px!important}
+  #pane-audit .au-hbar{margin:-18px -16px 14px;padding:13px 16px}
+  #pane-audit .au-hbar .au-htitle h3{font-size:16px}
+}
+</style>
 </head>
 <body>
 <header class="hdr">
@@ -5017,6 +5279,7 @@ tr.tl-sub-row table{margin:0}
     <button class="tb" onclick="showTab('transport',this)" title="Transport"><span class="ic">🚌</span><span class="lb">Transport</span></button>
     <button class="tb" onclick="showTab('it',this)" title="IT Report"><span class="ic">💻</span><span class="lb">IT Report</span></button>
     <button class="tb" onclick="showTab('hr',this)" title="HR Analytics"><span class="ic">👥</span><span class="lb">HR Analytics</span></button>
+    <button class="tb" onclick="showTab('monitor',this)" title="System Monitor"><span class="ic">📡</span><span class="lb">System Monitor</span></button>
   </div>
   <div class="sn-foot" id="sn-foot">Pallavi Group of Schools</div>
 </aside>
@@ -5987,6 +6250,15 @@ tr.tl-sub-row table{margin:0}
 </div>
 
 <!-- ═══ IT REPORT ═══ -->
+<!-- ═══ SYSTEM MONITOR ═══ -->
+<div id="pane-monitor" class="pane">
+  <div class="sh"><div class="sh-l"><span class="sh-ico">📡</span><div><h2>System Monitor</h2>
+    <p class="sh-sub">System health · feeds, keep-warm, sources and settings</p></div></div>
+    <span class="fnote">Read live on every open</span>
+  </div>
+  <div id="mon-body"><div class="dg-empty">Reading system health…</div></div>
+</div>
+
 <div id="pane-it" class="pane">
   <div class="sh"><div class="sh-l"><span class="sh-ico">💻</span><div><h2>IT Infrastructure Report</h2><p id="it-tag" class="sh-sub">Assets · Health · Uptime</p></div></div>
     <span class="fnote" id="it-fn">All Branches</span>
@@ -6888,16 +7160,18 @@ tr.tl-sub-row table{margin:0}
       </div>
 
       <div class="au-sec">
-        <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap">
-          <div style="flex:1;min-width:260px">
-            <h3 style="margin:0">Where the gaps actually are</h3>
+        <div class="au-hbar">
+          <div class="au-crest2">🏛️</div>
+          <div class="au-brand">Pallavi<br>International School<small>Group of Schools</small></div>
+          <div class="au-htitle">
+            <h3>🔎 Where the <em>gaps</em> actually are</h3>
+            <p>Each of the thirteen audit sections, for every branch. This is the one view that separates a
+               branch problem from a policy problem.</p>
           </div>
           <div class="vt-toggle" id="au-heat-toggle">
             <button data-v="chart" class="on">🔥 Heatmap</button><button data-v="table">📋 Table</button>
           </div>
         </div>
-        <div class="sub">Each of the thirteen audit sections, for every branch. This is the one view that separates a
-          branch problem from a policy problem.</div>
         <div id="au-heat"></div>
       </div>
 
@@ -22654,8 +22928,14 @@ window.AUDIT = (function () {
         d: D.remarksCol ? 'Rows with a note in \u201c' + D.remarksCol + '\u201d \u2014 the qualitative half of the record.'
                         : 'No remarks column reached the dashboard \u2014 redeploy Code.gs.' }
     ];
+    /* THEME ONLY — an icon and a tint per tile, in the order the tiles were
+       already built above. Nothing here touches k.v, k.k, k.d or k.c. */
+    var KICON = ['\uD83D\uDEE1\uFE0F', '\uD83D\uDD17', '\u2757', '\u26A0\uFE0F', '\u2611\uFE0F', '\uD83D\uDCC4'];
+    var KTONE = ['t-green', 't-blue', 't-purple', 't-orange', 't-teal', 't-blue'];
     $('au-kpis').innerHTML = K.map(function (k, i) {
-      return '<button class="au-kpi" data-i="' + i + '" title="Click for the working and the rows behind it">' +
+      return '<button class="au-kpi ' + (KTONE[i] || 't-blue') + '" data-i="' + i +
+        '" title="Click for the working and the rows behind it">' +
+        '<div class="au-ic">' + (KICON[i] || '') + '</div>' +
         '<div class="v" style="color:' + k.c + '">' + k.v + '</div>' +
         '<div class="k">' + esc(k.k) + '</div><div class="d">' + esc(k.d) + '</div></button>';
     }).join('');
@@ -22797,12 +23077,12 @@ window.AUDIT = (function () {
     $('au-score').innerHTML =
       '<div style="overflow-x:auto"><table class="au-tbl brfz"><thead>' +
       '<tr><th rowspan="2">Branch</th><th class="n" rowspan="2">Compliance</th><th rowspan="2"></th><th class="n" rowspan="2">Change</th>' +
-      (focus ? '<th colspan="5" style="text-align:center;' + HLH + '">' + esc(A.monthShort(focus)) +
+      (focus ? '<th class="au-gh-count" colspan="5" style="text-align:center;' + HLH + '">' + esc(A.monthShort(focus)) +
         (VIEW.month ? ' \u00b7 selected' : String(focus).toLowerCase().indexOf(nowName.toLowerCase()) === 0 ? ' \u00b7 current month' : ' \u00b7 latest audit') + ' \u2014 counts</th>' : '') +
-      '<th colspan="' + D.months.length + '" style="text-align:center">Score by month \u00b7 newest first</th>' +
+      '<th class="au-gh-month" colspan="' + D.months.length + '" style="text-align:center">Score by month \u00b7 newest first</th>' +
       '<th class="n" rowspan="2">Best</th><th class="n" rowspan="2">Weakest</th></tr><tr>' +
       (focus ? ['Yes', 'No', 'In progress', 'NA / NR', 'Items scored'].map(function (h) {
-        return '<th class="n" style="' + HLH + '">' + h + '</th>'; }).join('') : '') +
+        return '<th class="n au-gh-count" style="' + HLH + '">' + h + '</th>'; }).join('') : '') +
       order.map(function (i) {
         var m = D.months[i];
         return '<th class="n" style="' + (m === focus ? HLH : '') + '">' + esc(A.monthShort(m)) + '</th>'; }).join('') +
@@ -22870,7 +23150,7 @@ window.AUDIT = (function () {
       return any ? A.score(t) : null;
     }
 
-    var W = 720, H = 300, PL = 42, PR = 112, PT = 16, PB = 34;
+    var W = 720, H = 300, PL = 46, PR = 38, PT = 18, PB = 46;
     var iw = W - PL - PR, ih = H - PT - PB;
     var seen = [];
     trendBranches.forEach(function (b) {
@@ -22888,19 +23168,39 @@ window.AUDIT = (function () {
     var x = function (i) { return PL + (D.months.length === 1 ? iw / 2 : i * iw / (D.months.length - 1)); };
     var y = function (v) { return PT + ih - ((v - Y0) / (Y1 - Y0)) * ih; };
     var PALETTE = ['#1E4FD8', '#059669', '#D97706', '#7C3AED', '#0D9488', '#DC2626', '#64748B'];
+    var LGD = [];                                  // branch, latest value, colour \u2014 for the key
 
     var chartHtml = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto" role="img" aria-label="Combined CBSE and CAIE compliance by month and branch">';
+    /* THEME ONLY \u2014 the on-track and review thresholds were already drawn as
+       dashed lines; these are the same two numbers shown as bands so the eye
+       reads "above the line" without tracing it across. */
+    var bandTop = Math.max(PT, y(Math.min(Y1, 100))), bandOk = Math.min(PT + ih, y(A.ON_TRACK));
+    if (bandOk > bandTop) chartHtml += '<rect x="' + PL + '" y="' + bandTop + '" width="' + iw +
+      '" height="' + (bandOk - bandTop) + '" fill="#16A34A" opacity=".07"/>';
+    var bandRev = Math.max(PT, y(A.REVIEW));
+    if (PT + ih > bandRev) chartHtml += '<rect x="' + PL + '" y="' + bandRev + '" width="' + iw +
+      '" height="' + (PT + ih - bandRev) + '" fill="#E08A1E" opacity=".07"/>';
     var ticks = [];
     for (var tv = Y0; tv <= Y1 + 0.001; tv += (Y1 - Y0) / 5) ticks.push(Math.round(tv));
     [A.ON_TRACK, A.REVIEW].forEach(function (v) { if (v > Y0 && v < Y1) ticks.push(v); });
     ticks.sort(function (a, b) { return a - b; }).forEach(function (v) {
       var isBand = v === A.ON_TRACK || v === A.REVIEW;
       chartHtml += '<line x1="' + PL + '" x2="' + (W - PR) + '" y1="' + y(v) + '" y2="' + y(v) +
-        '" stroke="' + (isBand ? '#CBD5E1' : '#EEF2F7') + '"' + (isBand ? ' stroke-dasharray="4 3"' : '') + '/>' +
-        '<text x="' + (PL - 6) + '" y="' + (y(v) + 3.5) + '" text-anchor="end" font-size="9.5" fill="#94A3B8">' + v + '</text>';
+        '" stroke="' + (isBand ? (v === A.ON_TRACK ? '#16A34A' : '#E08A1E') : '#EEF2F7') + '"' +
+        (isBand ? ' stroke-dasharray="5 4" stroke-width="1.4"' : '') + '/>' +
+        '<text x="' + (PL - 7) + '" y="' + (y(v) + 3.5) + '" text-anchor="end" font-size="10" ' +
+        'font-weight="600" fill="#8FA7C2">' + v + '%</text>';
     });
-    chartHtml += '<text x="' + (W - PR + 6) + '" y="' + (y(85) + 3.5) + '" font-size="9" fill="#059669">on track</text>';
-    chartHtml += '<text x="' + (W - PR + 6) + '" y="' + (y(65) + 3.5) + '" font-size="9" fill="#D97706">review</text>';
+    /* the two threshold labels, as pills sitting on their own line */
+    [[A.ON_TRACK, 'On track (' + A.ON_TRACK + '%)', '#16A34A'],
+     [A.REVIEW,   'Review (' + A.REVIEW + '%)',     '#E08A1E']].forEach(function (b) {
+      if (!(b[0] > Y0 && b[0] < Y1)) return;
+      var w = b[1].length * 5.6 + 14;
+      chartHtml += '<g><rect x="' + (PL + 6) + '" y="' + (y(b[0]) - 9) + '" width="' + w +
+        '" height="18" rx="9" fill="#fff" stroke="' + b[2] + '" stroke-width="1.2"/>' +
+        '<text x="' + (PL + 6 + w / 2) + '" y="' + (y(b[0]) + 3.6) + '" text-anchor="middle" ' +
+        'font-size="9.5" font-weight="700" fill="' + b[2] + '">' + esc(b[1]) + '</text></g>';
+    });
 
     trendBranches.forEach(function (b, bi) {
       var pts = D.months.map(function (m, i) {
@@ -22919,11 +23219,14 @@ window.AUDIT = (function () {
           '<title>' + esc(b) + ' · ' + esc(D.months[p.i]) + ' — ' + p.v.toFixed(1) + '% (CBSE + CAIE pooled)</title></circle>';
       });
       var last = pts[pts.length - 1];
-      chartHtml += '<text x="' + (x(last.i) + 8) + '" y="' + (y(last.v) + 3.5) + '" font-size="10.5" font-weight="600" fill="' + col + '">' +
-        esc(b) + '</text>';
+      LGD.push({ b: b, v: last.v, c: col });     // drawn beside the chart, not on it
     });
     D.months.forEach(function (m, i) {
-      chartHtml += '<text x="' + x(i) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10" fill="#64748B">' + esc(m) + '</text>';
+      var parts = String(m).trim().split(/\s+/);
+      chartHtml += '<text x="' + x(i) + '" y="' + (H - 24) + '" text-anchor="middle" font-size="10.5" ' +
+        'font-weight="700" fill="#4C6B8F">' + esc(parts[0]) + '</text>';
+      if (parts[1]) chartHtml += '<text x="' + x(i) + '" y="' + (H - 11) + '" text-anchor="middle" ' +
+        'font-size="10" fill="#8FA7C2">' + esc(parts.slice(1).join(' ')) + '</text>';
     });
     chartHtml += '</svg>';
 
@@ -22935,6 +23238,22 @@ window.AUDIT = (function () {
       (delta === null ? '' : ', ' + (delta >= 0 ? 'a gain of ' : 'a fall of ') +
       Math.abs(delta).toFixed(1) + ' points') + '. A rising line with flat coverage is real improvement; a rising line ' +
       'alongside falling coverage usually means more of the checklist was marked NA or NR, not that more was done.</p>';
+    /* THEME ONLY \u2014 heading, and the branch key moved off the plot. Each pill
+       shows that branch's most recent plotted value, the same number the last
+       point on its line already carried. */
+    var mlist = D.months.filter(function (m) { return m; });
+    var cut = chartHtml.indexOf('</svg>') + 6;      // the closing note stays OUT of the flex row
+    var svgPart = chartHtml.slice(0, cut), notePart = chartHtml.slice(cut);
+    chartHtml = '<p class="au-trendhd">Month-on-Month Branch Performance</p>' +
+      '<p class="au-trendsub">' +
+        esc(mlist.length ? mlist[0] + ' \u2013 ' + mlist[mlist.length - 1] : 'All audited months') +
+        '  \u2502  Audit compliance (%)</p>' +
+      '<div class="au-trendwrap">' + svgPart +
+      '<div class="au-tlgd">' + LGD.slice().sort(function (a, b) { return b.v - a.v; })
+        .map(function (g) {
+          return '<div class="r"><span class="p" style="background:' + g.c + '">' +
+            Math.round(g.v) + '%</span><span class="nm">' + esc(g.b) + '</span></div>'; }).join('') +
+      '</div></div>' + notePart;
     $('au-trend').innerHTML = chartHtml;
   }
 
@@ -23169,10 +23488,11 @@ window.AUDIT = (function () {
       G.map(function (g) { return '<th>' + esc(g) + '</th>'; }).join('') +
       '<th>Overall</th></tr></thead><tbody>' + out + avgRow + '</tbody></table></div>' +
       auLegend() +
-      '<p class="au-note">Branch is chosen on the left; the columns are grade and stage, so a row reads as ' +
+      '<div class="au-info"><span class="i">i</span><div>' +
+      'Branch is chosen on the left; the columns are grade and stage, so a row reads as ' +
       '\u201cwhere in the school this section is weak\u201d. Sections are ordered weakest first. <b>Tap a section</b> ' +
       'to open its checklist items, each shown at every stage and ordered weakest first. A section strong overall but ' +
-      'red in one column is a stage problem, not a branch one. Every cell opens the lines behind it.</p>';
+      'red in one column is a stage problem, not a branch one. Every cell opens the lines behind it.</div></div>';
   }
   /* Summary rows are styled differently from data cells on purpose: they are a
      different KIND of number. Using the same red/amber/green fill made them
@@ -48685,6 +49005,241 @@ function _tlDayHalts(o) {
     _s(id, btn); if (id === 'transport') { _trEnsure(); if (_tlView === 'tlog') loadTlog(false); } };
   if (typeof _w === 'function') window.switchTab = function (id) {
     _w(id); if (id === 'transport') { _trEnsure(); if (_tlView === 'tlog') loadTlog(false); } };
+})();
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════════════════
+   SYSTEM MONITOR  ·  System Health
+
+   The first of the four views planned for this tab. It answers the questions
+   that cost real time today: is each feed's copy there, how old is it, is the
+   keep-warm rotation actually running, are the triggers installed, is every
+   source workbook still openable, and is any script property missing.
+
+   It is never cached — not here, not at the edge, not in Apps Script. Every
+   open is a live read. That is the whole point: a cached health report would
+   have reported today's stale cache as fine.
+   ══════════════════════════════════════════════════════════════════════════ */
+var _DIAG = null, _diagLoading = false, _diagAt = 0;
+
+function _dgN(n, d) {
+  if (n == null || !isFinite(n)) return '–';
+  var x = d ? Number(n).toFixed(d) : Math.round(n);
+  return Number(x).toLocaleString('en-IN', d ? { minimumFractionDigits: d, maximumFractionDigits: d } : {});
+}
+function _dgEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+}
+function _dgAge(min) {
+  if (min == null) return '–';
+  if (min < 1) return 'just now';
+  if (min < 60) return min + ' min';
+  var h = Math.floor(min / 60);
+  return h < 24 ? h + 'h ' + (min % 60) + 'm' : Math.floor(h / 24) + 'd ' + (h % 24) + 'h';
+}
+function _dgSize(b) {
+  if (!b) return '–';
+  return b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB'
+                                           : (b / 1048576).toFixed(1) + ' MB';
+}
+/* every state the report can return, and how worried to be about it */
+var DG_STATE = {
+  fresh:            { c: 'ok',   t: 'Fresh',        n: 'built within the last 10 minutes' },
+  stored:           { c: 'ok',   t: 'Stored',       n: 'a copy is held and will be served' },
+  expiring:         { c: 'warn', t: 'Expiring',     n: 'older than the 6-hour cache life' },
+  'rebuilding':     { c: 'info', t: 'Rebuilding',   n: 'a copy is held and a rebuild is running' },
+  'building now':   { c: 'info', t: 'Building',     n: 'first build, nothing to serve yet' },
+  'no copy':        { c: 'bad',  t: 'No copy',      n: 'the next reader waits for a full rebuild' },
+  'copy incomplete':{ c: 'bad',  t: 'Incomplete',   n: 'chunks are missing — it will rebuild' },
+  'version unknown':{ c: 'bad',  t: 'Unknown',      n: 'never built since versions were recorded' }
+};
+
+async function loadDiag(force) {
+  if (_diagLoading) return;
+  _diagLoading = true;
+  var box = document.getElementById('mon-body');
+  if (box && !_DIAG) box.innerHTML = '<div class="dg-empty">Reading system health…</div>';
+  if (box && _DIAG) { var b = document.getElementById('dg-refresh'); if (b) b.textContent = 'Checking…'; }
+  try {
+    var session = null;
+    try { var s = await sb.auth.getSession(); session = s && s.data && s.data.session; } catch (e) {}
+    if (!session) { window.location.href = 'login.html'; return; }
+    var res = await _lazyFetch('diag', true, session, 45000);   // always live
+    if (res.status === 401) { await sb.auth.signOut(); window.location.href = 'login.html'; return; }
+    if (res.status === 403) throw new Error('System health is available to group-wide accounts only.');
+    if (!res.ok) {
+      var body = '';
+      try { body = String(await res.text() || '').slice(0, 300); } catch (e) {}
+      throw new Error('HTTP ' + res.status + ' from /api/data.' +
+        (res.status === 400 ? ' Add "diag" to ALLOWED_SECTIONS in functions/api/data.js and redeploy Pages.' : '') +
+        (body ? '  ' + body : ''));
+    }
+    var d = await res.json();
+    if (d && d.error) throw new Error(d.message || 'Upstream error');
+    if (!d || !d.DIAG_RAW) throw new Error('No DIAG_RAW in the answer. Is Code.gs v9.16 deployed?');
+    _DIAG = d.DIAG_RAW; _diagAt = Date.now();
+    _dgRender();
+  } catch (err) {
+    if (box) box.innerHTML = (typeof _feedFailBox === 'function')
+      ? _feedFailBox('Could not read system health', err, 'loadDiag')
+      : '<div class="dg-empty">Could not read system health — ' + _dgEsc(err && err.message || err) + '</div>';
+  } finally { _diagLoading = false; }
+}
+
+function _dgRender() {
+  var box = document.getElementById('mon-body');
+  if (!box || !_DIAG) return;
+  var D = _DIAG, S = D.sections || [];
+
+  var good = S.filter(function (x) { return x.state === 'fresh' || x.state === 'stored'; }).length;
+  var bad  = S.filter(function (x) { return DG_STATE[x.state] && DG_STATE[x.state].c === 'bad'; }).length;
+  var ages = S.filter(function (x) { return x.ageMin != null; }).map(function (x) { return x.ageMin; });
+  var oldest = ages.length ? Math.max.apply(null, ages) : null;
+  var srcBad = (D.sources || []).filter(function (x) { return !x.ok; }).length;
+  var miss = (D.properties && D.properties.missing) || [];
+
+  var k = function (tone, lab, val, sub) {
+    return '<div class="dg-kc ' + tone + '"><div class="l">' + lab + '</div>' +
+      '<div class="v">' + val + '</div><div class="s">' + sub + '</div></div>';
+  };
+  var h = '<div class="dg-hd">' +
+    '<span class="dg-chip">Server ' + _dgEsc(D.serverTime || '') + '</span>' +
+    '<span class="dg-chip">Read live · never cached</span>' +
+    '<button class="dg-btn" id="dg-refresh" onclick="loadDiag(true)">Check again</button></div>';
+
+  h += '<div class="dg-k">' +
+    k(bad ? 'bad' : 'ok', 'Feeds with a copy', good + ' of ' + S.length,
+      bad ? bad + ' with nothing to serve' : 'every feed can answer at once') +
+    k(oldest != null && oldest > 360 ? 'warn' : 'ok', 'Oldest copy', _dgAge(oldest),
+      'cache life is ' + Math.round((D.limits && D.limits.keepSec || 21600) / 3600) + ' hours') +
+    k(D.rotation && D.rotation.lastRunMinAgo != null && D.rotation.lastRunMinAgo < 90 ? 'ok' : 'warn',
+      'Keep-warm last ran', _dgAge(D.rotation && D.rotation.lastRunMinAgo),
+      'next: ' + _dgEsc((D.rotation && D.rotation.next) || '–')) +
+    k(miss.length ? 'bad' : 'ok', 'Settings missing', _dgN(miss.length),
+      miss.length ? miss.map(function (m) { return _dgEsc(m.name); }).join(', ')
+                  : _dgN((D.properties && D.properties.present || []).length) + ' properties set') +
+    k(srcBad ? 'bad' : 'ok', 'Source workbooks', ((D.sources || []).length - srcBad) + ' of ' + (D.sources || []).length,
+      srcBad ? srcBad + ' could not be opened' : 'all open') +
+    '</div>';
+
+  h += _dgFeeds(S, D);
+  h += _dgRotation(D);
+  h += _dgSources(D);
+  h += _dgSettings(D);
+  box.innerHTML = h;
+}
+
+function _dgFeeds(S, D) {
+  var order = { bad: 0, warn: 1, info: 2, ok: 3 };
+  var list = S.slice().sort(function (a, b) {
+    var ca = (DG_STATE[a.state] || {}).c || 'ok', cb = (DG_STATE[b.state] || {}).c || 'ok';
+    if (order[ca] !== order[cb]) return order[ca] - order[cb];
+    return (b.ageMin || 0) - (a.ageMin || 0);
+  });
+  var body = list.map(function (x) {
+    var st = DG_STATE[x.state] || { c: 'ok', t: x.state, n: '' };
+    return '<tr>' +
+      '<td><b>' + _dgEsc(x.ns) + '</b><span class="dg-sub">' + _dgEsc(x.ver) +
+        (x.verFrom === 'declared' ? ' · version from the map, not yet built' : '') + '</span></td>' +
+      '<td><span class="dg-pill ' + st.c + '">' + st.t + '</span>' +
+        '<span class="dg-sub">' + st.n + '</span></td>' +
+      '<td><b>' + _dgAge(x.ageMin) + '</b><span class="dg-sub">since it was built</span></td>' +
+      '<td><b>' + _dgSize(x.bytes) + '</b><span class="dg-sub">' +
+        (x.chunks ? x.chunks + ' of 150 chunks' : '–') + '</span></td>' +
+      '<td>' + (x.rotation < 0 ? '<span class="dg-none">not kept warm</span>'
+                               : '<b>#' + (x.rotation + 1) + '</b><span class="dg-sub">in the rotation</span>') + '</td>' +
+      '<td>' + (x.servesStale ? '<b>Yes</b><span class="dg-sub">rebuild asked for separately</span>'
+                              : '<span class="dg-none">no</span>') + '</td></tr>';
+  }).join('');
+  return '<div class="dg-card"><div class="dg-ch"><h3>◉ Feeds</h3>' +
+    '<span class="n">Every lazy section and the copy Apps Script is holding for it. ' +
+    'Nothing here was rebuilt to produce this — only the cache pointers were read.</span></div>' +
+    '<div class="dg-cb flush"><table class="dg-t"><thead><tr>' +
+    '<th>Section</th><th>State</th><th>Age</th><th>Size</th><th>Keep-warm</th><th>Serves stale</th>' +
+    '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+    '<p class="dg-note"><b>No copy</b> means the next person to open that tab waits for a full ' +
+    'rebuild. <b>Serves stale</b> marks the two heavy feeds that hand out an old copy at once and ' +
+    'leave the rebuild to a separate background request — so for those, an age in hours is normal ' +
+    'and not a fault.</p></div>';
+}
+
+function _dgRotation(D) {
+  var R = D.rotation || {}, L = R.list || [];
+  var chips = L.map(function (n, i) {
+    return '<span class="dg-rot' + (i === R.cursor ? ' next' : '') + '">' + _dgEsc(n) + '</span>';
+  }).join('');
+  var T = (D.triggers || []).map(function (t) {
+    return '<span class="dg-chip">' + _dgEsc(t.fn) + (t.n > 1 ? ' ×' + t.n : '') + '</span>';
+  }).join('');
+  var warn = '';
+  if (R.lastRunMinAgo == null) {
+    warn = '<p class="dg-note bad"><b>The rotation has never been seen to run.</b> Either the ' +
+      'trigger is not installed, or it has not fired since this reporting was added. If the ' +
+      'triggers below do not include <b>refreshRotatingSections</b>, that is the cause.</p>';
+  } else if (R.lastRunMinAgo > 90) {
+    warn = '<p class="dg-note bad"><b>The rotation last ran ' + _dgAge(R.lastRunMinAgo) + ' ago.</b> ' +
+      'On a 30-minute trigger it should never be much over an hour. Check the trigger is still ' +
+      'installed and that its last runs did not fail.</p>';
+  }
+  return '<div class="dg-card"><div class="dg-ch"><h3>↻ Keep-warm rotation</h3>' +
+    '<span class="n">One section is rebuilt per run, in this order, so a copy is waiting before ' +
+    'anyone opens the tab.</span></div><div class="dg-cb">' +
+    '<div class="dg-rots">' + chips + '</div>' +
+    '<div class="dg-kv"><span>Last run</span><b>' + _dgAge(R.lastRunMinAgo) +
+      (R.lastRunAt ? ' ago' : '') + '</b></div>' +
+    (R.lastResult ? '<div class="dg-kv"><span>It said</span><b>' + _dgEsc(R.lastResult) + '</b></div>' : '') +
+    '<div class="dg-kv"><span>Next in line</span><b>' + _dgEsc(R.next || '–') + '</b></div>' +
+    (T ? '<div class="dg-kv"><span>Triggers installed</span><div>' + T + '</div></div>' : '') +
+    '</div>' + warn + '</div>';
+}
+
+function _dgSources(D) {
+  var body = (D.sources || []).map(function (s) {
+    return '<tr>' +
+      '<td><b>' + _dgEsc(s.key) + '</b>' + (s.note ? '<span class="dg-sub">' + _dgEsc(s.note) + '</span>' : '') + '</td>' +
+      '<td>' + (s.ok ? '<span class="dg-pill ok">Opens</span>' : '<span class="dg-pill bad">Failed</span>') + '</td>' +
+      '<td>' + (s.ok ? '<b>' + _dgEsc(s.name) + '</b><span class="dg-sub">' + _dgN(s.tabs) + (s.tabs === 1 ? ' tab' : ' tabs') + '</span>'
+                     : '<span class="dg-sub">' + _dgEsc(s.error || '') + '</span>') + '</td>' +
+      '<td>' + (s.lastUpdated ? '<b>' + _dgEsc(String(s.lastUpdated).slice(0, 10)) + '</b>' +
+        '<span class="dg-sub">last edited</span>' : '–') + '</td></tr>';
+  }).join('');
+  return '<div class="dg-card"><div class="dg-ch"><h3>▤ Source workbooks</h3>' +
+    '<span class="n">Opened for real when this page loaded. A workbook that cannot be opened is ' +
+    'the one cause the dashboard cannot work around.</span></div>' +
+    '<div class="dg-cb flush"><table class="dg-t"><thead><tr>' +
+    '<th>Setting</th><th>State</th><th>Workbook</th><th>Changed</th>' +
+    '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+}
+
+function _dgSettings(D) {
+  var P = D.properties || {}, miss = P.missing || [];
+  var present = (P.present || []).map(function (n) {
+    return '<span class="dg-chip">' + _dgEsc(n) + '</span>'; }).join('');
+  return '<div class="dg-card"><div class="dg-ch"><h3>⚙ Script properties</h3>' +
+    '<span class="n">Names only. Several of these are API tokens, so no value is ever sent to ' +
+    'the browser.</span></div><div class="dg-cb">' +
+    (miss.length
+      ? '<div class="dg-miss"><b>Not set</b>' + miss.map(function (m) {
+          return '<div class="dg-kv"><span>' + _dgEsc(m.name) + '</span><b>' +
+            _dgEsc(m.breaks) + '</b></div>'; }).join('') + '</div>'
+      : '<div class="dg-kv"><span>Required settings</span><b>all present</b></div>') +
+    '<div class="dg-rots" style="margin-top:12px">' + (present || '<span class="dg-none">none</span>') + '</div>' +
+    (D.script && D.script.webAppUrl
+      ? '<div class="dg-kv" style="margin-top:12px"><span>Web app</span><b class="dg-url">' +
+        _dgEsc(D.script.webAppUrl) + '</b></div>' : '') +
+    (D.script && D.script.timeZone
+      ? '<div class="dg-kv"><span>Script time zone</span><b>' + _dgEsc(D.script.timeZone) + '</b></div>' : '') +
+    '</div></div>';
+}
+
+/* read it on first open, and on every return — it is a live view */
+(function () {
+  var _s = window.showTab;
+  if (typeof _s === 'function') window.showTab = function (id, btn) {
+    _s(id, btn);
+    if (id === 'monitor') loadDiag(true);
+  };
 })();
 </script>
 </body>
