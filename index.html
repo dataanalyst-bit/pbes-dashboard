@@ -22805,8 +22805,17 @@ window.AUDIT = (function () {
      for those source branches instead of trying to put them into the global
      selector, which cannot represent them. Month changes still flow through
      the global selector; a genuine global branch change clears this override. */
-  var RAIL_BRANCH_OVERRIDE = false;
+  var RAIL_BRANCH_OVERRIDE = false;   // retired 8 Dec; HEAT_BRANCH replaces it
   var LAST_GLOBAL_BRANCH = null;
+  /* 8 Dec \u2014 the rail under "Where the gaps actually are" used to set the page's
+     own VIEW.branch, so choosing a campus there also re-scoped the KPIs, the
+     scorecard, the rankings and every other section. It now carries its own
+     selection and repaints nothing but the heatmap. null means "follow the
+     filter bar"; '' means the rail was used to pick All branches. */
+  var HEAT_BRANCH = null;
+  function heatScope(){
+    return HEAT_BRANCH !== null ? (HEAT_BRANCH || null) : (VIEW.branch || null);
+  }
 
   function $(id) { return document.getElementById(id); }
   var esc = A.esc, r1 = A.r1;
@@ -23374,11 +23383,11 @@ window.AUDIT = (function () {
   function railHTML(){
     var all = netT();
     return '<div class="au-rail"><div class="lbl">Branch</div>' +
-      '<button data-b="" class="' + (VIEW.branch ? '' : 'on') + '">All branches' +
+      '<button data-b="" class="' + (heatScope() ? '' : 'on') + '">All branches' +
         '<span>' + (all ? Math.round(A.score(all)) + '%' : '\u2014') + '</span></button>' +
       D.branches.map(function (b) {
         var t = brT(b), v = t ? A.score(t) : null;
-        return '<button data-b="' + esc(b) + '" class="' + (VIEW.branch === b ? 'on' : '') + '">' +
+        return '<button data-b="' + esc(b) + '" class="' + (heatScope() === b ? 'on' : '') + '">' +
           esc(b) + '<span>' + (v === null ? '\u2014' : Math.round(v) + '%') + '</span></button>';
       }).join('') + '</div>';
   }
@@ -23389,9 +23398,8 @@ window.AUDIT = (function () {
            only the five physical campuses. Setting its value to an unknown
            option silently clears the selection and redraws the network view.
            The rail therefore owns this heatmap's exact source-branch filter. */
-        RAIL_BRANCH_OVERRIDE = true;
-        VIEW.branch = btn.dataset.b || '';
-        renderAll();
+        HEAT_BRANCH = btn.dataset.b || '';     // this visual only
+        renderHeat();
       });
     });
   }
@@ -23401,7 +23409,7 @@ window.AUDIT = (function () {
      it. Tapping a section opens its checklist items, which is the level a gap
      is actually fixed at. */
   function renderHeatGrades(){
-    var G = A.GRADES, scope = VIEW.branch || null, ex = SEC_EXP(), R = D.raw, ms = months();
+    var G = A.GRADES, scope = heatScope(), ex = SEC_EXP(), R = D.raw, ms = months();
     var ordered = D.cats.map(function (c) {
       var t = scope ? brCatT(scope, c) : netCatT(c);
       return { c: c, v: t ? A.score(t) : null, t: t };
@@ -23533,7 +23541,7 @@ window.AUDIT = (function () {
   /* ── table: Branch › Section › Item, grades across ── */
   function renderHeatTable(){
     var G = A.GRADES, R = D.raw, ms = months(), ex = TBL_EXP();
-    var bs = VIEW.branch ? [VIEW.branch] : D.branches;
+    var bs = heatScope() ? [heatScope()] : D.branches;
     var multi = bs.length > 1;
     if (!multi) ex.b[bs[0]] = true;
 
@@ -23633,8 +23641,8 @@ window.AUDIT = (function () {
       td.addEventListener('click', function () {
         var b = td.dataset.b || null, c = td.dataset.c, g = td.dataset.g, p = td.dataset.p;
         var gi = (g !== undefined && g !== '') ? +g : null;
-        if (p)      itemModal(c, p, gi, b || VIEW.branch || null);
-        else if (c) { if (gi !== null) gradeModal(c, gi, b || VIEW.branch || null);
+        if (p)      itemModal(c, p, gi, b || heatScope() || null);
+        else if (c) { if (gi !== null) gradeModal(c, gi, b || heatScope() || null);
                       else if (b) cellModal(b, c); else sectionModal(c); }
         else        stageModal(gi, b || VIEW.branch || null);
       });
@@ -23720,6 +23728,14 @@ window.AUDIT = (function () {
   }
 
   /* one tally for a branch, optionally narrowed to a set of stage columns */
+  /* "Pocharam CAIE" \u2192 "Pocharam". The audit sheet carries a separate source
+     branch per curriculum; a campus has one principal across both. */
+  function physOf(b){ return String(b).replace(/\s+(?:CAIE|CBSE)$/i, '').trim(); }
+  function awTallyMany(list, gis){
+    var t = A.blank();
+    list.forEach(function (b) { A.merge(t, awTally(b, gis)); });
+    return t;
+  }
   function awTally(branch, gis){
     var t = A.blank(), R = D.raw, ms = months();
     var cols = (gis && gis.length) ? gis.map(function(i){ return R.cols[i]; }) : R.cols;
@@ -23843,9 +23859,24 @@ window.AUDIT = (function () {
     var only = VIEW.branch || null;
 
     /* ── principals ── */
-    var P = D.branches.filter(function(b){ return !only || b === only; }).map(function(b){
-      var t = awTally(b, null);
-      return { b:b, name:PRINCIPALS[b] || b, t:t, v:A.score(t), n:A.scored(t) };
+    /* 8 Dec \u2014 one row per physical campus, so the five principals appear once
+       each. A campus running both curricula is scored on the two sets of checks
+       POOLED, which is how the branch scorecard and the month-on-month chart
+       already combine them; averaging the two percentages instead would let a
+       245-check CAIE stream weigh as heavily as a 1,393-check CBSE one and
+       would disagree with the campus figure everywhere else on this tab.
+       Coordinators are deliberately left per-curriculum below. */
+    var physGroups = {};
+    D.branches.forEach(function (b) {
+      var ph = physOf(b);
+      (physGroups[ph] || (physGroups[ph] = [])).push(b);
+    });
+    var P = Object.keys(physGroups).filter(function (ph) {
+      return !only || ph === physOf(only);
+    }).map(function (ph) {
+      var t = awTallyMany(physGroups[ph], null);
+      return { b:ph, srcs:physGroups[ph], name:PRINCIPALS[ph] || ph,
+               t:t, v:A.score(t), n:A.scored(t) };
     }).filter(function(x){ return x.n > 0; })
       .sort(function(a,b){ return b.v - a.v; });
 
@@ -23913,7 +23944,7 @@ window.AUDIT = (function () {
       tr.addEventListener('click', function(){
         var x = window._AW_P[+tr.dataset.i];
         openAuditRows('\ud83c\udfc5 ' + x.name + ' \u2014 ' + x.b,
-          'Whole campus \u00b7 ' + awPct(x.v) + ' compliance', x.b, null);
+          'Whole campus \u00b7 ' + awPct(x.v) + ' compliance', x.srcs || x.b, null);
       });
     });
     elC.querySelectorAll('tr.clk').forEach(function(tr){
@@ -23974,7 +24005,8 @@ window.AUDIT = (function () {
     var out = [];
     R.rows.forEach(function (r) {
       if (ms.indexOf(A.str(r[R.iM])) < 0) return;
-      if (branch && A.str(r[R.iB]) !== branch) return;
+      if (branch && (Array.isArray(branch) ? branch.indexOf(A.str(r[R.iB])) < 0
+                                           : A.str(r[R.iB]) !== branch)) return;
       idxs.forEach(function (gi) {
         var col = R.cols[gi];
         if (col === undefined || col < 0) return;
@@ -24656,17 +24688,16 @@ window.AUDIT = (function () {
       /* A month change should not erase a CAIE/CBSE source-branch choice made
          in the heatmap rail. A change to the global campus selector, however,
          takes precedence and returns the heatmap to that campus. */
-      if (LAST_GLOBAL_BRANCH === null || b !== LAST_GLOBAL_BRANCH) {
-        RAIL_BRANCH_OVERRIDE = false;
-        VIEW.branch = b;
-      } else if (!RAIL_BRANCH_OVERRIDE) {
-        VIEW.branch = b;
-      }
-      LAST_GLOBAL_BRANCH = b;
+      var branchChanged = (LAST_GLOBAL_BRANCH === null || b !== LAST_GLOBAL_BRANCH);
+      /* the filter bar owns the page scope; a genuine change to it also
+         releases the heatmap rail back to following it */
+      if (branchChanged) HEAT_BRANCH = null;
       /* a month the filter bar offers but this sheet never collected */
       var miss = (monthName && !m) ? monthName : '';
-      if (m === VIEW.month && miss === VIEW.miss &&
-          (RAIL_BRANCH_OVERRIDE || b === VIEW.branch)) return;
+      var unchanged = (m === VIEW.month && miss === VIEW.miss && !branchChanged);
+      VIEW.branch = b;
+      LAST_GLOBAL_BRANCH = b;
+      if (unchanged) return;
       VIEW.month = m; VIEW.miss = miss;
       renderAll();
     };
