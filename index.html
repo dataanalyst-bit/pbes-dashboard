@@ -5294,8 +5294,21 @@ tr.tl-sub-row table{margin:0}
 
 /* the trip switch sits beside the band switch; a tint keeps the two questions
    apart — which run, and how long a halt has to be */
-#pane-transport .ex-switch.tl-trip{margin-right:8px}
-#pane-transport .ex-switch.tl-trip .ex-sw.on{background:#C9A227;border-color:#C9A227;color:#2A1B00}
+/* ── the two switches on this pane ──
+   Two faults were showing here in light theme. The trip switch had an active
+   colour of its own, so a flat gold sat beside the band switch's gold
+   gradient. And the switch shell takes var(--sur), which is WHITE on a light
+   page, while this pane paints its labels cream for a dark background — so
+   every inactive label was pale yellow on white and could barely be read.
+   The shell is now dark on both themes, to match the pane it sits in, and
+   both switches share one active treatment; the labels and the gap tell them
+   apart, not a second colour. */
+#pane-transport .ex-switch{background:rgba(4,40,26,.55);border-color:rgba(212,175,55,.38)}
+#pane-transport .ex-sw:not(.on){color:#EBDCA8}
+#pane-transport .ex-sw:not(.on):hover{color:#FFF;background:rgba(212,175,55,.18)}
+#pane-transport .ex-switch.tl-trip{margin-right:14px;position:relative}
+#pane-transport .ex-switch.tl-trip::after{content:'';position:absolute;right:-8px;top:50%;
+  transform:translateY(-50%);width:1px;height:20px;background:rgba(247,233,184,.28)}
 </style>
 <style>
 
@@ -49117,7 +49130,7 @@ function _tlHaltCard(rows, lock) {
   var oldCode = !(_TLOG && _TLOG.trip);
   var tw = !hasTrip ? '' : ['all', 'am', 'pm'].map(function (t) {
     return '<button class="ex-sw' + (t === _tlTrip ? ' on' : '') + '" onclick="tlTrip(' +
-      JSON.stringify(t) + ')">' + TL_TRIP_LAB[t] + '</button>'; }).join('');
+      JSON.stringify(t).replace(/"/g, '&quot;') + ')">' + TL_TRIP_LAB[t] + '</button>'; }).join('');
   var tripWarn = hasTrip ? '' :
     '<p class="tl-note tl-warnbox"><b>Morning and evening are not in this feed yet.</b> ' +
     (oldCode
