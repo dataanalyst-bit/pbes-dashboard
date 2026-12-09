@@ -5297,6 +5297,12 @@ tr.tl-sub-row table{margin:0}
 #pane-transport .ex-switch.tl-trip{margin-right:8px}
 #pane-transport .ex-switch.tl-trip .ex-sw.on{background:#C9A227;border-color:#C9A227;color:#2A1B00}
 </style>
+<style>
+
+#pane-transport .tl-note.tl-warnbox{background:#FDF3DC;border-left:3px solid #C9A227;
+  padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 16px}
+[data-theme="dark"] #pane-transport .tl-note.tl-warnbox{background:#2E2411;border-left-color:#C9A227}
+</style>
 </head>
 <body>
 <header class="hdr">
@@ -49100,10 +49106,28 @@ function _tlHaltCard(rows, lock) {
   var sw = TL_BAND_LAB.slice(0, bandN).map(function (lab, i) {
     return '<button class="ex-sw' + (i === _tlBand ? ' on' : '') + '" onclick="tlBand(' + i + ')">' +
       lab + '</button>'; }).join('');
+  /* The switch appears only once the feed carries the two trips. When it does
+     not, say which half of the deployment has not landed rather than quietly
+     leaving the button out — that reads as "nothing happened".
+       • no _TLOG.trip  → the old Code.gs is still answering, so the web app was
+         saved but no NEW VERSION was deployed, or the cached copy predates it.
+       • trip present but no rows carry am/pm → the payload was built by the new
+         code before the split was added; a refresh clears it. */
   var hasTrip = rows.some(function (r) { return r.am || r.pm; });
+  var oldCode = !(_TLOG && _TLOG.trip);
   var tw = !hasTrip ? '' : ['all', 'am', 'pm'].map(function (t) {
     return '<button class="ex-sw' + (t === _tlTrip ? ' on' : '') + '" onclick="tlTrip(' +
       JSON.stringify(t) + ')">' + TL_TRIP_LAB[t] + '</button>'; }).join('');
+  var tripWarn = hasTrip ? '' :
+    '<p class="tl-note tl-warnbox"><b>Morning and evening are not in this feed yet.</b> ' +
+    (oldCode
+      ? 'The travel log answering here was built by the previous Code.gs. Saving the script is ' +
+        'not enough on its own — in the Apps Script editor choose <b>Deploy → Manage deployments ' +
+        '→ Edit (pencil) → Version: New version → Deploy</b>, then run <b>refreshTlogCache()</b> ' +
+        'once and reload this page.'
+      : 'The new script is live but this copy of the feed was built before the split. Run ' +
+        '<b>refreshTlogCache()</b> in the Apps Script editor, then reload.') +
+    ' Until then every figure below is the whole day, morning and evening together.</p>';
 
   var cN = _tlRank(list, function (o) { return o.per; }, false);
   var body = list.map(function (o) {
@@ -49143,7 +49167,7 @@ function _tlHaltCard(rows, lock) {
     '<div class="tl-cb flush"><table class="tl-t"><thead><tr>' +
     '<th>Branch</th><th>Buses</th><th>Route halts</th><th>Per bus a day</th>' +
     '<th>Longest route halt</th>' + (hasLo ? '<th>Between runs</th>' : '') +
-    '</tr></thead><tbody>' + body + '</tbody></table></div>' + flat +
+    '</tr></thead><tbody>' + body + '</tbody></table></div>' + tripWarn + flat +
     (hasLo ? '<p class="tl-note"><b>The wait at school is not a halt on the route.</b> A bus ' +
       'parks between the morning and the afternoon run, and that wait is a stationary segment ' +
       'like any other \u2014 it was being reported as the longest halt, hours long, on nearly every ' +
