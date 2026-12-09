@@ -5316,6 +5316,17 @@ tr.tl-sub-row table{margin:0}
   padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 16px}
 [data-theme="dark"] #pane-transport .tl-note.tl-warnbox{background:#2E2411;border-left-color:#C9A227}
 </style>
+<style>
+
+/* A register entry that is a name, not a number — Spare, Van, Eco, Staff. It
+   is marked rather than dressed up as "Route Spare", so a vehicle that is not
+   on a numbered run can be seen for what it is. */
+#pane-transport .tl-rtag{display:inline-block;padding:2px 11px;border-radius:999px;
+  background:#F6E6B4;border:1px solid #CDAA4B;color:#5E4406;
+  font-size:11.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase}
+[data-theme="dark"] #pane-transport .tl-rtag{background:rgba(212,175,55,.2);
+  border-color:rgba(212,175,55,.6);color:#F2DFA6}
+</style>
 </head>
 <body>
 <header class="hdr">
@@ -49052,7 +49063,14 @@ function _tlRouteSort(a, b) {
   var x = a.route || '', y = b.route || '';
   if (!x && y) return 1;
   if (x && !y) return -1;
-  return String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });
+  /* numbered routes in order first, then the named ones — Spare, Van, Eco —
+     alphabetically, then anything with no route on record */
+  var nx = _tlRouteNamed(x), ny = _tlRouteNamed(y);
+  if (nx !== ny) return nx ? 1 : -1;
+  /* "Route 4" and "4" are the same route written two ways; the word is taken
+     off before comparing, or 4 sorts after 12 */
+  var bare = function (v) { return String(v).replace(/^route\s*/i, ''); };
+  return bare(x).localeCompare(bare(y), undefined, { numeric: true, sensitivity: 'base' });
 }
 
 /* a few line icons, so the panel reads at a glance the way the brief draws it */
@@ -49070,12 +49088,23 @@ function _tlIco(k, c) {
     '<path d="' + P[k] + '"/></svg>';
 }
 
+/* Is this entry a name rather than a route number? The register does not hold
+   only numbers: a vehicle can be written down as Spare, Van, Eco or Staff, and
+   putting "Route" in front of those produced "Route Spare". A value beginning
+   with a digit is a numbered route; anything else is a name, and names are
+   shown exactly as the register writes them. */
+function _tlRouteNamed(r) {
+  var t = String(r || '').trim();
+  if (!t || /^route\b/i.test(t)) return false;
+  return !/^\d/.test(t);
+}
 function _tlRouteLab(r) {
   var t = String(r || '').trim();
   if (!t) return '';
   /* the register sometimes writes "Route 1" and sometimes "1" — "Route Route 1"
      is what happens when that is not checked */
-  return /^route\b/i.test(t) ? t : 'Route ' + t;
+  if (/^route\b/i.test(t)) return t;
+  return _tlRouteNamed(t) ? t : 'Route ' + t;
 }
 
 function _tlHaltCard(rows, lock) {
@@ -49208,8 +49237,11 @@ function _tlVehHalts(V, branch) {
     var row = '<tr class="clk' + (open ? ' on' : '') + '" onclick="tlHaltVeh(' +
       JSON.stringify(o.b + '|' + o.v).replace(/"/g, '&quot;') + ')">' +
       '<td><span class="tl-caret' + (open ? ' on' : '') + '">▸</span><b>' +
-        (o.route ? _tlEsc(_tlRouteLab(o.route))
-                 : '<span class="tl-none">no route on record</span>') + '</b></td>' +
+        (o.route
+           ? (_tlRouteNamed(o.route)
+                ? '<span class="tl-rtag">' + _tlEsc(_tlRouteLab(o.route)) + '</span>'
+                : _tlEsc(_tlRouteLab(o.route)))
+           : '<span class="tl-none">no route on record</span>') + '</b></td>' +
       '<td><b>' + _tlEsc(o.v) + '</b><span class="tl-sub">' + _tlN(o.vd) + ' days run</span></td>' +
       '<td><b>' + _tlN(o.n) + '</b><span class="tl-sub">halts</span></td>' +
       '<td>' + _tlPill(cN(o), _tlN(o.vd ? o.n / o.vd : 0, 1), 'a day') + '</td>' +
