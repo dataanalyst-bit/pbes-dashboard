@@ -48500,10 +48500,13 @@ function _tlAgg(rows) {
        not a zero to average into the distance */
     if (!r.km || f == null || l == null || l <= f) { x.zero++; return; }
     x.ran++; x.starts.push(f); x.ends.push(l);
+    /* duty is the two runs where the payload carries them, the first-to-last
+       span otherwise — see the note on _tlStats */
+    var dd = (r.dm != null && r.dm > 0) ? r.dm : (l - f);
     /* a window that closed before the movement did crossed midnight — see the
        note on _tlStats. Its distance counts; its duty maths cannot. */
-    if ((l - f) < (r.mv || 0)) { x.odd++; return; }
-    x.dutyDays++; x.duty += (l - f); x.mvD += (r.mv || 0);
+    if (dd < (r.mv || 0)) { x.odd++; return; }
+    x.dutyDays++; x.duty += dd; x.mvD += (r.mv || 0);
   });
   return Object.keys(B).map(function (k) {
     var x = B[k];
@@ -48511,7 +48514,7 @@ function _tlAgg(rows) {
     x.nDays = Object.keys(x.days).length;
     x.kmDay = x.ran ? x.km / x.ran : 0;              // km per bus per running day
     x.mvDay = x.dutyDays ? x.mvD / x.dutyDays : 0;   // moving minutes per running day
-    x.dutyDay = x.dutyDays ? x.duty / x.dutyDays : 0; // first move → last move
+    x.dutyDay = x.dutyDays ? x.duty / x.dutyDays : 0; // the morning run plus the evening run
     x.idle = x.duty ? Math.max(0, 100 * (1 - x.mvD / x.duty)) : 0; // standing in that span
     x.spd = x.mv ? x.km / (x.mv / 60) : 0;           // average speed while moving
     x.trDay = x.ran ? x.tr / x.ran : 0;
@@ -48641,15 +48644,24 @@ function tlKpiBranch(b) { _tlKpiB = (_tlKpiB === b) ? null : b; _tlRender(); }
 function _tlStats(rows) {
   var s = { km: 0, mv: 0, mvD: 0, duty: 0, dutyDays: 0, ran: 0, vd: 0, halts: 0,
             noTrip: 0, over: 0, longDuty: 0, odd: 0, veh: {}, days: {} };
+  /* 9 Dec — duty is the morning run plus the evening run, and nothing else.
+     It used to be first movement to last movement, which swallowed the six
+     hours a bus stands at school: that put utilisation at 26% and called
+     10,729 parked hours "idle commitment", neither of which says anything
+     about how the fleet is run. On the two runs the same fleet reads 64%.
+     r.dm carries the trip-confined figure; the old span is the fallback for a
+     cached payload built before the split. */
+  s.trip = rows.some(function (r) { return r.dm != null; });
+  s.longH = s.trip ? 9 : 14;
   rows.forEach(function (r) {
     s.vd++; s.veh[r.v] = 1; s.days[r.d] = 1;
     s.km += (r.km || 0); s.mv += (r.mv || 0); s.halts += (r.sc && r.sc[0]) || 0;
     var f = _tlMin(r.f), l = _tlMin(r.l);
     if (!r.km || f == null || l == null || l <= f) { s.noTrip++; return; }
     s.ran++;
-    var dd = l - f;
+    var dd = (r.dm != null && r.dm > 0) ? r.dm : (l - f);
     if ((r.mx || 0) > 60) s.over++;
-    if (dd > 14 * 60) s.longDuty++;
+    if (dd > s.longH * 60) s.longDuty++;
     if (dd < (r.mv || 0)) { s.odd++; return; }      // the window crossed midnight
     s.dutyDays++; s.duty += dd; s.mvD += (r.mv || 0);
   });
@@ -48665,16 +48677,18 @@ var TL_KPI = [
     val: function (s) { return s.duty ? 100 * s.mvD / s.duty : 0; },
     fmt: function (v) { return _tlN(v, 1) + '%'; },
     sub: function (s) { return _tlHm(s.dutyDays ? s.mvD / s.dutyDays : 0) + ' moving in ' +
-      _tlHm(s.dutyDays ? s.duty / s.dutyDays : 0) + ' on duty'; },
-    why: 'Movement as a share of the time a bus and a driver are committed to the day. ' +
-         'It is the one figure that treats a long route and a short one alike.' },
+      _tlHm(s.dutyDays ? s.duty / s.dutyDays : 0) + ' on the two runs'; },
+    why: 'Movement as a share of the time a bus is actually out on a run — the morning, from ' +
+         'the first pick-up until it reaches school, and the evening, from leaving school ' +
+         'until the last child is set down. The hours parked at school in between belong to ' +
+         'neither and are left out, or every branch would read the same low number.' },
   { k: 'idle', lab: 'Idle commitment', acc: '#B45309', hiGood: false,
     val: function (s) { return Math.max(0, s.duty - s.mvD) / 60; },
     fmt: function (v) { return _tlN(v) + ' h'; },
-    sub: function (s) { return 'bus-hours standing, driver attached'; },
-    why: 'The same thing in hours, because hours are what get paid for. A school run is two ' +
-         'peaks with a wait between them, so this will never be zero — but it is the largest ' +
-         'single cost in the fleet and it is worth knowing its size.' },
+    sub: function (s) { return 'bus-hours standing on the route'; },
+    why: 'The same thing in hours. This is time standing DURING a run — at a gate, at a stop, ' +
+         'in traffic — not the bus parked at school, which is not counted here at all. It is ' +
+         'the part of the day that scheduling can actually move.' },
   { k: 'pace', lab: 'Road pace', acc: '#6D28D9', hiGood: false,
     val: function (s) { return s.km ? s.mv / s.km : 0; },
     fmt: function (v) { return _tlN(v, 2) + ' min/km'; },
@@ -48693,7 +48707,7 @@ var TL_KPI = [
     val: function (s) { return s.flags; },
     fmt: function (v) { return _tlN(v); },
     sub: function (s) { return _tlN(s.noTrip) + ' no trip · ' + _tlN(s.longDuty) +
-      ' over 14 h · ' + _tlN(s.odd) + ' past midnight · ' + _tlN(s.over) + ' over 60'; },
+      ' over ' + s.longH + ' h · ' + _tlN(s.odd) + ' past midnight · ' + _tlN(s.over) + ' over 60'; },
     why: 'Bus-days that are not ordinary: nothing recorded at all, a duty window past fourteen ' +
          'hours, or a segment averaging over 60 km/h. Each is a question rather than a verdict ' +
          '— a missing day can be a spare bus or a tracker that was not sending, and a window ' +
@@ -49030,7 +49044,9 @@ function tlTrip(t) { _tlTrip = t; _tlHB = null; _tlHV = null; _tlRender(); }
 /* The chosen trip's own figures, or null when this bus did not make that run
    on that day — a missing morning is not a morning of zeros. */
 function _tlOf(r) { return _tlTrip === 'all' ? r : (r && r[_tlTrip]) || null; }
-var TL_BAND_LAB = ['Over 30 sec', '3 min or more', '5 min or more', '10 min or more'];
+/* 9 Dec — ranges, not thresholds: a halt now falls in exactly one of the
+   last three bands. The first still carries every halt in the log. */
+var TL_BAND_LAB = ['Over 30 sec', '3 to 5 mins', '6 to 9 mins', '10 mins and more'];
 
 function tlBand(i) { _tlBand = i; _tlRender(); }
 function tlHaltBranch(b) { _tlHB = (_tlHB === b) ? null : b; _tlHV = null; _tlRender(); }
