@@ -49127,6 +49127,9 @@ function _tlHaltCard(rows, lock) {
   var bandN = (_TLOG && Array.isArray(_TLOG.haltBands)) ? _TLOG.haltBands.length : 4;
   if (_tlBand >= bandN) _tlBand = 0;
   var cnt = function (r) { return (r.sc && r.sc[_tlBand]) || 0; };
+  /* the minutes those halts took \u2014 ten one-minute stops and one ten-minute
+     stop are the same count and a very different day */
+  var mins = function (r) { return (r.sm && r.sm[_tlBand]) || 0; };
   if (!rows.some(function (r) { return r.sc; })) {
     return '<div class="tl-card"><div class="tl-ch"><h3>' + _tlIco('pause') +
       ' Halts on the Route</h3></div><div class="tl-cb"><div class="tl-empty">' +
@@ -49140,13 +49143,13 @@ function _tlHaltCard(rows, lock) {
     var w = _tlOf(r);
     if (!w) { missing++; return; }        // this bus made no such run that day
     var n = cnt(w);
-    var b = B[r.b] || (B[r.b] = { b: r.b, veh: {}, n: 0, vd: 0, mx: 0, lo: 0, lot: 0 });
-    b.veh[r.v] = 1; b.n += n; b.vd++; b.lo += (w.lo || 0); b.lot += (w.lot || 0);
+    var b = B[r.b] || (B[r.b] = { b: r.b, veh: {}, n: 0, hm: 0, vd: 0, mx: 0, lo: 0, lot: 0 });
+    b.veh[r.v] = 1; b.n += n; b.hm += mins(w); b.vd++; b.lo += (w.lo || 0); b.lot += (w.lot || 0);
     if ((w.sx || 0) > b.mx) b.mx = w.sx || 0;
     var k = r.b + '|' + r.v;
-    var v = V[k] || (V[k] = { b: r.b, v: r.v, route: RT[r.v] || '', n: 0, vd: 0, mx: 0,
+    var v = V[k] || (V[k] = { b: r.b, v: r.v, route: RT[r.v] || '', n: 0, hm: 0, vd: 0, mx: 0,
       lo: 0, lot: 0, days: [] });
-    v.n += n; v.vd++; v.lo += (w.lo || 0); v.lot += (w.lot || 0);
+    v.n += n; v.hm += mins(w); v.vd++; v.lo += (w.lo || 0); v.lot += (w.lot || 0);
     if ((w.sx || 0) > v.mx) v.mx = w.sx || 0;
     v.days.push(r);
   });
@@ -49197,12 +49200,14 @@ function _tlHaltCard(rows, lock) {
       '<td><b>' + _tlN(o.buses) + '</b><span class="tl-sub">buses</span></td>' +
       '<td><b>' + _tlN(o.n) + '</b><span class="tl-sub">halts ' +
         TL_BAND_LAB[_tlBand].toLowerCase() + '</span></td>' +
+      '<td><b>' + _tlDur(o.hm) + '</b><span class="tl-sub">' +
+        _tlDur(o.vd ? o.hm / o.vd : 0) + ' a bus a day</span></td>' +
       '<td>' + _tlPill(cN(o), _tlN(o.per, 1), 'per bus a day') + '</td>' +
       '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest route halt</span></td>' +
       (hasLo ? '<td><b>' + _tlN(o.loH) + ' h</b><span class="tl-sub">' + _tlN(o.lo) +
         ' waits between runs</span></td>' : '') + '</tr>';
     if (!open) return row;
-    return row + '<tr class="tl-sub-row"><td colspan="' + (hasLo ? 6 : 5) + '">' +
+    return row + '<tr class="tl-sub-row"><td colspan="' + (hasLo ? 7 : 6) + '">' +
       _tlVehHalts(V, o.b) + '</td></tr>';
   }).join('');
 
@@ -49223,7 +49228,7 @@ function _tlHaltCard(rows, lock) {
     (tw ? '<span class="ex-switch tl-trip">' + tw + '</span>' : '') +
     '<span class="ex-switch">' + sw + '</span></div>' +
     '<div class="tl-cb flush"><table class="tl-t"><thead><tr>' +
-    '<th>Branch</th><th>Buses</th><th>Route halts</th><th>Per bus a day</th>' +
+    '<th>Branch</th><th>Buses</th><th>Route halts</th><th>Halt time</th><th>Per bus a day</th>' +
     '<th>Longest route halt</th>' + (hasLo ? '<th>Between runs</th>' : '') +
     '</tr></thead><tbody>' + body + '</tbody></table></div>' + tripWarn + flat +
     (hasLo ? '<p class="tl-note"><b>The wait at school is not a halt on the route.</b> A bus ' +
@@ -49260,16 +49265,18 @@ function _tlVehHalts(V, branch) {
            : '<span class="tl-none">no route on record</span>') + '</b></td>' +
       '<td><b>' + _tlEsc(o.v) + '</b><span class="tl-sub">' + _tlN(o.vd) + ' days run</span></td>' +
       '<td><b>' + _tlN(o.n) + '</b><span class="tl-sub">halts</span></td>' +
+      '<td><b>' + _tlDur(o.hm) + '</b><span class="tl-sub">' +
+        _tlDur(o.vd ? o.hm / o.vd : 0) + ' a day</span></td>' +
       '<td>' + _tlPill(cN(o), _tlN(o.vd ? o.n / o.vd : 0, 1), 'a day') + '</td>' +
       '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest route halt</span></td>' +
       (hasLo ? '<td><b>' + _tlN(o.lot / 60) + ' h</b><span class="tl-sub">' + _tlN(o.lo) +
         ' waits between runs</span></td>' : '') + '</tr>';
     if (!open) return row;
-    return row + '<tr class="tl-sub-row"><td colspan="' + (hasLo ? 6 : 5) + '">' +
+    return row + '<tr class="tl-sub-row"><td colspan="' + (hasLo ? 7 : 6) + '">' +
       _tlDayHalts(o) + '</td></tr>';
   }).join('');
   return '<table class="tl-t tl-t2"><thead><tr>' +
-    '<th>Route</th><th>Vehicle</th><th>Route halts</th><th>Per day</th>' +
+    '<th>Route</th><th>Vehicle</th><th>Route halts</th><th>Halt time</th><th>Per day</th>' +
     '<th>Longest route halt</th>' + (hasLo ? '<th>Between runs</th>' : '') +
     '</tr></thead><tbody>' + body + '</tbody></table>';
 }
@@ -49292,11 +49299,12 @@ function _tlDayHalts(o) {
   var hasLo = days.some(function (r) { var w = _tlOf(r); return w && w.lo != null; });
   var body = days.map(function (r) {
     var w = _tlOf(r) || { sc: [], sx: 0, lo: 0, lot: 0, km: 0, mv: 0, f: '', l: '' };
-    var n = (w.sc && w.sc[_tlBand]) || 0, x = w.sx || 0;
+    var n = (w.sc && w.sc[_tlBand]) || 0, x = w.sx || 0, hm = (w.sm && w.sm[_tlBand]) || 0;
     var hotN = mN >= 3 && n >= mN * 1.5 && n >= mN + 4;
     var hotX = mX >= 20 && x >= mX * 1.5 && x >= mX + 30;
     return '<tr><td><b>' + _tlEsc(_tlDay(r.d)) + '</b></td>' +
       '<td>' + _tlPill(hotN ? 'tl-warn' : 'tl-mid', _tlN(n), n === 1 ? 'halt' : 'halts') + '</td>' +
+      '<td><b>' + _tlDur(hm) + '</b><span class="tl-sub">halted in total</span></td>' +
       '<td>' + _tlPill(hotX ? 'tl-warn' : 'tl-mid', _tlDur(x), 'longest route halt') + '</td>' +
       (hasLo ? '<td><b>' + _tlDur(w.lot || 0) + '</b><span class="tl-sub">' +
         ((w.lo || 0) === 1 ? '1 wait' : _tlN(w.lo || 0) + ' waits') + ' between runs</span></td>' : '') +
@@ -49313,7 +49321,7 @@ function _tlDayHalts(o) {
     ' — day by day. A day is marked only where it stands well clear of this bus’s own ' +
     'median of ' + _tlN(mN) + ' halts and ' + _tlDur(mX) + '.</div>' +
     '<table class="tl-t tl-t3"><thead><tr>' +
-    '<th>Day</th><th>Route halts</th><th>Longest route halt</th>' +
+    '<th>Day</th><th>Route halts</th><th>Halt time</th><th>Longest route halt</th>' +
     (hasLo ? '<th>Between runs</th>' : '') +
     '<th>Distance</th><th>Moving time</th><th>Window (on duty)</th>' +
     '</tr></thead><tbody>' + body + '</tbody></table>';
