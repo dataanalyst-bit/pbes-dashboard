@@ -49130,6 +49130,12 @@ function _tlHaltCard(rows, lock) {
   /* the minutes those halts took \u2014 ten one-minute stops and one ten-minute
      stop are the same count and a very different day */
   var mins = function (r) { return (r.sm && r.sm[_tlBand]) || 0; };
+  /* 10 Dec — and the longest of them, inside the same band. It used to be the
+     longest halt of the day whatever band was chosen, so "3 to 5 mins" sat
+     beside a 44-minute figure. Falls back to the old field for a cached
+     payload built before sxb existed. */
+  var longest = function (r) {
+    return (r.sxb && r.sxb[_tlBand] != null) ? r.sxb[_tlBand] : (r.sx || 0); };
   if (!rows.some(function (r) { return r.sc; })) {
     return '<div class="tl-card"><div class="tl-ch"><h3>' + _tlIco('pause') +
       ' Halts on the Route</h3></div><div class="tl-cb"><div class="tl-empty">' +
@@ -49145,12 +49151,12 @@ function _tlHaltCard(rows, lock) {
     var n = cnt(w);
     var b = B[r.b] || (B[r.b] = { b: r.b, veh: {}, n: 0, hm: 0, vd: 0, mx: 0, lo: 0, lot: 0 });
     b.veh[r.v] = 1; b.n += n; b.hm += mins(w); b.vd++; b.lo += (w.lo || 0); b.lot += (w.lot || 0);
-    if ((w.sx || 0) > b.mx) b.mx = w.sx || 0;
+    if (longest(w) > b.mx) b.mx = longest(w);
     var k = r.b + '|' + r.v;
     var v = V[k] || (V[k] = { b: r.b, v: r.v, route: RT[r.v] || '', n: 0, hm: 0, vd: 0, mx: 0,
       lo: 0, lot: 0, days: [] });
     v.n += n; v.hm += mins(w); v.vd++; v.lo += (w.lo || 0); v.lot += (w.lot || 0);
-    if ((w.sx || 0) > v.mx) v.mx = w.sx || 0;
+    if (longest(w) > v.mx) v.mx = longest(w);
     v.days.push(r);
   });
   /* an older cached payload has no layover split; the column is then absent
@@ -49202,12 +49208,11 @@ function _tlHaltCard(rows, lock) {
         TL_BAND_LAB[_tlBand].toLowerCase() + '</span></td>' +
       '<td><b>' + _tlDur(o.hm) + '</b><span class="tl-sub">' +
         _tlDur(o.vd ? o.hm / o.vd : 0) + ' a bus a day</span></td>' +
-      '<td>' + _tlPill(cN(o), _tlN(o.per, 1), 'per bus a day') + '</td>' +
+      '<td>' + _tlPill(cN(o), _tlN(o.per, 1), 'halts per bus, per day it ran') + '</td>' +
       '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest route halt</span></td>' +
-      (hasLo ? '<td><b>' + _tlN(o.loH) + ' h</b><span class="tl-sub">' + _tlN(o.lo) +
-        ' waits between runs</span></td>' : '') + '</tr>';
+      '</tr>';
     if (!open) return row;
-    return row + '<tr class="tl-sub-row"><td colspan="' + (hasLo ? 7 : 6) + '">' +
+    return row + '<tr class="tl-sub-row"><td colspan="6">' +
       _tlVehHalts(V, o.b) + '</td></tr>';
   }).join('');
 
@@ -49228,15 +49233,16 @@ function _tlHaltCard(rows, lock) {
     (tw ? '<span class="ex-switch tl-trip">' + tw + '</span>' : '') +
     '<span class="ex-switch">' + sw + '</span></div>' +
     '<div class="tl-cb flush"><table class="tl-t"><thead><tr>' +
-    '<th>Branch</th><th>Buses</th><th>Route halts</th><th>Halt time</th><th>Per bus a day</th>' +
-    '<th>Longest route halt</th>' + (hasLo ? '<th>Between runs</th>' : '') +
+    '<th>Branch</th><th>Buses</th><th>Route halts</th><th>Halt time</th>' +
+    '<th>Halts per bus a day</th>' +
+    '<th>Longest route halt</th>' +
     '</tr></thead><tbody>' + body + '</tbody></table></div>' + tripWarn + flat +
     (hasLo ? '<p class="tl-note"><b>The wait at school is not a halt on the route.</b> A bus ' +
       'parks between the morning and the afternoon run, and that wait is a stationary segment ' +
       'like any other \u2014 it was being reported as the longest halt, hours long, on nearly every ' +
       'day. A stop of ' + _tlN((_TLOG && _TLOG.layoverMin) || 45) + ' minutes or more is now ' +
-      'counted and timed in its own column instead. Nothing is lost: that standing time still ' +
-      'belongs to the duty day, which is what <b>Idle commitment</b> above measures.</p>' : '') +
+      'left out of every halt figure here. Nothing is lost: that standing time still belongs ' +
+      'to the duty day, which is what <b>Idle commitment</b> above measures.</p>' : '') +
     '<p class="tl-note"><b>Over 30 seconds means every halt in the log.</b> The export records ' +
     'whole minutes and nothing shorter — the shortest halt in the month is one minute — so no ' +
     'shorter stop exists to count. Use the longer bands to separate a set-down at a gate from a ' +
@@ -49269,15 +49275,14 @@ function _tlVehHalts(V, branch) {
         _tlDur(o.vd ? o.hm / o.vd : 0) + ' a day</span></td>' +
       '<td>' + _tlPill(cN(o), _tlN(o.vd ? o.n / o.vd : 0, 1), 'a day') + '</td>' +
       '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest route halt</span></td>' +
-      (hasLo ? '<td><b>' + _tlN(o.lot / 60) + ' h</b><span class="tl-sub">' + _tlN(o.lo) +
-        ' waits between runs</span></td>' : '') + '</tr>';
+      '</tr>';
     if (!open) return row;
-    return row + '<tr class="tl-sub-row"><td colspan="' + (hasLo ? 7 : 6) + '">' +
+    return row + '<tr class="tl-sub-row"><td colspan="6">' +
       _tlDayHalts(o) + '</td></tr>';
   }).join('');
   return '<table class="tl-t tl-t2"><thead><tr>' +
     '<th>Route</th><th>Vehicle</th><th>Route halts</th><th>Halt time</th><th>Per day</th>' +
-    '<th>Longest route halt</th>' + (hasLo ? '<th>Between runs</th>' : '') +
+    '<th>Longest route halt</th>' +
     '</tr></thead><tbody>' + body + '</tbody></table>';
 }
 
@@ -49299,15 +49304,17 @@ function _tlDayHalts(o) {
   var hasLo = days.some(function (r) { var w = _tlOf(r); return w && w.lo != null; });
   var body = days.map(function (r) {
     var w = _tlOf(r) || { sc: [], sx: 0, lo: 0, lot: 0, km: 0, mv: 0, f: '', l: '' };
-    var n = (w.sc && w.sc[_tlBand]) || 0, x = w.sx || 0, hm = (w.sm && w.sm[_tlBand]) || 0;
+    var n = (w.sc && w.sc[_tlBand]) || 0, hm = (w.sm && w.sm[_tlBand]) || 0;
+    var x = (w.sxb && w.sxb[_tlBand] != null) ? w.sxb[_tlBand] : (w.sx || 0);
     var hotN = mN >= 3 && n >= mN * 1.5 && n >= mN + 4;
     var hotX = mX >= 20 && x >= mX * 1.5 && x >= mX + 30;
     return '<tr><td><b>' + _tlEsc(_tlDay(r.d)) + '</b></td>' +
       '<td>' + _tlPill(hotN ? 'tl-warn' : 'tl-mid', _tlN(n), n === 1 ? 'halt' : 'halts') + '</td>' +
       '<td><b>' + _tlDur(hm) + '</b><span class="tl-sub">halted in total</span></td>' +
       '<td>' + _tlPill(hotX ? 'tl-warn' : 'tl-mid', _tlDur(x), 'longest route halt') + '</td>' +
-      (hasLo ? '<td><b>' + _tlDur(w.lot || 0) + '</b><span class="tl-sub">' +
-        ((w.lo || 0) === 1 ? '1 wait' : _tlN(w.lo || 0) + ' waits') + ' between runs</span></td>' : '') +
+      /* 10 Dec — "Between runs" removed from all three tables at request. The
+         wait itself is still measured and still kept out of the halt figures;
+         it is simply no longer a column. */
       '<td><b>' + _tlN(w.km, 1) + '</b><span class="tl-sub">km</span></td>' +
       '<td><b>' + _tlHm(w.mv) + '</b><span class="tl-sub">moving</span></td>' +
       '<td><b>' + _tlEsc(w.f || '–') + ' – ' + _tlEsc(w.l || '–') +
@@ -49322,7 +49329,6 @@ function _tlDayHalts(o) {
     'median of ' + _tlN(mN) + ' halts and ' + _tlDur(mX) + '.</div>' +
     '<table class="tl-t tl-t3"><thead><tr>' +
     '<th>Day</th><th>Route halts</th><th>Halt time</th><th>Longest route halt</th>' +
-    (hasLo ? '<th>Between runs</th>' : '') +
     '<th>Distance</th><th>Moving time</th><th>Window (on duty)</th>' +
     '</tr></thead><tbody>' + body + '</tbody></table>';
 }
