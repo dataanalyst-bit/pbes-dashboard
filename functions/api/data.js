@@ -1,4 +1,12 @@
 // functions/api/data.js
+// v8 — ?section=diag → the System Health monitor. Three things make it unlike
+//      every other section: it is NEVER served from the edge cache and never
+//      put into it (a stale health report is worse than none); it is refused
+//      to branch-scoped accounts, because it reports script properties by
+//      name, trigger names and source workbook ids, which is operator
+//      information and no part of running a campus; and it needs no branch
+//      filter for the same reason — there is nothing in it belonging to a
+//      campus.
 // v7 — ?section=tlog → the GPS travel log behind the Transport tab's Travel
 //      Logs switch. Added to ALLOWED_SECTIONS, and branch-filtered in step 4:
 //      the rows name every vehicle and every movement time at every campus, and
@@ -57,7 +65,11 @@ const CACHE_TTL_SECONDS = 300; // edge freshness window (Apps Script keep-warm k
 // still one entry here — plus one line in step 4 if it carries personal data.
 const ALLOWED_SECTIONS = {
   pt1: 1, audit: 1, ptm: 1, civil: 1, syl: 1, vchk: 1, kptm: 1, sylc: 1,
-  term1: 1, meet: 1, dm: 1, naa: 1, bio: 1, adm27: 1, auravya: 1, tlog: 1
+  term1: 1, meet: 1, dm: 1, naa: 1, bio: 1, adm27: 1, auravya: 1, tlog: 1, diag: 1,
+  // 10 Dec — PTM 4 and the IIT (Aakash) Foundation student feedback, two more
+  // feeds in the Parentz Feedback group. Both carry a Branch column, so the
+  // generic table filter below scopes them to a principal's own branch.
+  ptm4: 1, iit: 1
 };
 
 // Heavier than the main payload and most sections change only when marks are
@@ -206,6 +218,21 @@ export async function onRequestGet({ request, env }) {
     }, 400);
   }
 
+  // ── 1b. System health is an operator's view ──
+  //   It carries no student, parent or staff data, so there is nothing to
+  //   filter by branch. What it does carry — the names of script properties
+  //   (several are API tokens), the trigger list and the id of every source
+  //   workbook — belongs to whoever runs the dashboard, not to a campus. A
+  //   branch-scoped account is refused outright rather than served a thinned
+  //   version, because there is no version of it a principal needs.
+  const DIAG_ROLES = { management: 1, admin_manager: 1, auditor: 1 };
+  if (section === "diag" && userBranch && !DIAG_ROLES[role]) {
+    return json({
+      error: true,
+      message: "System health is available to group-wide accounts only.",
+    }, 403);
+  }
+
   // Mint the photo cookie for this caller. Failure here is not fatal: the rest
   // of the dashboard works, only the vigilance photographs would not load.
   let photoCookie = null;
@@ -239,7 +266,11 @@ export async function onRequestGet({ request, env }) {
     "https://pbes-dashboard-cache.internal/api/data" + (section ? "/" + section : "")
   );
 
-  let upstream = (bypassCache || freshOnly) ? undefined : await cache.match(cacheKey);
+  /* diag reports the state of the caches, so a cached copy of it would be
+     reporting the state of things as they were up to half an hour ago — which
+     is exactly the mistake it exists to catch. */
+  const neverCache = section === "diag";
+  let upstream = (bypassCache || freshOnly || neverCache) ? undefined : await cache.match(cacheKey);
 
   if (!upstream) {
     const base = env.APPS_SCRIPT_URL;
@@ -298,7 +329,15 @@ export async function onRequestGet({ request, env }) {
         "Cache-Control": "s-maxage=" + ttl + ", stale-while-revalidate=3600",
       },
     });
-    await cache.put(cacheKey, upstream.clone());
+    if (!neverCache) await cache.put(cacheKey, upstream.clone());
+  }
+
+  /* Past the role gate above there is nothing in diag to filter. */
+  if (section === "diag") {
+    return withCookie(new Response(upstream.body, {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    }));
   }
 
   // ── 2b. The non-academic audit has its own access rule ──
@@ -442,6 +481,8 @@ export async function onRequestGet({ request, env }) {
      number of every parent who asked to be rung. A principal must receive only
      their own campus's rows, so this filter is not optional. */
   if (section === "term1") return withCookie(json(filterTablesByBranch(data, userBranch, "TERM1_RAW")));
+  if (section === "ptm4")  return withCookie(json(filterTablesByBranch(data, userBranch, "PTM4_RAW")));
+  if (section === "iit")   return withCookie(json(filterTablesByBranch(data, userBranch, "IIT_RAW")));
   // The meeting transcript is one group-wide document with no branch column;
   // filtering it by branch would blank it for every principal.
   if (section === "meet")  return withCookie(json(data));
