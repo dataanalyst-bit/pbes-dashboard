@@ -1938,7 +1938,25 @@ table.vckt tr.vck-c td.nm{font-weight:600;color:var(--tx)}
   font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
   padding: 11px 13px; text-align: left; color: #fff; background: #123a63; white-space: nowrap }
 #pane-ptm4 .p4-bt th.c1 { background: #1b4f73 } #pane-ptm4 .p4-bt th.c2 { background: #176b53 }
-#pane-ptm4 .p4-bt th.c3 { background: #15624f } #pane-ptm4 .p4-bt th.c4 { background: #4a3f8c }
+#pane-ptm4 .p4-bt th.c1b { background: #1f4468 }
+#pane-ptm4 .p4-bt th.c3 { background: #15624f }
+/* a branch opened into its class groups */
+#pane-ptm4 .p4-dash { color: var(--txl) }
+#pane-ptm4 .p4-exp {
+  font: inherit; font-size: 12px; cursor: pointer; margin-right: 6px; padding: 1px 6px;
+  border-radius: 5px; border: 1px solid var(--bor); background: transparent; color: var(--txm) }
+#pane-ptm4 .p4-exp:hover { border-color: #1a7f8e; color: #1a7f8e }
+#pane-ptm4 tr.p4-sub td { background: rgba(18,58,99,.045); font-size: 12.5px }
+html[data-theme="dark"] #pane-ptm4 tr.p4-sub td { background: rgba(255,255,255,.035) }
+#pane-ptm4 tr.p4-sub td.nm { font-weight: 700; color: var(--txm); padding-left: 30px }
+#pane-ptm4 tr.p4-sub td.nm i {
+  display: inline-block; width: 11px; height: 11px; margin-right: 8px; vertical-align: -1px;
+  border-left: 2px solid rgba(26,127,142,.55); border-bottom: 2px solid rgba(26,127,142,.55);
+  border-radius: 0 0 0 3px }
+#pane-ptm4 tr.p4-sub td.t2 { background: rgba(22,160,106,.07) }
+#pane-ptm4 tr.p4-sub td.t3 { background: rgba(112,92,208,.07) }
+#pane-ptm4 tr.p4-sub td.t4 { background: rgba(216,150,40,.08) }
+#pane-ptm4 tr.p4-sub td.t5 { background: rgba(195,60,60,.07) } #pane-ptm4 .p4-bt th.c4 { background: #4a3f8c }
 #pane-ptm4 .p4-bt th.c5 { background: #8a5a1e } #pane-ptm4 .p4-bt th.c6 { background: #7d2340 }
 #pane-ptm4 .p4-t td { padding: 11px 13px; border-bottom: 1px solid var(--bor); white-space: nowrap }
 #pane-ptm4 .p4-t tbody tr:last-child td { border-bottom: none }
@@ -7438,20 +7456,19 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
       </div>
 
       <div class="p4-card">
-        <div class="p4-sh"><span class="ic">👥</span>
-          <div><h3>Class by Class</h3><p>Every class that answered, with its own average and its own NPS.</p></div>
-        </div>
-        <div class="p4-filters" id="p4-f-cls"></div>
-        <div id="p4-cls"></div>
-      </div>
-
-      <div class="p4-card">
         <div class="p4-sh"><span class="ic">💬</span>
           <div><h3>What Parents Wrote &mdash; Feedback Comments Analysis</h3>
             <p>Each comment read for tone, then grouped. Click a band to read only those.</p></div>
         </div>
         <div class="p4-filters" id="p4-f-sent"></div>
         <div id="p4-sent"></div>
+      </div>
+      <div class="p4-card">
+        <div class="p4-sh"><span class="ic">👥</span>
+          <div><h3>Class by Class</h3><p>Every class that answered, with its own average and its own NPS.</p></div>
+        </div>
+        <div class="p4-filters" id="p4-f-cls"></div>
+        <div id="p4-cls"></div>
       </div>
     </div>
   </div>
@@ -50373,6 +50390,15 @@ function _dgSettings(D) {
              (g === 'ALL' || o.grp === g);
     });
   }
+  /* The roll for a branch, when the dashboard has loaded it. Without it the
+     reply rate cannot be worked out and the column says so rather than
+     inventing a denominator. */
+  function strengthOf(b) {
+    try { var S = window._STUDENTS_BY_BRANCH; if (S && S[b] != null) return +S[b] || null; } catch (e) {}
+    return null;
+  }
+  var _p4Open = {};
+  window._p4Toggle = function (b) { _p4Open[b] = !_p4Open[b]; p4Paint(); };
   function npsOf(R) {
     var v = R.map(function (r) { return r.nps; }).filter(function (x) { return x != null; });
     if (!v.length) return null;
@@ -50409,6 +50435,12 @@ function _dgSettings(D) {
     else if (what === 'detr')   { L = R.filter(function (r) { return r.nps != null && r.nps <= 6; }); title = 'Detractors'; sub = 'scored 6 or below'; }
     else if (what === 'bnps')   { L = R.filter(function (r) { return r.br === a && r.nps != null && (b === 'p' ? r.nps >= 9 : b === 'd' ? r.nps <= 6 : r.nps >= 7 && r.nps <= 8); });
                                   title = a + ' · ' + (b === 'p' ? 'Promoters' : b === 'd' ? 'Detractors' : 'Passives'); sub = 'by their recommend score'; }
+    else if (what === 'bgrp')   { L = R.filter(function (r) { return r.br === a && r.grp === b; }); title = a + ' · ' + b; sub = 'every response from this class group'; }
+    else if (what === 'bgnps')  { var pr = String(b).split('\u0001'), gg = pr[0], kk = pr[1];
+                                  L = R.filter(function (r) { return r.br === a && r.grp === gg && r.nps != null &&
+                                    (kk === 'p' ? r.nps >= 9 : kk === 'd' ? r.nps <= 6 : r.nps >= 7 && r.nps <= 8); });
+                                  title = a + ' · ' + gg + ' · ' + (kk === 'p' ? 'Promoters' : kk === 'd' ? 'Detractors' : 'Passives');
+                                  sub = 'by their recommend score'; }
     else if (what === 'wrote')  { L = R.filter(function (r) { return r.txt; }); title = 'Wrote a comment'; sub = 'responses carrying written feedback'; }
     else if (what === 'q')      { L = R.filter(function (r) { return r.q[a] != null; }); title = a; sub = 'every response that rated this question'; }
     else if (what === 'qs')     { L = R.filter(function (r) { return r.q[a] != null && Math.round(r.q[a]) === +b; }); title = a + ' · rated ' + b; sub = 'responses giving this rating'; }
@@ -50428,6 +50460,12 @@ function _dgSettings(D) {
     openModal('PTM 4 · ' + title, L.length + ' of ' + R.length + ' responses · ' + sub,
               L.map(p4Rec), P4COLS);
   };
+  /* An element already carrying a class needs the handler merged into that
+     same attribute: a second class="..." is dropped by the browser, which
+     left these cells clickable but without the cursor that says so. */
+  function clkc(cls, what, a, b) {
+    return clk(what, a, b).replace('class="p4-clk"', 'class="' + cls + ' p4-clk"');
+  }
   function clk(what, a, b) {
     return ' class="p4-clk" onclick="_p4Open(&quot;' + what + '&quot;' +
       (a == null ? '' : ',&quot;' + String(a).replace(/"/g, '') + '&quot;') +
@@ -50530,20 +50568,46 @@ function _dgSettings(D) {
     var brs = {};
     R.forEach(function (r) { var k = String(r.br || '—').trim(); (brs[k] = brs[k] || []).push(r); });
     var bk = Object.keys(brs).sort();
+    /* One line per branch, opening into the four class groups beneath it.
+       A campus at +36 can be carrying a Prep at +100 and a middle school in
+       the red, and the branch line says neither. Every count on both levels
+       opens the responses behind it. */
+    function npsCells(L, nm, open, pre, grp) {
+      var nn = npsOf(L);
+      var a = mean(L.map(function (r) { return r.avg; }).filter(function (x) { return x != null; }));
+      var st = strengthOf(pre);
+      return '<td' + (open ? open.replace('class="p4-clk"', 'class="nm p4-clk"') : ' class="nm"') +
+        '>' + nm + '</td>' +
+        '<td' + clk(grp ? 'bgrp' : 'branch', pre, grp) + '>' + L.length + '</td>' +
+        /* The roll is a branch figure, so only the branch line can carry a
+           reply rate. A class group measured against the whole campus roll
+           would read as 4% when nearly every family in it replied. */
+        '<td' + (grp ? '' : clkc('rr', 'branch', pre)) + '>' +
+          (grp ? '<span class="p4-dash">—</span>' : (st ? pc(L.length, st) : '—')) + '</td>' +
+        '<td' + clkc('t2', grp ? 'bgrp' : 'branch', pre, grp) + '>' + f1(a) + '</td>' +
+        '<td' + clkc('t2', grp ? 'bgrp' : 'branch', pre, grp) + '>' + (nn ? (nn.s > 0 ? '+' + nn.s : nn.s) : '—') + '</td>' +
+        '<td' + clkc('t3', grp ? 'bgnps' : 'bnps', pre, (grp ? grp + '\u0001' : '') + 'p') + '>' + (nn ? '<b>' + nn.p + '</b> (' + pc(nn.p, nn.n) + ')' : '—') + '</td>' +
+        '<td' + clkc('t4', grp ? 'bgnps' : 'bnps', pre, (grp ? grp + '\u0001' : '') + 'a') + '>' + (nn ? '<b>' + nn.pa + '</b> (' + pc(nn.pa, nn.n) + ')' : '—') + '</td>' +
+        '<td' + clkc('t5', grp ? 'bgnps' : 'bnps', pre, (grp ? grp + '\u0001' : '') + 'd') + '>' + (nn ? '<b>' + nn.d + '</b> (' + pc(nn.d, nn.n) + ')' : '—') + '</td>';
+    }
     $('p4-nps').innerHTML = '<div class="fb-scroll"><table class="p4-t p4-bt"><thead><tr>' +
-      '<th class="c0">📍 Branch</th><th class="c1">👥 Responses</th><th class="c2">⭐ Average</th>' +
+      '<th class="c0">📍 Branch</th><th class="c1">👥 Responses</th><th class="c1b">📬 Reply rate</th>' +
+      '<th class="c2">⭐ Average</th>' +
       '<th class="c3">📊 NPS</th><th class="c4">👍 Promoters</th><th class="c5">😐 Passives</th>' +
       '<th class="c6">👎 Detractors</th></tr></thead><tbody>' +
       bk.map(function (b) {
-        var L = brs[b], n = npsOf(L);
-        var a = mean(L.map(function (r) { return r.avg; }).filter(function (x) { return x != null; }));
-        return '<tr><td class="nm"' + clk('branch', b) + '><span>🏫</span> ' + esc(b) + '</td>' +
-          '<td' + clk('branch', b) + '>' + L.length + '</td>' +
-          '<td class="t2"' + clk('branch', b) + '>' + f1(a) + '</td>' +
-          '<td class="t2"' + clk('branch', b) + '>' + (n ? (n.s > 0 ? '+' + n.s : n.s) : '—') + '</td>' +
-          '<td class="t3"' + clk('bnps', b, 'p') + '>' + (n ? '<b>' + n.p + '</b> (' + pc(n.p, n.n) + ')' : '—') + '</td>' +
-          '<td class="t4"' + clk('bnps', b, 'a') + '>' + (n ? '<b>' + n.pa + '</b> (' + pc(n.pa, n.n) + ')' : '—') + '</td>' +
-          '<td class="t5"' + clk('bnps', b, 'd') + '>' + (n ? '<b>' + n.d + '</b> (' + pc(n.d, n.n) + ')' : '—') + '</td></tr>';
+        var L = brs[b], open = !!_p4Open[b];
+        var gs = P4GRP.filter(function (g) { return L.some(function (r) { return r.grp === g; }); });
+        var head = (gs.length > 1
+          ? '<button class="p4-exp" onclick="_p4Toggle(&quot;' + esc(b) + '&quot;)">' +
+            (open ? '\u25be' : '\u25b8') + '</button>'
+          : '') + '<span>\uD83C\uDFEB</span> ' + esc(b);
+        var out = '<tr>' + npsCells(L, head, clk('branch', b), b) + '</tr>';
+        if (open) out += gs.map(function (g) {
+          var G = L.filter(function (r) { return r.grp === g; });
+          return '<tr class="p4-sub">' + npsCells(G, '<i></i>' + esc(g), clk('bgrp', b, g), b, g) + '</tr>';
+        }).join('');
+        return out;
       }).join('') + '</tbody></table></div>';
 
     /* ── the eight questions ── */
@@ -50603,7 +50667,7 @@ function _dgSettings(D) {
         return '<tr><td class="nm"' + clk('branch', b) + '><span>🏫</span> ' + esc(b) + '</td>' +
           P4Q.map(function (q) {
             var a = mean(brs[b].map(function (r) { return r.q[q]; }).filter(function (x) { return x != null; }));
-            return '<td class="t2"' + clk('bq', b, q) + '>' + f1(a) + '</td>';
+            return '<td' + clkc('t2', 'bq', b, q) + '>' + f1(a) + '</td>';
           }).join('') + '</tr>';
       }).join('') + '</tbody></table></div>';
 
