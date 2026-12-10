@@ -19292,7 +19292,13 @@ function openModal(title, sub, rows, columns, fx) {
   
   // Build header
   const thead = document.getElementById('modal-thead');
-  thead.innerHTML = '<tr>' + columns.map(c => `<th style="background:#EEF2FF;color:#1E4FD8;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:10px 13px;text-align:left;border-bottom:2px solid #E0E8FF;white-space:nowrap;">${c.label}</th>`).join('') + '</tr>';
+  /* A column may opt into a wrapped header by setting wrap:true — used where
+     the label is a whole survey question rather than a field name. Columns
+     that do not set it keep the original single-line uppercase header, so
+     every other record view on the dashboard is untouched. */
+  thead.innerHTML = '<tr>' + columns.map(c => c.wrap
+    ? `<th style="background:#EEF2FF;color:#1E4FD8;font-size:11px;font-weight:700;padding:9px 12px;text-align:left;border-bottom:2px solid #E0E8FF;white-space:normal;line-height:1.45;min-width:200px;max-width:280px;vertical-align:bottom;">${c.label}</th>`
+    : `<th style="background:#EEF2FF;color:#1E4FD8;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;padding:10px 13px;text-align:left;border-bottom:2px solid #E0E8FF;white-space:nowrap;">${c.label}</th>`).join('') + '</tr>';
   
   window._modalColumns = columns;
   document.getElementById('modal-table-wrap').style.display='';
@@ -50902,10 +50908,26 @@ function _dgSettings(D) {
      Same record window as the rest of the dashboard. A student's written
      review travels with the row, so a weak subject opens straight onto the
      students who said so rather than onto a count. */
+  /* The sheet names each column in one or two words, but the students were
+     asked a full question. The record view carries the question as it was
+     put to them, so a reader judging a 2.68 on Pace is reading what Pace
+     actually asked rather than guessing from the heading. Taken from the
+     live Foundation feedback form. */
+  var IIQ = {
+    'Physics': 'How clearly are Physics concepts, derivations and numerical problems explained in your Foundation classes?',
+    'Chemistry': 'How well are Chemistry concepts, reactions and formulae taught and revised in your Foundation classes?',
+    'Mathematics': 'How effective are the Foundation Mathematics classes in building your problem-solving speed and accuracy?',
+    'Biology': 'How clearly are Biology concepts, diagrams and terminology explained in your Foundation classes?',
+    'Doubt Clarification': 'How satisfied are you with the way your doubts are addressed during and after the Foundation classes?',
+    'Study Material & Tests': 'How useful are the Foundation study material, worksheets and periodic tests for your preparation?',
+    'Pace & Workload Balance': 'How well is the Foundation class pace balanced with your regular school syllabus and workload?',
+    'Review': 'In your own words, what is working well in the Foundation Programme and what would you like the school to improve?'
+  };
   var IICOLS = [{ key: 'Branch', label: 'Branch' }, { key: 'Student', label: 'Student' },
     { key: 'Class', label: 'Class' }, { key: 'Section', label: 'Section' }]
-    .concat(IIS.map(function (k) { return { key: k, label: k }; }))
-    .concat([{ key: 'Average', label: 'Average' }, { key: 'Review', label: 'Review' }]);
+    .concat(IIS.map(function (k) { return { key: k, label: IIQ[k] || k, wrap: true }; }))
+    .concat([{ key: 'Average', label: 'Average' },
+             { key: 'Review', label: IIQ.Review, wrap: true }]);
   var IIBACK = { 5: 'Excellent', 4: 'Very Good', 3: 'Good', 2: 'Average', 1: 'Needs Improvement' };
   function iiRec(r) {
     var o = { Branch: r.br, Student: r.student, Class: r.cls, Section: r.sec,
@@ -50931,7 +50953,12 @@ function _dgSettings(D) {
                                   title = a + (b ? ' \u00b7 ' + b : ''); sub = 'reviews that mention this theme'; }
     if (typeof openModal !== 'function') return;
     openModal('IIT Foundation \u00b7 ' + title, L.length + ' of ' + R.length + ' students \u00b7 ' + sub,
-              L.map(iiRec), IICOLS);
+              L.map(iiRec), IICOLS,
+              'Every question above is worded as the students were asked it on the Foundation ' +
+              'feedback form. The seven rated questions offered Excellent, Very Good, Good, Average, ' +
+              'Needs Improvement and Not applicable to me. Average is those answers read out of 5 ' +
+              '(Excellent 5 down to Needs Improvement 1), with \u201cNot applicable to me\u201d left out ' +
+              'rather than counted as a low mark, so a student who skipped Biology is not penalised for it.');
   };
   function ick(what, a, b) {
     return ' class="p4-clk" onclick="_iiOpen(&quot;' + what + '&quot;' +
