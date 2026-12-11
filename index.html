@@ -2046,6 +2046,16 @@ table.tc-t td.tc-go:hover{outline:2px solid #15803D;outline-offset:-2px}
 .ii-rv p.no { color: #94A3B8; font-style: italic }
 
 #pane-ptm4 .p4-dash { color: var(--txl) }
+#pane-ptm4 .p4-noexp {
+  display: inline-block; width: 19px; text-align: center; color: var(--txl); cursor: help }
+#pane-ptm4 .p4-only, #pane-ptm4 .p4-rrpart i {
+  font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .03em;
+  margin-left: 7px; padding: 2px 6px; border-radius: 5px; white-space: nowrap;
+  color: #8a5a1e; background: rgba(216,150,40,.16) }
+#pane-ptm4 .p4-rrpart { cursor: help }
+#pane-ptm4 .p4-rrpart i { margin-left: 5px }
+html[data-theme="dark"] #pane-ptm4 .p4-only,
+html[data-theme="dark"] #pane-ptm4 .p4-rrpart i { color: #f0c45a; background: rgba(240,196,90,.15) }
 #pane-ptm4 .p4-exp {
   font: inherit; font-size: 12px; cursor: pointer; margin-right: 6px; padding: 1px 6px;
   border-radius: 5px; border: 1px solid var(--bor); background: transparent; color: var(--txm) }
@@ -51013,6 +51023,36 @@ function _dgSettings(D) {
        A campus at +36 can be carrying a Prep at +100 and a middle school in
        the red, and the branch line says neither. Every count on both levels
        opens the responses behind it. */
+    /* THE REPLY RATE, AND WHEN IT MEANS ANYTHING
+
+       Two things were making a correct figure look broken at Boduppal.
+
+       Rounding. 17 replies against a roll of 3,584 is 0.47%, which whole
+       percentages render as "0%" — indistinguishable from a branch that
+       sent the form and got nothing back. Anything under 1% now carries a
+       decimal so a small rate reads as small rather than as absent.
+
+       The denominator. Every one of those 17 replies is Grade 10, so PTM 4
+       plainly went to one year group there, not to the school. Dividing by
+       the whole campus roll answers a question nobody asked. Where the
+       replies cover a single class group the rate is marked, and the
+       tooltip names the group, so it is read as what it is rather than as
+       a collapse in participation. */
+    function rrCell(L, st) {
+      if (!st) return '—';
+      var pct = 100 * L.length / st;
+      var txt = pct > 0 && pct < 1 ? pct.toFixed(1) + '%' : Math.round(pct) + '%';
+      var gs = {};
+      L.forEach(function (r) { if (r.grp) gs[r.grp] = 1; });
+      var only = Object.keys(gs);
+      if (only.length === 1) {
+        return '<span class="p4-rrpart" title="' + L.length + ' of ' + st + ' on the roll. Every reply ' +
+          'here is ' + esc(only[0]) + ', so the form went to that group rather than the whole campus — ' +
+          'read against the full roll this understates it.">' + txt +
+          ' <i>' + esc(only[0]) + ' only</i></span>';
+      }
+      return '<span title="' + L.length + ' of ' + st + ' on the roll">' + txt + '</span>';
+    }
     function npsCells(L, nm, open, pre, grp) {
       var nn = npsOf(L);
       var a = mean(L.map(function (r) { return r.avg; }).filter(function (x) { return x != null; }));
@@ -51024,7 +51064,7 @@ function _dgSettings(D) {
            reply rate. A class group measured against the whole campus roll
            would read as 4% when nearly every family in it replied. */
         '<td' + (grp ? '' : clkc('rr', 'branch', pre)) + '>' +
-          (grp ? '<span class="p4-dash">—</span>' : (st ? pc(L.length, st) : '—')) + '</td>' +
+          (grp ? '<span class="p4-dash">—</span>' : rrCell(L, st)) + '</td>' +
         '<td' + clkc('t2', grp ? 'bgrp' : 'branch', pre, grp) + '>' + f1(a) + '</td>' +
         '<td' + clkc('t2', grp ? 'bgrp' : 'branch', pre, grp) + '>' + (nn ? (nn.s > 0 ? '+' + nn.s : nn.s) : '—') + '</td>' +
         '<td' + clkc('t3', grp ? 'bgnps' : 'bnps', pre, (grp ? grp + '\u0001' : '') + 'p') + '>' + (nn ? '<b>' + nn.p + '</b> (' + pc(nn.p, nn.n) + ')' : '—') + '</td>' +
@@ -51039,10 +51079,16 @@ function _dgSettings(D) {
       bk.map(function (b) {
         var L = brs[b], open = !!_p4Open[b];
         var gs = P4GRP.filter(function (g) { return L.some(function (r) { return r.grp === g; }); });
+        /* A branch whose replies sit in one class group has nothing to open
+           into, and an absent arrow where the other rows have one reads as a
+           row that failed to load. It gets a quiet marker naming the group
+           instead, so the reason is on the page. */
         var head = (gs.length > 1
           ? '<button class="p4-exp" onclick="_p4Toggle(&quot;' + esc(b) + '&quot;)">' +
             (open ? '\u25be' : '\u25b8') + '</button>'
-          : '') + '<span>\uD83C\uDFEB</span> ' + esc(b);
+          : '<span class="p4-noexp" title="Every reply from this branch is ' +
+            esc(gs[0] || 'one class group') + ', so there is nothing to break out.">\u2022</span>') +
+          '<span>\uD83C\uDFEB</span> ' + esc(b);
         var out = '<tr>' + npsCells(L, head, clk('branch', b), b) + '</tr>';
         if (open) out += gs.map(function (g) {
           var G = L.filter(function (r) { return r.grp === g; });
