@@ -1640,28 +1640,20 @@ table.tc-t th{background:#0C3B26;color:#EADFB4;font-weight:800;font-size:11px;le
 table.tc-t th.n,table.tc-t td.n{text-align:center}
 table.tc-t td{padding:10px 12px;border-bottom:1px solid var(--bor);white-space:nowrap}
 table.tc-t td.tc-b{font-weight:800;color:var(--tx)}
-table.tc-t td.tc-un{color:#8a5a1e;background:rgba(216,150,40,.12);font-weight:800}
-table.tc-t td.tc-nc{color:#a32b2b;background:rgba(195,60,60,.11);font-weight:800}
-table.tc-t td.tc-mv{color:#0b7a4b;background:rgba(22,160,106,.12);font-weight:800}
+table.tc-t td.tc-v{color:#0b7a4b;background:rgba(22,160,106,.12);font-weight:800}
+table.tc-t td.tc-l{color:#a32b2b;background:rgba(195,60,60,.11);font-weight:800}
+table.tc-t td.tc-i{color:#8a5a1e;background:rgba(216,150,40,.13);font-weight:800}
 table.tc-t td.tc-tot{font-weight:900;color:var(--tx)}
 table.tc-t td.tc-go{cursor:pointer}
 table.tc-t td.tc-go:hover{outline:2px solid #167A41;outline-offset:-2px}
 table.tc-t tr.tc-all td{border-top:2px solid #0C3B26;background:rgba(12,59,38,.07);font-weight:800}
 [data-theme="dark"] table.tc-t tr.tc-all td{background:rgba(255,255,255,.06)}
-[data-theme="dark"] table.tc-t td.tc-un{color:#f0c45a}
-[data-theme="dark"] table.tc-t td.tc-nc{color:#ff8e8e}
-[data-theme="dark"] table.tc-t td.tc-mv{color:#4fd79b}
-#adm-tc .tc-bar{display:flex;height:11px;border-radius:6px;overflow:hidden;background:rgba(128,128,128,.14)}
-#adm-tc .tc-bar i{display:block;height:100%}
-#adm-tc .tc-bar .u{background:#e0a33d}
-#adm-tc .tc-bar .c{background:#c0392b}
-#adm-tc .tc-bar .m{background:#16a06a}
-#adm-tc .tc-key{display:flex;flex-wrap:wrap;gap:7px 20px;margin-top:11px;font-size:11.5px;color:var(--txm)}
-#adm-tc .tc-key span{display:flex;align-items:center;gap:7px}
-#adm-tc .tc-key i{width:13px;height:13px;border-radius:4px;flex:none}
-#adm-tc .tc-key .u{background:#e0a33d}
-#adm-tc .tc-key .c{background:#c0392b}
-#adm-tc .tc-key .m{background:#16a06a}
+[data-theme="dark"] table.tc-t td.tc-v{color:#4fd79b}
+[data-theme="dark"] table.tc-t td.tc-l{color:#ff8e8e}
+[data-theme="dark"] table.tc-t td.tc-i{color:#f0c45a}
+#adm-tc .tc-avg{font-weight:800;color:#1f5fa8;cursor:help}
+#adm-tc .tc-avg small{font-size:9.5px;font-weight:700;opacity:.65;margin-left:1px}
+[data-theme="dark"] #adm-tc .tc-avg{color:#8cc2f5}
 /* ── THE HAIRLINE ACROSS THE PANELS (5 Dec 2026) ──
    At browser zooms other than 100% a single device-pixel row of the whole
    scrolling area stops being painted and the page shows through. Measured on
@@ -7816,11 +7808,11 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
       <div class="au-sec">
         <h3>📞 Telecaller report · Niharika</h3>
         <div class="sub">Niharika works across all five branches, calling the leads a counsellor has not
-          reached yet. Her work is counted from the call log: a call is counted once it is marked
-          <b>done</b> and her name is on the note, and the same call written into more than one slot is
-          counted once. <b>Untouched</b> and <b>Not connected</b> are calls that ended with the lead still
-          in that state; <b>Moved on</b> are the ones she carried past it. Click any figure for the leads
-          behind it.</div>
+          reached yet. Her work is counted from the call log: a call counts once it is marked <b>done</b>
+          and her name signs the note, and the same call written into more than one slot counts once.
+          <b>Avg calls per day</b> divides her calls by the days she actually called that branch, not by
+          every day on the calendar — hover it for the day count. The last three columns are where her
+          call left the lead. Click any figure for the leads behind it.</div>
         <div class="tc-sw" id="adm-tcsw"></div>
         <div id="adm-tc"></div>
       </div>
@@ -29376,11 +29368,28 @@ function _tcCalls(r) {
   Object.keys(seen).forEach(function (k) { out.push(seen[k]); });
   return out;
 }
+/* Where her call left the lead. The export numbers every status, and the
+   number is what is matched: "09 - Not Interested" and "04 - Interested"
+   both contain the word, and only the number tells them apart. */
 function _tcBucket(stage, r) {
-  var s = String(stage || (r && r.st) || '').trim().toLowerCase();
-  if (/^0?1\b|^untouched/.test(s)) return 'un';
-  if (/^0?2\b|^not\s*connected/.test(s)) return 'nc';
-  return 'mv';
+  var s = String(stage || (r && r.st) || '').trim();
+  var n = /^(\d{1,2})\s*-/.exec(s);
+  if (n) {
+    var k = +n[1];
+    if (k === 4) return 'intr';
+    if (k === 5) return 'visit';
+    /* 08 is Lost and 09 is Not Interested — two codes, one outcome for a
+       caller: the lead is closed and nobody is visiting. Counting only 08
+       would have hidden 177 of them. */
+    if (k === 8 || k === 9) return 'lost';
+    return 'other';
+  }
+  var t = s.toLowerCase();
+  if (/not\s*interested/.test(t)) return 'lost';
+  if (/\binterested\b/.test(t))   return 'intr';
+  if (/visit\s*scheduled|scheduled\s*campus\s*visit/.test(t)) return 'visit';
+  if (/\blost\b/.test(t))          return 'lost';
+  return 'other';
 }
 /* the day ranges behind the switch, worked out from the latest day the log
    itself carries rather than from the browser clock, so a dashboard opened
@@ -29438,7 +29447,8 @@ window._tcOpen = function (b, bucket) {
     var k = c.r.id || (c.r.ph + '␟' + c.r.name);
     if (seen[k]) return; seen[k] = 1; out.push(c.r);
   });
-  var BN = { un: 'left untouched', nc: 'left not connected', mv: 'moved on', ALL: 'all calls' };
+  var BN = { visit: 'moved to Visit Scheduled', lost: 'moved to Lost or Not Interested',
+             intr: 'moved to Interested', ALL: 'every call' };
   _admModal('Niharika · ' + (b === 'ALL' ? 'every branch' : b),
     _admN(out.length) + ' leads · ' + BN[bucket] + ' · ' + _tcLabel(_tcPeriod, rg),
     _admByBranchAcc(out));
@@ -29460,14 +29470,16 @@ function _admTele() {
     return;
   }
   var rg = _tcRange(_tcPeriod, G.last);
-  var m = {}, tot = { un: 0, nc: 0, mv: 0, n: 0, leads: {} };
+  var m = {}, tot = { n: 0, visit: 0, lost: 0, intr: 0, leads: {}, days: {} };
   G.calls.forEach(function (c) {
     if (rg && (c.day < rg[0] || c.day > rg[1])) return;
     var b = c.r.b || '(no branch)';
-    var o = m[b] || (m[b] = { un: 0, nc: 0, mv: 0, n: 0, leads: {} });
-    o[c.b]++; o.n++; tot[c.b]++; tot.n++;
+    var o = m[b] || (m[b] = { n: 0, visit: 0, lost: 0, intr: 0, leads: {}, days: {} });
+    o.n++; tot.n++;
+    if (c.b === 'visit' || c.b === 'lost' || c.b === 'intr') { o[c.b]++; tot[c.b]++; }
     var k = c.r.id || (c.r.ph + '␟' + c.r.name);
     o.leads[k] = 1; tot.leads[k] = 1;
+    o.days[c.day] = 1; tot.days[c.day] = 1;
   });
   var bk = Object.keys(m).sort(function (a, b) { return m[b].n - m[a].n; });
   if (!bk.length) {
@@ -29481,33 +29493,44 @@ function _admTele() {
       (v ? ' onclick="_tcOpen(&quot;' + _admEsc(b) + '&quot;,&quot;' + k + '&quot;)"' : '') +
       '>' + (v || '—') + '</td>';
   }
+  /* Her rate is calls divided by the days she actually called that branch,
+     not by every day on the calendar. A week she spent three days on Keesara
+     is three days of Keesara work, and dividing those calls across seven
+     would report a pace she never worked at. */
+  function avg(o) {
+    var d = Object.keys(o.days).length;
+    if (!d) return '<td class="n">—</td>';
+    return '<td class="n tc-avg" title="' + o.n + ' calls over ' + d +
+      (d === 1 ? ' day' : ' days') + ' of calling">' + (o.n / d).toFixed(1) +
+      '<small>/day</small></td>';
+  }
+  var dT = Object.keys(tot.days).length;
   var h = '<div class="tc-head">Counting <b>' + _admN(tot.n) + '</b> completed call' +
     (tot.n === 1 ? '' : 's') + ' across <b>' + _admN(Object.keys(tot.leads).length) +
-    '</b> lead' + (Object.keys(tot.leads).length === 1 ? '' : 's') + ' · ' +
+    '</b> lead' + (Object.keys(tot.leads).length === 1 ? '' : 's') + ' on <b>' + dT +
+    '</b> day' + (dT === 1 ? '' : 's') + ' of calling · ' +
     _admEsc(_tcLabel(_tcPeriod, rg)) + ' · log runs to ' + _admEsc(_admNice(G.last)) + '</div>';
   h += '<div class="fb-scroll"><table class="tc-t"><thead><tr><th>Branch</th>' +
-    '<th class="n">Untouched</th><th class="n">Not connected</th>' +
-    '<th class="n">Moved on</th><th class="n">Total calls</th>' +
-    '<th class="n">Leads reached</th><th style="min-width:150px">Split</th></tr></thead><tbody>' +
+    '<th class="n">Total calls</th><th class="n">Avg calls per day</th>' +
+    '<th class="n">Leads reached</th>' +
+    '<th class="n">→ Visit scheduled</th><th class="n">→ Lost / Not interested</th>' +
+    '<th class="n">→ Interested</th></tr></thead><tbody>' +
     bk.map(function (b) {
-      var o = m[b], w = o.n || 1;
+      var o = m[b];
       return '<tr><td class="tc-b">' + _admEsc(b) + '</td>' +
-        cell(o.un, b, 'un', 'n tc-un') + cell(o.nc, b, 'nc', 'n tc-nc') +
-        cell(o.mv, b, 'mv', 'n tc-mv') + cell(o.n, b, 'ALL', 'n tc-tot') +
-        '<td class="n">' + Object.keys(o.leads).length + '</td>' +
-        '<td><div class="tc-bar">' +
-          '<i class="u" style="width:' + (100 * o.un / w) + '%"></i>' +
-          '<i class="c" style="width:' + (100 * o.nc / w) + '%"></i>' +
-          '<i class="m" style="width:' + (100 * o.mv / w) + '%"></i></div></td></tr>';
+        cell(o.n, b, 'ALL', 'n tc-tot') + avg(o) +
+        '<td class="n tc-go" onclick="_tcOpen(&quot;' + _admEsc(b) + '&quot;,&quot;ALL&quot;)">' +
+          Object.keys(o.leads).length + '</td>' +
+        cell(o.visit, b, 'visit', 'n tc-v') + cell(o.lost, b, 'lost', 'n tc-l') +
+        cell(o.intr, b, 'intr', 'n tc-i') + '</tr>';
     }).join('') +
     '<tr class="tc-all"><td class="tc-b">All branches</td>' +
-      cell(tot.un, 'ALL', 'un', 'n tc-un') + cell(tot.nc, 'ALL', 'nc', 'n tc-nc') +
-      cell(tot.mv, 'ALL', 'mv', 'n tc-mv') + cell(tot.n, 'ALL', 'ALL', 'n tc-tot') +
-      '<td class="n">' + Object.keys(tot.leads).length + '</td><td></td></tr>' +
+      cell(tot.n, 'ALL', 'ALL', 'n tc-tot') + avg(tot) +
+      '<td class="n tc-go" onclick="_tcOpen(&quot;ALL&quot;,&quot;ALL&quot;)">' +
+        Object.keys(tot.leads).length + '</td>' +
+      cell(tot.visit, 'ALL', 'visit', 'n tc-v') + cell(tot.lost, 'ALL', 'lost', 'n tc-l') +
+      cell(tot.intr, 'ALL', 'intr', 'n tc-i') + '</tr>' +
     '</tbody></table></div>';
-  h += '<div class="tc-key"><span><i class="u"></i>Untouched — the lead was still untouched when ' +
-    'she finished</span><span><i class="c"></i>Not connected — rang, switched off, no response</span>' +
-    '<span><i class="m"></i>Moved on — she carried it past both, to follow-up, a visit or further</span></div>';
   el.innerHTML = h;
 }
 function admOpenWRank(id) {
