@@ -8200,10 +8200,14 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
                 onclick="exSetSitting('pt1')">PT-1 / IA-1</button>
         <button class="ex-sw" id="exsw-hy" role="tab" aria-selected="false"
                 onclick="exSetSitting('hy')">Half Yearly / Mid Term</button>
+        <button class="ex-sw" id="exsw-pt3" role="tab" aria-selected="false"
+                onclick="exSetSitting('pt3')">PT-3 / IA-3</button>
         <button class="ex-sw" id="exsw-t1" role="tab" aria-selected="false"
                 onclick="exSetSitting('t1')">Term 1 Report Card</button>
         <button class="ex-sw" id="exsw-cmp" role="tab" aria-selected="false"
                 onclick="exSetSitting('cmp')">PT-1 &rarr; Half Yearly</button>
+        <button class="ex-sw" id="exsw-cmp3" role="tab" aria-selected="false"
+                onclick="exSetSitting('cmp3')">PT-1 &rarr; PT-3</button>
       </div>
       <span id="exm-status" class="exm-status"></span>
     </div>
@@ -8385,7 +8389,7 @@ function applyFilters(){
    keeping the group's adjustment while showing one branch would score that
    branch against a cohort it is not in. */
 function _exOnFilter(){
-  _exCmp = null;
+  _exCmp = null; _exCmpCache = {};
   var cm = document.getElementById('exm-compare');
   if (cm && cm.style.display !== 'none') { _exRenderCompare(); return; }
   if (typeof _pt1Post === 'function') _pt1Post();
@@ -21313,8 +21317,29 @@ var EX_SITTINGS = {
   t1:  { key: 'students_t1', label: 'Term 1 Report Card',
          eyebrow: 'Term 1 Report Card', footer: 'Term 1 report card (internals and the term paper, out of 100)',
          title: 'Term 1 Report Card 2026–27',
-         headline: 'The term mark that goes on the report card — and what we do next' }
+         headline: 'The term mark that goes on the report card — and what we do next' },
+  /* The third periodic test, added 14 December 2026. Read exactly like PT-1:
+     one tab holding both boards, CBSE's PT-3 and CAIE's IA-3. */
+  pt3: { key: 'students_pt3', label: 'PT-3 / IA-3',
+         eyebrow: 'PT-3 &amp; IA-3', footer: 'PT-3 (CBSE) and IA-3 (CAIE)',
+         title: 'PT-3 / IA-3 Academic Review 2026–27',
+         headline: 'Where we are against our stage-wise targets — and what we do next' }
 };
+
+/* ── THE COMPARISONS ───────────────────────────────────────────────────────
+   PT-1 is always the baseline; what changes is the sitting it is read
+   against. Both comparisons run the identical code over a different second
+   table, so adding one is an entry here rather than a second copy of eight
+   hundred lines. _exCmpB() is the label every table prints for that side. */
+var EX_COMPARES = {
+  cmp:  { b: 'hy',  lab: 'Half Yearly / Mid Term', short: 'Half Yearly', low: 'half-yearly' },
+  cmp3: { b: 'pt3', lab: 'PT-3 / IA-3',            short: 'PT-3',        low: 'PT-3' }
+};
+function _exIsCmp(w) { return !!EX_COMPARES[w]; }
+function _exCmpB() { return EX_COMPARES[_exCmpKey] || EX_COMPARES.cmp; }
+function _exCmpLab() { return _exCmpB().lab; }
+function _exCmpLow() { return _exCmpB().low; }
+var _exCmpKey = 'cmp';
 /* The term one report card opens by default: it is the most recent sitting and
    the one that is actually sent home, so it is the first thing anyone opening
    this tab wants to see. It falls back through the half yearly to PT-1 when the
@@ -21423,10 +21448,15 @@ function _exShowCompare(on){
   if(st && on) st.textContent='';
 }
 function exSyncSwitch(){
-  [['pt1','exsw-pt1'],['hy','exsw-hy'],['t1','exsw-t1'],['cmp','exsw-cmp']].forEach(function(pair){
+  [['pt1','exsw-pt1'],['hy','exsw-hy'],['pt3','exsw-pt3'],['t1','exsw-t1'],
+   ['cmp','exsw-cmp'],['cmp3','exsw-cmp3']].forEach(function(pair){
     var b=document.getElementById(pair[1]); if(!b) return;
     var on=_exSitting===pair[0];
-    var ok=pair[0]==='cmp' ? (exHasSitting('pt1')&&exHasSitting('hy')) : exHasSitting(pair[0]);
+    /* a comparison needs BOTH its sittings, so it is offered only when the
+       workbook actually holds the second one */
+    var ok=_exIsCmp(pair[0])
+      ? (exHasSitting('pt1') && exHasSitting(EX_COMPARES[pair[0]].b))
+      : exHasSitting(pair[0]);
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', on?'true':'false');
     b.disabled = !ok && !on;
@@ -21439,9 +21469,13 @@ function exSyncSwitch(){
   });
   var tag=document.getElementById('exm-tag');
   if(tag){
-    var S=EX_SITTINGS[_exSitting]||EX_SITTINGS.pt1;
-    var t=_exPayload(); var n=(t&&t.students&&t.students.rows)?t.students.rows.length:0;
-    tag.innerHTML='CBSE &amp; CAIE · '+S.label+(n?' · '+n.toLocaleString('en-IN')+' students':'');
+    if(_exIsCmp(_exSitting)){
+      tag.innerHTML='CBSE &amp; CAIE · PT-1 compared with '+EX_COMPARES[_exSitting].lab;
+    } else {
+      var S=EX_SITTINGS[_exSitting]||EX_SITTINGS.pt1;
+      var t=_exPayload(); var n=(t&&t.students&&t.students.rows)?t.students.rows.length:0;
+      tag.innerHTML='CBSE &amp; CAIE · '+S.label+(n?' · '+n.toLocaleString('en-IN')+' students':'');
+    }
   }
 }
 
@@ -21449,7 +21483,9 @@ function exSyncSwitch(){
 function _exWhyUnavailable(which){
   var R = _pt1Raw;
   if (!R) return 'The review has not loaded yet.';
-  if (which === 'cmp') return 'Needs both PT-1 and the Half Yearly, and one of them has no rows yet.';
+  if (_exIsCmp(which))
+    return 'Needs both PT-1 and the ' + EX_COMPARES[which].lab +
+           ', and one of them has no rows yet.';
   var S = EX_SITTINGS[which]; if (!S) return '';
   var t = R[S.key];
   if (t === undefined) {
@@ -21523,7 +21559,7 @@ function _exResolveDefault(){
    went from 71 children to 13 has not really been measured twice and the
    reader has to be able to see that for themselves.
    ══════════════════════════════════════════════════════════════════════════ */
-var _exCmp = null;
+var _exCmp = null, _exCmpCache = {};
 
 var _EX_ROM = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 };
 function _exNGrade(v) {
@@ -21655,8 +21691,9 @@ function _exTeachLabel(rows, sj, cap) {
 }
 
 function _exBuildCompare() {
-  if (!_pt1Raw || !_pt1Raw.students || !_pt1Raw.students_hy) return null;
-  var tA = _pt1Raw.students, tB = _pt1Raw.students_hy;
+  var bKey = (EX_SITTINGS[_exCmpB().b] || {}).key || 'students_hy';
+  if (!_pt1Raw || !_pt1Raw.students || !_pt1Raw[bKey]) return null;
+  var tA = _pt1Raw.students, tB = _pt1Raw[bKey];
   if (!tA.rows || !tA.rows.length || !tB.rows || !tB.rows.length) return null;
 
   var obj = function (t) {
@@ -21765,7 +21802,19 @@ function _exBuildCompare() {
   };
   RA.forEach(stamp); RB.forEach(stamp);
 
+  /* How many ids are shared by two or more children on each side. The note
+     under the report says pairing children would be wrong and cites this; it
+     used to quote the half-yearly figures as constants, which were simply
+     untrue once a second comparison existed. Counted, per sitting, here. */
+  var dupIds = function (rows) {
+    var c = {}, n = 0;
+    rows.forEach(function (o) { if (o.id) c[o.id] = (c[o.id] || 0) + 1; });
+    Object.keys(c).forEach(function (k) { if (c[k] > 1) n++; });
+    return n;
+  };
+
   return { A: RA, B: RB, subjects: SUBJ, mean: mean, subOnly: subOnly, tix: TIX,
+           dupA: dupIds(RA), dupB: dupIds(RB),
            /* kept so an empty comparison can say WHICH columns it was given */
            hdrA: (tA.hdr || []).slice(), hdrB: (tB.hdr || []).slice(),
            nA: A.length, nB: B.length, placedA: RA.length, placedB: RB.length };
@@ -21978,7 +22027,7 @@ function exExportPDF() {
       return '<th rowspan="2" class="fixed">' + esc(c.label) + '</th>';
     }).join('') +
       '<th colspan="' + ptCols.length + '" class="ptgroup">PT-1</th>' +
-      '<th colspan="' + hyCols.length + '" class="hygroup">Half Yearly / Mid Term</th></tr>';
+      '<th colspan="' + hyCols.length + '" class="hygroup">' + _exCmpLab() + '</th></tr>';
     var headBottom = '<tr>' +
       ptCols.map(function (c) { return '<th class="ptsub">' + esc(c) + '</th>'; }).join('') +
       hyCols.map(function (c) { return '<th class="hysub">' + esc(c) + '</th>'; }).join('') +
@@ -22020,7 +22069,7 @@ function exExportPDF() {
     var colgroup = '<colgroup><col style="width:17%"><col style="width:7%"><col style="width:5%"><col style="width:5%"><col style="width:8%">' +
       Array(pctColCount).fill('<col style="width:' + pctColWidth + '%">').join('') + '</colgroup>';
     table = '<table class="paired">' + colgroup + '<thead>' + headTop + headBottom + '</thead><tbody>' + bodyRows + '</tbody></table>';
-    reportNote = '<div class="legend"><strong>Half Yearly / Mid Term compared with PT-1:</strong><span><i class="green"></i> Higher score</span><span><i class="red"></i> Lower score</span><span><i class="grey"></i> Same / not comparable</span></div><div class="method">Green means the Half Yearly / Mid Term percentage is higher than the same student\'s PT-1 percentage for that measure. Red means it is lower. This comparison is shown for the average and each subject. Unmatched or missing marks are not colour-rated.</div><div class="method">Paired by admission number where available. Where an admission number is missing in one sitting, a unique child-name + grade + section match is used. Ambiguous or unmatched records are shown separately; no marks are inferred.</div>';
+    reportNote = '<div class="legend"><strong>' + _exCmpLab() + ' compared with PT-1:</strong><span><i class="green"></i> Higher score</span><span><i class="red"></i> Lower score</span><span><i class="grey"></i> Same / not comparable</span></div><div class="method">Green means the Half Yearly / Mid Term percentage is higher than the same student\'s PT-1 percentage for that measure. Red means it is lower. This comparison is shown for the average and each subject. Unmatched or missing marks are not colour-rated.</div><div class="method">Paired by admission number where available. Where an admission number is missing in one sitting, a unique child-name + grade + section match is used. Ambiguous or unmatched records are shown separately; no marks are inferred.</div>';
   } else {
     table = '<table><thead><tr>' + s.columns.map(function (c) {
       return '<th>' + esc(c.label) + '</th>';
@@ -22030,7 +22079,7 @@ function exExportPDF() {
   }
 
   var countLine = cmp
-    ? 'PT-1: ' + cmp.ptCount + ' · Half yearly: ' + cmp.halfCount + ' · Matched students: ' + cmp.matchedCount + ' · Comparison rows: ' + cmp.rows.length
+    ? 'PT-1: ' + cmp.ptCount + ' · ' + _exCmpB().short + ': ' + cmp.halfCount + ' · Matched students: ' + cmp.matchedCount + ' · Comparison rows: ' + cmp.rows.length
     : s.rows.length.toLocaleString('en-IN') + ' records';
   w.document.open();
   w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(s.title) +
@@ -22120,7 +22169,7 @@ function _exUnitList(units) {
     '<th>Where</th><th>Class teacher</th>' +
     (anySj ? '<th>Subject teacher</th>' : '') +
     '<th class="n">PT-1 %</th>' +
-    '<th class="n">Half yearly %</th><th class="n">Change</th></tr></thead><tbody>' +
+    '<th class="n">' + _exCmpB().short + ' %</th><th class="n">Change</th></tr></thead><tbody>' +
     units.map(function (x) {
       return '<tr><td style="font-weight:700">' + e(x.full || x.k) + '</td>' +
         '<td style="color:var(--txm)">' + who(x, '') + '</td>' +
@@ -22150,13 +22199,13 @@ function exView(id) {
         'Subject teacher': x.sj ? String(_exWho(x, x.sj) || '').replace(/<[^>]*>/g, '').trim() : '',
         'PT-1 children': x.na,
         'PT-1 average %': x.pa == null ? '' : x.pa.toFixed(1),
-        'Half yearly children': x.nb,
-        'Half yearly average %': x.pb == null ? '' : x.pb.toFixed(1),
+        'Second sitting children': x.nb,
+        'Second sitting average %': x.pb == null ? '' : x.pb.toFixed(1),
         'Change (points)': x.ch == null ? '' : (x.ch > 0 ? '+' : '') + x.ch.toFixed(1)
       };
     });
     var unitCols = ['Group','Class teacher','Subject teacher','PT-1 children','PT-1 average %',
-      'Half yearly children','Half yearly average %','Change (points)'].map(function (k) { return {key:k,label:k}; });
+      'Second sitting children','Second sitting average %','Change (points)'].map(function (k) { return {key:k,label:k}; });
     openHTMLModal(P.title, P.units.length + ' ' + (P.noun || 'groups'), _exUnitList(P.units));
     exEnableExports(P.title, P.units.length + ' ' + (P.noun || 'groups'), unitRows, unitCols);
     return;
@@ -22164,7 +22213,7 @@ function exView(id) {
   if (P.gap) {
     var gapRows = P.gap.map(function (r) {
       return {'Child':r.nm || '(no name)','Admission no.':r.id || '',Grade:r.gr || '',
-        Section:r.sec0 || '',Sitting:r.side === 'pt1' ? 'PT-1 only' : 'Half yearly only'};
+        Section:r.sec0 || '',Sitting:r.side === 'pt1' ? 'PT-1 only' : _exCmpB().short + ' only'};
     });
     var gapCols = ['Child','Admission no.','Grade','Section','Sitting'].map(function (k) { return {key:k,label:k}; });
     openHTMLModal(P.title, P.gap.length.toLocaleString('en-IN') + ' children · ' + P.sub,
@@ -22175,7 +22224,7 @@ function exView(id) {
           '<td style="color:var(--txm)">' + e(r.id || '–') + '</td>' +
           '<td style="color:var(--txm)">' + e(r.gr) + '</td>' +
           '<td style="color:var(--txm)">' + e(r.sec0) + '</td>' +
-          '<td>' + (r.side === 'pt1' ? 'PT-1 only' : 'half yearly only') + '</td></tr>';
+          '<td>' + (r.side === 'pt1' ? 'PT-1 only' : _exCmpLow() + ' only') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<div class="au-note">Either the other sitting was never held for this class, or it was ' +
       'never entered. Both are put right in the mark sheet, not here.</div>');
@@ -22206,13 +22255,13 @@ function exView(id) {
     });
   }
   addSittingRows(a, 'PT-1');
-  addSittingRows(b, 'Half Yearly / Mid Term');
+  addSittingRows(b, _exCmpLab());
   var studentKeys = ['Sitting','Branch','Curriculum','Student','Admission no.','Grade','Section',
     'Class teacher','Subject teacher(s)','Subjects','Average %'].concat(subjects.map(function (sj) { return sj + ' %'; }));
   var studentCols = studentKeys.map(function (k) { return {key:k,label:k}; });
   openHTMLModal(P.title, (P.sub ? P.sub + ' · ' : '') + 'both sittings',
     hd('PT-1', a.length, P.pa) + _exRollTable(a, P.sj) +
-    hd('Half Yearly / Mid Term', b.length, P.pb) + _exRollTable(b, P.sj));
+    hd(_exCmpLab(), b.length, P.pb) + _exRollTable(b, P.sj));
   exEnableExports(P.title, (P.sub ? P.sub + ' · ' : '') + 'both sittings', studentRows, studentCols);
 
   /* PDF-only paired comparison: one child per row, with PT-1 and Half-yearly
@@ -22328,15 +22377,18 @@ function _exWhyNoCompare(C) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]; }); };
   /* _exBuildCompare returns null before either tab has a single row, so the
      counts have to come from the payload itself there rather than from C */
+  /* whichever sitting PT-1 is being read against right now */
+  var bK = (EX_SITTINGS[_exCmpB().b] || {}).key || 'students_hy';
+  var bLab = _exCmpB().short;
   if (!C) {
     var R = _pt1Raw || {};
     var ra = (R.students && R.students.rows ? R.students.rows.length : 0);
-    var rb = (R.students_hy && R.students_hy.rows ? R.students_hy.rows.length : 0);
-    if (!R.students && !R.students_hy)
+    var rb = (R[bK] && R[bK].rows ? R[bK].rows.length : 0);
+    if (!R.students && !R[bK])
       return 'The two sittings have not loaded yet. If this stays, press \u21bb Refresh.';
     if (!ra && !rb) return 'Neither sitting has any rows yet.';
     return 'Only one sitting has rows: <b>' + ra + '</b> PT-1 and <b>' + rb +
-      '</b> half-yearly. Both tabs need marks before they can be compared.';
+      '</b> ' + e(bLab) + '. Both tabs need marks before they can be compared.';
   }
   var nA = C.nA || 0, nB = C.nB || 0;
   var list = function (a) { return a && a.length ? a.map(e).join(', ') : ''; };
@@ -22351,17 +22403,17 @@ function _exWhyNoCompare(C) {
           'tab. That is the fault: rename the tab, or tell me the name it should look for.'
         : '.') + '</div>';
   };
-  var prov = src((_pt1Raw || {}).students, 'PT-1') + src((_pt1Raw || {}).students_hy, 'half-yearly');
+  var prov = src((_pt1Raw || {}).students, 'PT-1') + src((_pt1Raw || {})[bK], bLab);
   var pct = function (h) { return (h || []).filter(function (x) {
     return / %$/.test(String(x)) && x !== 'Overall %' && x !== 'Target %'; }); };
   var pa = pct(C.hdrA), pb = pct(C.hdrB);
 
   if (!nA || !nB) {
     return 'Only one sitting has rows: <b>' + nA + '</b> PT-1 and <b>' + nB +
-      '</b> half-yearly. Both tabs need marks before they can be compared.';
+      '</b> ' + e(bLab) + '. Both tabs need marks before they can be compared.';
   }
   if (!pa.length || !pb.length) {
-    var side = !pb.length ? 'half-yearly' : 'PT-1';
+    var side = !pb.length ? bLab : 'PT-1';
     /* \u201c<subject> %\u201d is written as an entity so the angle brackets survive */
     var got  = !pb.length ? C.hdrB : C.hdrA;
     return 'The <b>' + side + '</b> tab carries <b>' + (!pb.length ? nB : nA) +
@@ -22373,14 +22425,16 @@ function _exWhyNoCompare(C) {
   /* both sides have subject columns, but none of them pair */
   return 'The two tabs have <b>' + nA + '</b> and <b>' + nB + '</b> rows, and both carry subject ' +
     'marks \u2014 but they do not share a single subject, so there is nothing to put side by side. ' +
-    'PT-1 has <b>' + list(pa.map(function (x) { return x.replace(/ %$/, ''); })) + '</b>; the ' +
-    'half-yearly has <b>' + list(pb.map(function (x) { return x.replace(/ %$/, ''); })) + '</b>. ' +
+    'PT-1 has <b>' + list(pa.map(function (x) { return x.replace(/ %$/, ''); })) + '</b>; ' +
+    e(bLab) + ' has <b>' + list(pb.map(function (x) { return x.replace(/ %$/, ''); })) + '</b>. ' +
     'Spelling one subject the same way on both tabs is enough to bring this back.' + prov;
 }
 
 function _exRenderCompare() {
   var el = document.getElementById('exm-compare'); if (!el) return;
-  if (!_exCmp) _exCmp = _exBuildCompare();
+  /* one build per comparison, kept so switching back and forth is instant */
+  if (!_exCmpCache[_exCmpKey]) _exCmpCache[_exCmpKey] = _exBuildCompare();
+  _exCmp = _exCmpCache[_exCmpKey];
   var C = _exCmp;
   if (!C || !C.A.length || !C.B.length) {
     el.innerHTML = '<div class="au-empty">' + _exWhyNoCompare(C) + '</div>';
@@ -22543,37 +22597,50 @@ function _exRenderCompare() {
     '<div class="au-kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">' +
     tile(_admNum(clsUp.length) + ' <span style="font-size:.55em;color:var(--txm)">of ' +
            allCls.length + '</span>', 'Classes improved',
-         'half-yearly % higher than PT-1', up,
+         _exCmpLow() + ' % higher than PT-1', up,
          clsUp.length ? pickUnits('Classes that improved', clsUp, 'classes') : '') +
     tile(_admNum(clsDn.length) + ' <span style="font-size:.55em;color:var(--txm)">of ' +
            allCls.length + '</span>', 'Classes declined',
-         'half-yearly % lower than PT-1', dn,
+         _exCmpLow() + ' % lower than PT-1', dn,
          clsDn.length ? pickUnits('Classes that declined', clsDn, 'classes') : '') +
     tile(_admNum(secUp.length) + ' <span style="font-size:.55em;color:var(--txm)">of ' +
            allSec.length + '</span>', 'Sections improved',
-         'half-yearly % higher than PT-1', up,
+         _exCmpLow() + ' % higher than PT-1', up,
          secUp.length ? pickUnits('Sections that improved', secUp, 'sections') : '') +
     tile(_admNum(secDn.length) + ' <span style="font-size:.55em;color:var(--txm)">of ' +
            allSec.length + '</span>', 'Sections declined',
-         'half-yearly % lower than PT-1', dn,
+         _exCmpLow() + ' % lower than PT-1', dn,
          secDn.length ? pickUnits('Sections that declined', secDn, 'sections') : '') +
     '</div>';
 
   h += '<div style="margin:14px 0;border-radius:12px;padding:14px 18px;background:#F1F5F9;' +
     'border:1px solid #CBD5E1;font-size:13.5px;line-height:1.65;color:#0F172A">' +
     '<b style="font-size:15px">' + (scope ? e(scope) : 'The group') + ' went from ' +
-    ovA.toFixed(1) + '% at PT-1 to ' + ovB.toFixed(1) + '% at the half yearly, ' +
+    ovA.toFixed(1) + '% at PT-1 to ' + ovB.toFixed(1) + '% at ' + _exCmpLow() + ', ' +
     '<span style="color:' + (ovB >= ovA ? up : dn) + '">' + sg(ovB - ovA) +
     ' points</span>.</b>' +
     '<br>Each percentage is the plain average of the marks on that sitting’s mark sheet — ' +
     'nothing is weighted or adjusted. The change is simply the second minus the first.' +
     '<br><br><b>Classes and sections are compared, not children.</b> No row on one mark sheet is ' +
-    'tied to a row on the other: 214 ids in the PT-1 sheet and 243 in the half yearly belong to two ' +
+    'tied to a row on the other: ' + _admNum(C.dupA || 0) + ' ids in the PT-1 sheet and ' +
+    _admNum(C.dupB || 0) + ' in ' + _exCmpLow() + ' belong to two ' +
     'or three different children, so pairing them would print a fall for a child who never sat the ' +
     'paper. Each sitting is averaged on its own.' +
     '<br><br><b>Check the roll before reading a change.</b> The two child counts sit on every row. ' +
-    'Where they are far apart the two sittings are not the same group of children — Pocharam’s ' +
-    'Grade 6 went from 71 children to 13 — and the change says more about who sat the paper ' +
+    'Where they are far apart the two sittings are not the same group of children' +
+    /* the widest gap in THIS comparison, rather than an example from another */
+    (function () {
+      var w = null;
+      allCls.forEach(function (x) {
+        var g = Math.abs((x.na || 0) - (x.nb || 0));
+        if (w === null || g > w.g) w = { g: g, x: x };
+      });
+      return (w && w.g >= 10)
+        ? ' — ' + w.x.full + ' went from ' + _admNum(w.x.na) + ' children to ' +
+          _admNum(w.x.nb) + ' —'
+        : ',';
+    })() +
+    ' and the change says more about who sat the paper ' +
     'than about the teaching.' +
     '<br><br><b>Every row opens.</b> ▸ taps a group open into what is inside it. ' +
     '<b>view ›</b> lists the children at both sittings with their own marks.</div>';
@@ -22632,7 +22699,7 @@ function _exRenderCompare() {
       (note ? '<div class="sub">' + note + '</div>' : '') +
       '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:860px"><thead><tr>' +
       '<th>' + e(nameCol) + '</th><th>Class teacher</th><th>Subject teacher</th>' +
-      '<th class="n">PT-1 %</th><th class="n">Half yearly %</th>' +
+      '<th class="n">PT-1 %</th><th class="n">' + _exCmpB().short + ' %</th>' +
       '<th class="n">Change</th><th>Up or down</th><th class="n">&nbsp;</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
   };
@@ -22697,7 +22764,7 @@ function _exRenderCompare() {
     h += '<div class="au-note" style="margin:-8px 0 14px;padding:0 4px"><b>Left out of the subject ' +
       'table:</b> ' + subThin.map(function (x) {
         return e(x.k) + ' (' + _admNum(x.na) + ' children in PT-1 sitting, ' + _admNum(x.nb) +
-               ' in Half Yearly / Mid Term sitting)'; }).join(' · ') +
+               ' in ' + _exCmpLab() + ' sitting)'; }).join(' · ') +
       '. Fewer than half as many children sat it at one sitting as at the other, so the two ' +
       'averages are not describing the same thing and the change between them would be ' +
       'misleading.</div>';
@@ -22791,15 +22858,18 @@ function _exRenderCompare() {
 
 function exSetSitting(which){
   if(which===_exSitting) return;
-  if(which!=='cmp' && !EX_SITTINGS[which]) return;
-  if(which!=='cmp' && !exHasSitting(which)) return;
-  if(which==='cmp' && !exHasSitting('pt1')) return;
+  var isCmp=_exIsCmp(which);
+  if(!isCmp && !EX_SITTINGS[which]) return;
+  if(!isCmp && !exHasSitting(which)) return;
+  if(isCmp && !(exHasSitting('pt1') && exHasSitting(EX_COMPARES[which].b))) return;
   _exSitting=which;
   _exUserPicked=true;
+  /* which second sitting the tables are drawn against */
+  if(isCmp) _exCmpKey=which;
   exSyncSwitch();
   /* Compare is drawn here rather than inside the review frame: it needs both
      sittings at once, and the frame is handed one at a time by design. */
-  if(which==='cmp'){ _exShowCompare(true); return; }
+  if(isCmp){ _exShowCompare(true); return; }
   _exShowCompare(false);
   _pt1HideLoader(false);
   /* replace the frame so the review boots fresh against a new document */
