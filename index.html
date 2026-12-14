@@ -30641,6 +30641,34 @@ function _admVisitRecord(rows, evid) {
 var ADM_V_WALK  = /^walk[\s_-]*in$/i;
 var ADM_V_STAGE = /(\[06\s*-?\s*Visited)|(→\s*visited)/i;
 var ADM_V_SCHED = /(\[05\s*-?\s*Visit\s*Scheduled)|(→\s*visit_scheduled)/i;
+/* ── WHAT A LOG LINE ACTUALLY SAYS (14 December 2026) ──────────────────────
+   Every stage line is written "[Stage > Sub-status] note". The part before
+   the arrow is the stage the lead IS AT when the note was written — it is
+   not a move from one stage to another. "[06- Visited > Visited - undecided]
+   Not answering the call" is a follow-up call made to a parent who had
+   already been to campus, and reading it as an arrival counted one more
+   visit every time anybody rang that parent again.
+   _admStageOf returns that stage, or null when the line carries none (a
+   plain comment), so the caller can tell "no stage written" apart from
+   "stage written and it is not Visited". */
+function _admStageOf(raw) {
+  var s = String(raw || '');
+  var m = /\[([^\]]*)\]/.exec(s);
+  if (m) return m[1].split('>')[0].replace(/\s+/g, ' ').trim();
+  var a = /→\s*([a-z_ -]+)/i.exec(s);
+  return a ? a[1].replace(/\s+/g, ' ').trim() : null;
+}
+var ADM_V_AT   = /^(0?6\s*-?\s*)?visited$/i;        /* the lead is at Visited */
+/* a note that points BACK at a visit already on file rather than reporting a
+   new one: "already visited", "visited last week", "had visited earlier" */
+var ADM_V_BACK = /\b(already|earlier|previous(ly)?|last\s+(week|month|time)|had\s+visited|back\s+then)\b/i;
+/* ONCE A VISIT IS ON FILE, a later note has to EARN a second one. A parent
+   who walked in on the 3rd and is described on the 6th as "visited the
+   school/need follow up" has not come twice — the counsellor is restating
+   the file. A second trip says so: it carries a date of its own, or names
+   something that happened on campus (the exam, the assessment, the
+   interaction, the registration), or says the parent came back. */
+var ADM_V_AGAIN = /\b\d{1,2}\s*[\/\-.]\s*\d{1,2}\b|\b(re-?visit(ed)?|came\s+again|again\s+visited|second\s+visit|came\s+back)\b|\b(exam|test|assessment|assesment|assesmnet|interaction|interation|intercation|registration|orientation)\b/i;
 
 /* ══ THE WORDS THAT DECIDE A VISIT ══ (rebuilt 4 December 2026)
 
@@ -30784,7 +30812,7 @@ window.admVisBr = function (b) {
 };
 function _admVisitData() {
   var S = _admSet();
-  var sig = S.rows.length + '|' + S.season + '|' + S.scope + '|v4';
+  var sig = S.rows.length + '|' + S.season + '|' + S.scope + '|v5';
   if (_admVisCache && _admVisCache.sig === sig) return _admVisCache;
 
   var booked = {}, visited = {}, fixed = {}, why = {}, noDate = 0, noShow = 0;
@@ -30803,7 +30831,16 @@ function _admVisitData() {
     return t.length > (n || 110) ? t.slice(0, n || 110) + '…' : t; };
 
   S.rows.forEach(function (r) {
-    var vs = {}, bs = {}, fsd = {};
+    var vs = {}, bs = {}, fsd = {}, vNote = {};
+    /* a walk-in parent was on campus the day the lead was raised, so the
+       lead already counts as having been seen before the log is read */
+    var atVis = ADM_V_WALK.test(String(r.src || ''));
+    var hasV = function () { return atVis || Object.keys(vs).length > 0; };
+    /* a visit already on file within a day of this one is the same visit,
+       written up the next morning — not a second trip to the campus */
+    var nearV = function (day) {
+      return Object.keys(vs).some(function (d) {
+        return Math.abs(new Date(d + 'T00:00:00') - new Date(day + 'T00:00:00')) <= 864e5; }); };
     var setV = function (d, kind, note) { if (d && !vs[d]) vs[d] = { k: kind, n: note }; };
     var setB = function (d, kind, note) { if (d && !bs[d]) bs[d] = { k: kind, n: note }; };
     var setF = function (d, kind, note) { if (d && !fsd[d]) fsd[d] = { k: kind, n: note }; };
@@ -30820,10 +30857,24 @@ function _admVisitData() {
       var day = _admDay(c.at), body = String(c.body || '');
       if (!day) return;
 
-      /* V2 — a genuine stage change into visited, either spelling */
-      if (ADM_V_STAGE.test(raw)) {
-        setV(day, 'stage', 'Moved to Visited on this day' +
+      /* V2 — THE DAY THE LEAD ARRIVED, not every day it sat at Visited.
+         Rewritten 14 December 2026. The old test fired on any line whose
+         stage read Visited, and a counsellor chasing an undecided parent
+         writes one of those every time they ring. One lead carried four:
+         the visit, then "Not answering the call" twice, then "Need one more
+         week to decide" — four visits for one arrival.
+         The stage is now read across the log and the FIRST time the lead
+         shows at Visited is its arrival. Later Visited lines are not second
+         trips: the stage bounces out to 02 Not Connected or 03 Follow-up
+         every time a call fails and is set back to Visited when the parent
+         answers, so the field records the state of the chase, not another
+         journey to the campus. A genuine second visit shows up in what the
+         counsellor WRITES ("exam done today"), and that is read below. */
+      var _stg = _admStageOf(raw);
+      if (_stg !== null && ADM_V_AT.test(_stg)) {
+        if (!atVis) setV(day, 'stage', 'Moved to Visited on this day' +
           (trim(body) ? ' — “' + trim(body) + '”' : ''));
+        atVis = true;
         return;
       }
       /* V3 — the remark itself says a visit or assessment happened.
@@ -30866,8 +30917,19 @@ function _admVisitData() {
                (ADM_VW_COME.test(cl) && /\b(came|brought|reached|attended|turned\s+up)\b/i.test(cl));
         }
         if (ok) {
+          /* the note points back at a visit already on file — "already
+             visited the campus and have not decided yet" is the counsellor
+             explaining why the lead is still open, not a second arrival */
+          if (hasV() && ADM_V_BACK.test(cl)) continue;
+          if (hasV() && !ADM_V_AGAIN.test(body)) continue;
+          if (nearV(day)) continue;
+          /* the same sentence re-saved on another day is the same event */
+          var _nk = String(body).replace(/\s+/g, ' ').trim().toLowerCase();
+          if (_nk && vNote[_nk]) continue;
+          if (_nk) vNote[_nk] = 1;
           setV(day, 'remark', 'The note written this day says the visit happened — “' +
             trim(body) + '”');
+          atVis = true;
           break;
         }
       }
@@ -30992,8 +31054,14 @@ function _admVisitCal() {
     var k0 = _admDay(new Date(Y, MO, dd));
     mB = mB.concat(onDay(V.booked, k0)); mV = mV.concat(onDay(V.visited, k0));
   }
-  var nB = mB.length, nV = mV.length, nT = nB + nV;
-  var vLeads = uniq(mV), vWon = vLeads.filter(_admIsWon);   /* rows, not entries */
+  /* PARENTS, NOT ENTRIES (14 December 2026). These tiles used to count log
+     entries, so a parent who came twice was two people here while the branch
+     table below and the Branch comparison counted them once — the group
+     figure could not be reconciled with the branches that make it up. Every
+     figure on this card now counts parents. */
+  var bLeads = uniq(mB), vLeads = uniq(mV);
+  var nB = bLeads.length, nV = vLeads.length, nT = nB + nV;
+  var vWon = vLeads.filter(_admIsWon);
   var conv = vLeads.length ? Math.round(100 * vWon.length / vLeads.length) : null;
 
   /* the month's admission target, read from the loaded plan — never estimated */
@@ -31112,8 +31180,9 @@ function _admVisitCal() {
   var allB = [], allV = [];
   Object.keys(V.booked).forEach(function (k) { allB = allB.concat(onDay(V.booked, k)); });
   Object.keys(V.visited).forEach(function (k) { allV = allV.concat(onDay(V.visited, k)); });
-  var oB = allB.length, oV = allV.length, oT = oB + oV;
-  var oVis = uniq(allV), oWon = oVis.filter(_admIsWon);
+  var oBk = uniq(allB), oVis = uniq(allV);      /* parents, matching the tiles */
+  var oB = oBk.length, oV = oVis.length, oT = oB + oV;
+  var oWon = oVis.filter(_admIsWon);
   var oConv = oVis.length ? Math.round(100 * oWon.length / oVis.length) : null;
   var allLab = br ? br + ' · every month' : 'All branches · every month';
 
