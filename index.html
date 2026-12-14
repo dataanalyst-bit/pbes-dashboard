@@ -7885,8 +7885,12 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
           is the default because it holds the most signal — a walk-in converts far better than a digital
           lead, so ranking on the whole book ranks who was handed the walk-ins as much as who worked
           them. <b>Overall admissions conversion</b> is the whole book, built to the same rule as the
-          Branch comparison: leads already marked lost come out of both denominators, then digital is
-          weighted <b>25%</b> and walk-in <b>75%</b>. A counsellor with fewer than <b>5</b> in whichever
+          Branch comparison. Only leads that were <b>never a real enquiry</b> come out of the
+          denominators — a wrong number, a job seeker, a duplicate, a parent who never enquired or
+          clicked the ad by mistake. A parent who looked at us and went elsewhere stays in, whatever
+          the status says: fee too high, took admission at another school, continuing where they are,
+          already our parent. Those are admissions we did not win. Digital is then weighted
+          <b>25%</b> and walk-in <b>75%</b>. A counsellor with fewer than <b>5</b> in whichever
           book is being measured is listed under the ranking rather than inside it, because one
           admission out of two is not a rate. Click a name for their leads.</div>
         <div id="adm-wrank"></div>
@@ -28242,6 +28246,58 @@ function _admStageCol(code) {
   return (_admRaw && _admRaw.closed && _admRaw.closed[code]) ? '#DC2626' : '#94A3B8';
 }
 function _admIsWon(r)    { return r.st === 'admitted'; }
+
+/* ══ A LOST LEAD IS NOT ALWAYS A LEAD WE LOST ══ (14 December 2026)
+   Every conversion on this tab that says "excluding lost" used to drop every
+   row sitting at 08 - Lost. That flatters the rate, because the Lost bucket
+   holds two completely different things:
+
+     · leads that were never an enquiry at all — a wrong number, a job
+       seeker, a duplicate, a parent who says they never enquired or clicked
+       the ad by mistake. Nobody could have converted these, so measuring
+       against them understates the book, which is why they come out;
+
+     · parents who really were in the market, looked at us and went
+       elsewhere — the fee was too high, they took admission at another
+       school, they are staying where they are, they are already our parent.
+       Those are admissions we genuinely did not win. Dropping them hides
+       exactly the losses a counsellor should be answerable for.
+
+   So the second kind stays in the denominator whatever the status field
+   says. The reason is read from the sub-status, the Lost Reason column, the
+   additional comments and every comment and follow-up line, because the
+   counsellors write it in whichever of those is to hand.
+
+   A DISQUALIFIER WINS. "Existing parent of Pocharam branch only, clicked by
+   mistake" names both; if the text says there was never an enquiry then
+   there was never a prospect, whatever else it says. */
+var ADM_LOST_NOPE = /\bdid\s*n[o\u2019']?t\s+(enquir|enquer)|\bdidn'?t\s+enquir|\bnot\s+enquired\b|\bno\s+enquiry\b|\bnot\s+done\s+any\s+enquiry\b|\bunaware\b|\bby\s+mistake\b|\bmistakenly\b|\bwrong\s+(click|number|lead)\b|\bclicked\b[^\n]{0,14}\bmistake\b|\binvalid\b|\bnot\s+valid\b|\bout\s+of\s+service\b|\bnum(ber)?\s+not\s+in\s+use\b|\bjob\b|\bhiring\b|\brecruit|\bduplicate\b|\btest\s+lead\b|\bunknowingly\b|\bnot\s+looking\s+for\s+(admission|school)|\bnot\s+for\s+admission\b|\b(not\s+relevant|irrelevant)\b/i;
+var ADM_LOST_REAL = [
+  /\bfee?s?\b[^\n]{0,20}\b(high|hike|expensive|costly|budget|afford)|(\bhigh|\bexpensive|\bcostly)[^\n]{0,14}\bfees?\b/i,
+  /\btaken\s+(the\s+)?admission\b|\bjoined\b[^\n]{0,24}\b(school|kids|academy)|\badmission\b[^\n]{0,14}\b(other|another)\s+school|\bgoing\s+to\s+(other|another)\s+school|\bopted\s+(for\s+)?(other|another)/i,
+  /\bcontinu\w*\b[^\n]{0,28}\b(same|present|current|existing)\s+school|\b(same|present|current)\s+school\b[^\n]{0,20}\bcontinu|\bnot\s+(changing|shifting|willing\s+to\s+change)\b[^\n]{0,18}school|\bstay\w*\b[^\n]{0,18}\b(same|present|current)\s+school/i,
+  /\bexisting\s+parent\b|\balready\s+(a\s+)?parent\b/i,
+  /\bnext\s+(ay|academic\s+year|year|session)\b/i
+];
+/* true when the lead sits at Lost but the reason shows a real prospect */
+function _admLostReal(r) {
+  if (!r || r.st !== 'lost') return false;
+  if (r.__lr !== undefined) return r.__lr;           /* read once per row */
+  var t = [r.sub, r.lost, r.addl]
+            .concat(typeof _admLogLines === 'function' ? _admLogLines(r) : [])
+            .join(' \n ');
+  var ok = false;
+  if (!ADM_LOST_NOPE.test(t)) {
+    for (var i = 0; i < ADM_LOST_REAL.length; i++) {
+      if (ADM_LOST_REAL[i].test(t)) { ok = true; break; }
+    }
+  }
+  try { Object.defineProperty(r, '__lr', { value: ok, enumerable: false }); }
+  catch (e) { r.__lr = ok; }
+  return ok;
+}
+/* THE test for "take this out of the denominator": lost, and never real */
+function _admIsDead(r) { return r.st === 'lost' && !_admLostReal(r); }
 function _admIsClosed(r) { return !!(_admRaw && _admRaw.closed && _admRaw.closed[r.st]); }
 function _admIsOpen(r)   { return !_admIsWon(r) && !_admIsClosed(r); }
 function _admSrcLab(s) {
@@ -29193,7 +29249,9 @@ function _admWalkRank() {
     o.all.push(r);
     if (_admIsWalkSrc(r)) o.walk.push(r);
   });
-  var _lost = function (r) { return r.st === 'lost'; };
+  /* only the leads that were never a real enquiry leave the denominator —
+     a parent who chose another school is a loss we own (see _admLostReal) */
+  var _lost = _admIsDead;
   var list = Object.keys(m).map(function (k) {
     var o = m[k];
     o.dig  = o.all.filter(function (r) { return !_admIsWalkSrc(r); });
@@ -29483,11 +29541,14 @@ function _admWalkRank() {
         swBtn('walk', 'Walk-in conversion',
               'Admissions as a share of the walk-ins each counsellor held.') +
         swBtn('all', 'Overall admissions conversion',
-              'Digital 25% + walk-in 75%, with leads already marked lost taken out of ' +
-              'both denominators \u2014 the same rule as the Branch comparison.') +
+              'Digital 25% + walk-in 75%. Leads that were never a real enquiry \u2014 wrong ' +
+              'number, job seeker, duplicate, never enquired, clicked by mistake \u2014 come ' +
+              'out of both denominators. A parent who looked at us and went elsewhere does ' +
+              'not: fee too high, took admission at another school, staying where they are, ' +
+              'already our parent. Those are losses we own and they stay in.') +
       '</span>' +
       '<span class="cr-swnote">' + (MD.all
-        ? 'Digital 25% + walk-in 75% \u00b7 lost leads excluded from both'
+        ? 'Digital 25% + walk-in 75% \u00b7 junk leads out, real losses in'
         : 'Admissions \u00f7 walk-ins held \u00b7 the rate with the most signal in it') +
       '</span></div>' +
     '<div class="cr-top">' +
@@ -34542,7 +34603,7 @@ function _admCompare() {
     var aw  = mine.filter(wonIn);                                      // admissions
     var dig = rs.filter(_admIsDigital), wlk = rs.filter(_admIsWalk);
     var dA  = aw.filter(_admIsDigital).length, wA = aw.filter(_admIsWalk).length;
-    var digLost = dig.filter(function (r) { return r.st === 'lost'; });
+    var digLost = dig.filter(_admIsDead);
     /* The season figure never moves with the period switch: the year\'s target
        is a year\'s target, and measuring a Tuesday against it would be noise
        dressed up as a percentage. */
@@ -34608,10 +34669,10 @@ function _admCompare() {
     '<tr><th>Branch</th>' +
     '<th class="n gw g0">Leads</th><th class="n gw">Admissions</th>' +
     '<th class="n gd g0">Leads</th>' +
-    '<th class="n gd" title="Digital leads a counsellor has closed as 08 - Lost. They can never convert.">Lost</th>' +
+    '<th class="n gd" title="Digital leads closed as 08 - Lost that were never a real enquiry \u2014 wrong number, job seeker, duplicate, never enquired, clicked by mistake. A parent who looked at us and went elsewhere is NOT counted here and stays in the conversion: fee too high, took admission at another school, staying put, already our parent.">Lost</th>' +
     '<th class="n gd">Admissions</th>' +
     '<th class="n gd" title="Parents from this source who have actually come to campus, counted from the visit register the calendar below uses — a walk-in arrival or a visit logged in the call notes. A parent who came twice counts once, and one who visited and was later admitted still counts here.">Visited</th>' +
-    '<th class="n gd" title="Admissions over the digital leads still in play — lost leads taken out of the denominator.">' +
+    '<th class="n gd" title="Admissions over the digital leads still in play. Only leads that were never a real enquiry are taken out of the denominator; a parent who chose another school stays in, because that is a loss we own.">' +
       'Conv % <span class="pl-sub">excl. lost</span></th>' +
     '<th class="n gt g0">Leads</th><th class="n gt">Admissions</th>' +
     '<th class="n gp g0" title="The whole academic year\'s target. It does not move with the buttons above.">' +
