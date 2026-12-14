@@ -30572,7 +30572,10 @@ function _admVisitRecord(rows, evid) {
   var COL = { 'walk-in': '#047857', stage: '#047857', remark: '#047857', task: '#1E4FD8' };
 
   return sorted.map(function (r) {
-    var tl = _admTimeline(r), ev = EV[_admVKey(r)];
+    var tl = _admTimeline(r), ev0 = EV[_admVKey(r)];
+    /* a family can have come more than once; every visit gets its own line */
+    var evs = !ev0 ? [] : (ev0.length !== undefined ? ev0.slice() : [ev0]);
+    evs.sort(function (a, b) { return String(a.d || '').localeCompare(String(b.d || '')); });
 
     var fact = function (lab, val) {
       return val ? '<span style="white-space:nowrap"><span style="color:var(--txl)">' + e(lab) +
@@ -30622,14 +30625,15 @@ function _admVisitRecord(rows, evid) {
       /* why this parent is on this day, before anything else — without it a
          correct day still reads as wrong, because the reason can be a pending
          reminder or a note written two days earlier and buried in the log */
-      (ev ? '<div style="display:flex;gap:9px;align-items:flex-start;border-radius:10px;' +
+      evs.map(function (ev) {
+        return '<div style="display:flex;gap:9px;align-items:flex-start;border-radius:10px;' +
           'padding:9px 12px;margin-bottom:10px;background:' + (COL[ev.kind] || '#1E4FD8') +
           '14;border:1px solid ' + (COL[ev.kind] || '#1E4FD8') + '3A">' +
           '<b style="color:' + (COL[ev.kind] || '#1E4FD8') + ';white-space:nowrap;font-size:13px">' +
           e(LAB[ev.kind] || 'On this day') +
           (ev.d ? ' \u00b7 ' + e(_admFmtDay(new Date(ev.d + 'T00:00:00'))) : '') + '</b>' +
           '<span style="font-size:13px;line-height:1.5;color:var(--txm)">' + e(ev.note) +
-          '</span></div>' : '') +
+          '</span></div>'; }).join('') +
       '<div style="font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;' +
         'color:var(--txm);font-weight:700">Everything written about this lead' +
         (tl.length ? ' · ' + tl.length + ' entr' + (tl.length === 1 ? 'y' : 'ies') : '') +
@@ -31024,20 +31028,25 @@ function _admVisitCal() {
     return out; };
 
   _admVisPick = {}; _admVisPid = 0;
-  var pick = function (title, sub, items) {
+  /* EVERY VISIT IS KEPT (14 December 2026). A parent who came three times is
+     three visits, so the record now carries all three days instead of only
+     the first one found. The list is still one block per family — a family
+     has one file — and the header says how many visits those families made. */
+  var pick = function (title, sub, items, noun) {
     var id = 'v' + (++_admVisPid), u = uniq(items), ev = {};
     items.forEach(function (x) {
       if (!x || !x.r) return;
       var k = _admVKey(x.r);
-      if (!ev[k]) ev[k] = { kind: x.kind, note: x.note, d: x.d };
+      (ev[k] || (ev[k] = [])).push({ kind: x.kind, note: x.note, d: x.d });
     });
-    _admVisPick[id] = { t: title, s: sub, rows: u, evid: ev, ev: items.length, full: 1 };
+    _admVisPick[id] = { t: title, s: sub, rows: u, evid: ev, ev: items.length,
+                        evLab: noun || 'entries', full: 1 };
     return id; };
-  var hit = function (inner, title, sub, rows, cls, tip) {
+  var hit = function (inner, title, sub, rows, cls, tip, noun) {
     var t = tip ? ' title="' + _admEsc(tip) + '"' : '';
     if (!rows.length) return '<span class="' + cls + ' off"' + t + '>' + inner + '</span>';
     return '<button type="button" class="' + cls + '"' + t + ' onclick="admOpenVis(\'' +
-      pick(title, sub, rows) + '\')">' + inner + '</button>'; };
+      pick(title, sub, rows, noun) + '\')">' + inner + '</button>'; };
 
   /* ── which month ── */
   var today = _admToday();
@@ -31054,14 +31063,14 @@ function _admVisitCal() {
     var k0 = _admDay(new Date(Y, MO, dd));
     mB = mB.concat(onDay(V.booked, k0)); mV = mV.concat(onDay(V.visited, k0));
   }
-  /* PARENTS, NOT ENTRIES (14 December 2026). These tiles used to count log
-     entries, so a parent who came twice was two people here while the branch
-     table below and the Branch comparison counted them once — the group
-     figure could not be reconciled with the branches that make it up. Every
-     figure on this card now counts parents. */
-  var bLeads = uniq(mB), vLeads = uniq(mV);
-  var nB = bLeads.length, nV = vLeads.length, nT = nB + nV;
-  var vWon = vLeads.filter(_admIsWon);
+  /* VISITS, NOT PARENTS (14 December 2026). A parent who comes three times
+     has made three visits and every one of them counts here. What used to
+     inflate this figure was not repeat visitors but the same visit logged
+     again on every follow-up call, and that is fixed in the detector above.
+     The conversion rate below still works on parents, because a family is
+     admitted once however many times they came. */
+  var nB = mB.length, nV = mV.length, nT = nB + nV;
+  var vLeads = uniq(mV), vWon = vLeads.filter(_admIsWon);
   var conv = vLeads.length ? Math.round(100 * vWon.length / vLeads.length) : null;
 
   /* the month's admission target, read from the loaded plan — never estimated */
@@ -31107,21 +31116,21 @@ function _admVisitCal() {
   h += '</div>';
 
   /* ══ the four tiles ══ */
-  var tile = function (ico, tone, lab, sub, val, rows, title, s2) {
+  var tile = function (ico, tone, lab, sub, val, rows, title, s2, noun) {
     var inner = '<span class="vc-ti t-' + tone + '">' + _vcI(ico, 23) + '</span>' +
       '<span class="vc-tt"><span class="vc-tl">' + lab +
         (sub ? '<em class="vc-ts">' + sub + '</em>' : '') + '</span>' +
       '<span class="vc-tv">' + val + '</span></span><i class="vc-wave w-' + tone + '"></i>';
-    return rows && rows.length ? hit(inner, title, s2, rows, 'vc-tile b-' + tone)
+    return rows && rows.length ? hit(inner, title, s2, rows, 'vc-tile b-' + tone, '', noun)
                                : '<div class="vc-tile b-' + tone + '">' + inner + '</div>'; };
   h += '<div class="vc-tiles">' +
     tile('people', 'blu', 'Total Visits', '(Visited + Booked)', _admN(nT), mB.concat(mV),
       'Total visits · ' + mLab,
       'booked and visited added together for ' + scopeLab) +
     tile('calchk', 'grn', 'Visiting Booked', '', _admN(nB), mB,
-      'Visits booked · ' + mLab, 'campus visits scheduled for ' + scopeLab) +
+      'Visits booked · ' + mLab, 'campus visits scheduled for ' + scopeLab, 'bookings') +
     tile('person', 'vio', 'Total Visited', '', _admN(nV), mV,
-      'Parents visited · ' + mLab, 'parents logged as having come, ' + scopeLab) +
+      'Visits made · ' + mLab, 'visits logged for ' + scopeLab, 'visits') +
     tile('chart', 'pnk', 'Visit to Admission', 'Conversion',
       conv === null ? '—' : conv + '%', vWon, 'Admitted after visiting · ' + mLab,
       'of the ' + _admN(vLeads.length) + ' who visited in ' + mLab + ', these were admitted') +
@@ -31152,11 +31161,11 @@ function _admVisitCal() {
         ? '<span class="vc-fig">' +
             hit('<i class="vc-k">B</i>' + bk.length, dl + ' · booked',
               'campus visits booked for this day', bk, 'vc-n n-b',
-              bk.length + ' booked for this day') +
+              bk.length + ' booked for this day', 'bookings') +
             '<i class="vc-sep"></i>' +
             hit('<i class="vc-k">V</i>' + vs.length, dl + ' · visited',
-              'parents logged as having visited on this day', vs, 'vc-n n-v',
-              vs.length + ' actually visited on this day') +
+              'visits logged on this day', vs, 'vc-n n-v',
+              vs.length + ' visit' + (vs.length === 1 ? '' : 's') + ' on this day', 'visits') +
           '</span>'
         : '') +
       (fx.length
@@ -31180,9 +31189,8 @@ function _admVisitCal() {
   var allB = [], allV = [];
   Object.keys(V.booked).forEach(function (k) { allB = allB.concat(onDay(V.booked, k)); });
   Object.keys(V.visited).forEach(function (k) { allV = allV.concat(onDay(V.visited, k)); });
-  var oBk = uniq(allB), oVis = uniq(allV);      /* parents, matching the tiles */
-  var oB = oBk.length, oV = oVis.length, oT = oB + oV;
-  var oWon = oVis.filter(_admIsWon);
+  var oB = allB.length, oV = allV.length, oT = oB + oV;   /* visits, as above */
+  var oVis = uniq(allV), oWon = oVis.filter(_admIsWon);   /* families, for the rate */
   var oConv = oVis.length ? Math.round(100 * oWon.length / oVis.length) : null;
   var allLab = br ? br + ' · every month' : 'All branches · every month';
 
@@ -31204,10 +31212,10 @@ function _admVisitCal() {
     '<div class="vc-rows">' +
       hit('<i class="r-g">' + _vcI('calchk', 17) + '</i><span>Visiting Booked</span><b>' +
         _admN(oB) + '</b>', 'Visits booked · every month',
-        'every campus visit scheduled, ' + allLab, allB, 'vc-row') +
+        'every campus visit scheduled, ' + allLab, allB, 'vc-row', '', 'bookings') +
       hit('<i class="r-v">' + _vcI('people', 17) + '</i><span>Total Visited</span><b>' +
-        _admN(oV) + '</b>', 'Parents visited · every month',
-        'every parent logged as having come, ' + allLab, allV, 'vc-row') +
+        _admN(oV) + '</b>', 'Visits made · every month',
+        'every visit logged, ' + allLab, allV, 'vc-row', '', 'visits') +
       hit('<i class="r-p">' + _vcI('target', 17) + '</i><span>Conversion Rate</span><b>' +
         (oConv === null ? '—' : oConv + '%') + '</b>',
         'Admitted after visiting · every month',
@@ -31231,13 +31239,13 @@ function _admVisitCal() {
       if (_admIsWalk(r)) o.w.push(x); else if (_admIsDigital(r)) o.d.push(x);
     });
     var bk = Object.keys(by).sort(function (x, y) {
-      return uniq(by[y].all).length - uniq(by[x].all).length; });
+      return by[y].all.length - by[x].all.length; });
     if (!bk.length) return '';
     var cell = function (items, lab, bn) {
-      var u = uniq(items);
-      if (!u.length) return '<td class="vb-n off">\u2013</td>';
-      return '<td class="vb-n">' + hit(_admN(u.length), lab + ' \u00b7 ' + bn,
-        'every parent from this source logged as having come, every month', items, 'vb-b') + '</td>';
+      if (!items.length) return '<td class="vb-n off">\u2013</td>';
+
+      return '<td class="vb-n">' + hit(_admN(items.length), lab + ' \u00b7 ' + bn,
+        'every visit from this source, every month', items, 'vb-b', '', 'visits') + '</td>';
     };
     var body = bk.map(function (bn) {
       var o = by[bn], open = !!_admVisBrOpen[bn], u = uniq(o.all);
@@ -31248,9 +31256,9 @@ function _admVisitCal() {
           (open ? '\u25be' : '\u25b8') + '</i></button>' + _admDot(bn) + ' ' + e(bn) + '</td>' +
         cell(o.d, 'Digital leads who visited', bn) +
         cell(o.w, 'Walk-in parents who came', bn) +
-        '<td class="vb-n vb-t">' + hit('<b>' + _admN(u.length) + '</b>',
-          'Every parent who visited \u00b7 ' + bn,
-          'digital and walk-in together, every month', o.all, 'vb-b') + '</td></tr>';
+        '<td class="vb-n vb-t">' + hit('<b>' + _admN(o.all.length) + '</b>',
+          'Every visit \u00b7 ' + bn,
+          'digital and walk-in together, every month', o.all, 'vb-b', '', 'visits') + '</td></tr>';
       if (open) {
         row += '<tr class="vb-sub"><td colspan="4"><div class="vb-list">' +
           u.slice(0, 60).map(function (r) {
@@ -32311,8 +32319,8 @@ function _admCellOpen(P) {
   var lede = _admN(rows.length) + (P.ev ? ' parent' : ' lead') +
     (rows.length === 1 ? '' : 's') +
     (P.ev && P.ev !== rows.length
-      ? ' \u00b7 ' + _admN(P.ev) + ' visit entries, ' + _admN(P.ev - rows.length) +
-        ' of them a parent who booked and came the same day'
+      ? ' \u00b7 ' + _admN(P.ev) + ' ' + (P.evLab || 'entries')
+
       : '');
   _admModal(P.t, lede + ' \u00b7 ' + _admN(won) + ' admitted \u00b7 ' + P.s,
     head + (P.full ? _admVisitRecord(rows, P.evid)
