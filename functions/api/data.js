@@ -86,7 +86,10 @@ const SECTION_TTL_SECONDS = 1800;
    so a two-minute edge copy was costing a full rebuild for no freshness. */
 /* The 2027-28 enquiry tracker is worked all day by counsellors, so a long
    edge copy would show a principal this morning's pipeline at four o'clock. */
-const SECTION_TTL_OVERRIDE = { syl: 120, sylc: 120, meet: 30, dm: 900, naa: 300, bio: 300, adm27: 120, auravya: 300 };
+/* pt1 joined on 14 December 2026. It was on the 1800s default, so the
+   Examination Result tab could show a copy half an hour old — the
+   "updated 17:21" people were seeing at 17:55. Two minutes, like adm27. */
+const SECTION_TTL_OVERRIDE = { syl: 120, sylc: 120, meet: 30, dm: 900, naa: 300, bio: 300, adm27: 120, auravya: 300, pt1: 120 };
 
 // Column headers that carry the campus name, in the order they are looked for.
 // The three PT-1 tabs all use "Branch", but this keeps a rename from silently
