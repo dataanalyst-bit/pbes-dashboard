@@ -30826,12 +30826,50 @@ function _admVisitData() {
           (trim(body) ? ' — “' + trim(body) + '”' : ''));
         return;
       }
-      /* V3 — the remark itself says a visit or assessment happened */
-      if ((ADM_VW_DONE.test(body) || (ADM_VW_COME.test(body) && /\b(came|brought|reached| attended|turned\s+up)\b/i.test(body))) &&
-          !ADM_VW_FUT.test(body) && !ADM_VW_STALE.test(body) &&
-          !ADM_VW_OFFSITE.test(body)) {
-        setV(day, 'remark', 'The note written this day says the visit happened — “' +
-          trim(body) + '”');
+      /* V3 — the remark itself says a visit or assessment happened.
+
+         READ CLAUSE BY CLAUSE (14 December 2026). The test used to run the
+         future-tense veto across the whole note, so one "will" anywhere threw
+         the note away: "Visited the campus and will decide by Monday" is a
+         parent who came and a decision still pending, and it was being read
+         as neither. Counsellors write both halves in one line constantly, so
+         this was not an edge case — across 2,238 digital leads the whole-note
+         test found 8 visits. Each clause now stands or falls on its own.
+
+         "visited" is also exempt from the veto: it is a past participle, so
+         "will visited" is not a sentence anyone writes, and the only thing
+         the veto achieved there was to discard real arrivals. */
+      var _vNever = /\bby\s+mistake\b|\bnot\s+visited\b|\bno[\s-]?show\b|\bdid\s*n[o\u2019']?t\s+(come|visit|turn)\b/i;
+      /* "X is done" is past whatever else the clause says, exactly as
+         "visited" is. Without this, "Interaction done - Request for
+         concession" was thrown away because the word Request counts as
+         future tense, and the parent who had plainly been in the building
+         went uncounted. */
+      var _vHard  = /\bvisited\b|\bturned\s+up\b|\bwrote\s+the\s+assessment\b/i;
+      var _vDoneH = /\b(campus\s*visit|visit|assessment|assesment|interaction|interation|exam|test|orientation)\b[^\n]{0,24}\b(done|completed|finished|over|held|conducted)\b/i;
+      /* ONLY A PREVIOUS SEASON IS STALE. The shared stale test counts
+         "already visited" as stale, which reads the phrase backwards: a
+         parent who has already visited has visited. It is meant to catch a
+         visit from last year, so that is all this one catches. */
+      var _vStale = /\b(last\s+year|previous\s+year|past\s+year|long\s+back|earlier\s+this\s+year|visited\s+last\s+(year|session))\b/i;
+      /* parentheses too: "Visited on 26/11 (27/11 interact by videocall)"
+         is an arrival followed by a note about something else entirely, and
+         splitting only on punctuation let the videocall veto the visit */
+      var _vClause = String(body).split(/[,.;()\[\]]|\band\s+then\b|\bbut\b/);
+      for (var _ci = 0; _ci < _vClause.length; _ci++) {
+        var cl = _vClause[_ci];
+        if (!cl || !cl.trim()) continue;
+        if (_vNever.test(cl) || _vStale.test(cl) || ADM_VW_OFFSITE.test(cl)) continue;
+        var ok = _vHard.test(cl) || _vDoneH.test(cl);
+        if (!ok && !ADM_VW_FUT.test(cl)) {
+          ok = ADM_VW_DONE.test(cl) ||
+               (ADM_VW_COME.test(cl) && /\b(came|brought|reached|attended|turned\s+up)\b/i.test(cl));
+        }
+        if (ok) {
+          setV(day, 'remark', 'The note written this day says the visit happened — “' +
+            trim(body) + '”');
+          break;
+        }
       }
 
       /* B2 — a scheduled visit: the date has to come out of the text */
