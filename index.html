@@ -1624,6 +1624,34 @@ table.vckt tr.vck-c td.nm{font-weight:600;color:var(--tx)}
 #pane-adm27.adm-onebranch #adm-trend{display:none!important}
 #pane-adm27.adm-onebranch .au-sec:has(#adm-compare),
 #pane-adm27.adm-onebranch .au-sec:has(#adm-wrank){display:none!important}
+/* ── who visited, branch by branch ── */
+.vb-wrap{margin-top:14px;padding-top:13px;border-top:1px solid var(--bor)}
+.vb-h{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--txm);margin-bottom:8px}
+table.vb-t{width:100%;border-collapse:collapse;font-size:12.5px}
+table.vb-t th{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--txm);padding:5px 7px;text-align:left;border-bottom:1px solid var(--bor)}
+table.vb-t th.vb-n,table.vb-t td.vb-n{text-align:right}
+table.vb-t td{padding:6px 7px;border-bottom:1px solid var(--bor);white-space:nowrap}
+table.vb-t tbody tr:last-child td{border-bottom:0}
+table.vb-t td.vb-b1{font-weight:700;color:var(--tx)}
+table.vb-t td.vb-n.off{color:var(--txl)}
+table.vb-t td.vb-t b{font-weight:800}
+.vb-b{font:inherit;background:none;border:0;padding:2px 5px;border-radius:5px;cursor:pointer;
+  color:var(--p);font-weight:700}
+.vb-b:hover{background:var(--pl)}
+.vb-x{font:inherit;background:none;border:0;cursor:pointer;color:var(--txm);padding:0 5px 0 0}
+.vb-x i{font-style:normal;font-size:11px}
+.vb-x:hover{color:var(--p)}
+tr.vb-sub td{background:rgba(128,128,128,.06);padding:8px 9px!important;white-space:normal}
+.vb-list{display:flex;flex-wrap:wrap;gap:5px}
+.vb-p{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:3px 8px;
+  border-radius:11px;background:var(--card);border:1px solid var(--bor);color:var(--txm)}
+.vb-p i{width:7px;height:7px;border-radius:50%;flex:none}
+.vb-p i.d{background:#3B82F6}
+.vb-p i.w{background:#10B981}
+.vb-more{font-size:11px;color:var(--txl);align-self:center;padding-left:4px}
+
 /* ── telecaller report ── green and gold, to the shared design ── */
 #adm-tcsw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px;padding:6px;border-radius:12px;
   background:linear-gradient(180deg,#F6F2DF,#EFE8CC);border:1px solid #D9C98A}
@@ -30748,6 +30776,12 @@ function _admVKey(r) {
   return (r && r.id) || ((r && r.b) + '|' + (r && r.name) + '|' + (r && r.ph));
 }
 
+/* which branches are opened out in the visits summary */
+var _admVisBrOpen = {};
+window.admVisBr = function (b) {
+  _admVisBrOpen[b] = !_admVisBrOpen[b];
+  if (typeof _admVisitCal === 'function') _admVisitCal();
+};
 function _admVisitData() {
   var S = _admSet();
   var sig = S.rows.length + '|' + S.season + '|' + S.scope + '|v4';
@@ -31072,7 +31106,64 @@ function _admVisitCal() {
         'Admitted after visiting · every month',
         'of the ' + _admN(oVis.length) + ' parents who have visited, these were admitted',
         oWon, 'vc-row') +
-    '</div></div></section>';
+    '</div></div>' +
+
+  /* ── WHO ACTUALLY CAME, BRANCH BY BRANCH ── (14 December 2026)
+     The three figures above are the group total, which answers how many but
+     never which campus or which kind of lead. A digital visit and a walk-in
+     visit are not the same event: a walk-in was already at the gate, a digital
+     parent had to be persuaded to travel. Splitting them is the only way to
+     see whether the online spend is actually bringing anyone in. Every count
+     opens its own leads, and a branch opens into its own list. */
+  (function () {
+    var by = {};
+    allV.forEach(function (x) {
+      var r = x && x.r; if (!r) return;
+      var o = by[r.b] || (by[r.b] = { all: [], d: [], w: [] });
+      o.all.push(x);
+      if (_admIsWalk(r)) o.w.push(x); else if (_admIsDigital(r)) o.d.push(x);
+    });
+    var bk = Object.keys(by).sort(function (x, y) {
+      return uniq(by[y].all).length - uniq(by[x].all).length; });
+    if (!bk.length) return '';
+    var cell = function (items, lab, bn) {
+      var u = uniq(items);
+      if (!u.length) return '<td class="vb-n off">\u2013</td>';
+      return '<td class="vb-n">' + hit(_admN(u.length), lab + ' \u00b7 ' + bn,
+        'every parent from this source logged as having come, every month', items, 'vb-b') + '</td>';
+    };
+    var body = bk.map(function (bn) {
+      var o = by[bn], open = !!_admVisBrOpen[bn], u = uniq(o.all);
+      var row = '<tr><td class="vb-b1">' +
+        '<button type="button" class="vb-x" onclick="admVisBr(' +
+          JSON.stringify(bn).replace(/"/g, '&quot;') + ')" title="' +
+          (open ? 'Close' : 'Open this branch\u2019s parents') + '"><i>' +
+          (open ? '\u25be' : '\u25b8') + '</i></button>' + _admDot(bn) + ' ' + e(bn) + '</td>' +
+        cell(o.d, 'Digital leads who visited', bn) +
+        cell(o.w, 'Walk-in parents who came', bn) +
+        '<td class="vb-n vb-t">' + hit('<b>' + _admN(u.length) + '</b>',
+          'Every parent who visited \u00b7 ' + bn,
+          'digital and walk-in together, every month', o.all, 'vb-b') + '</td></tr>';
+      if (open) {
+        row += '<tr class="vb-sub"><td colspan="4"><div class="vb-list">' +
+          u.slice(0, 60).map(function (r) {
+            return '<span class="vb-p" title="' + e(_admIsWalk(r) ? 'Walk-in' : 'Digital') +
+              ' \u00b7 ' + e(r.st || '') + '">' +
+              '<i class="' + (_admIsWalk(r) ? 'w' : 'd') + '"></i>' +
+              e(r.name || r.parent || 'Unnamed') + '</span>';
+          }).join('') +
+          (u.length > 60 ? '<span class="vb-more">+' + _admN(u.length - 60) +
+            ' more \u2014 use a count above to see them all</span>' : '') +
+          '</div></td></tr>';
+      }
+      return row;
+    }).join('');
+    return '<div class="vb-wrap"><div class="vb-h">By branch, and by where the lead came from</div>' +
+      '<table class="vb-t"><thead><tr><th>Branch</th><th class="vb-n">Digital</th>' +
+      '<th class="vb-n">Walk-in</th><th class="vb-n">Visited</th></tr></thead><tbody>' +
+      body + '</tbody></table></div>';
+  })() +
+    '</section>';
 
   /* the target card follows the same rule: season to date, not the month on
      screen, so it holds still while the calendar is paged through */
@@ -34091,6 +34182,25 @@ function _admCompare() {
      actually asking for. */
   var inWin  = function (d) { return d && d >= a && d <= b; };
   var wonIn  = function (r) { return _admIsWon(r) && inWin(_admWonDay(r)); };
+
+  /* ── VISITED, FROM THE VISIT REGISTER ── (14 December 2026)
+     A lead's status only says where it stands now, so counting st==='visited'
+     would miss every parent who visited and was then admitted — the ones that
+     matter most. The visits calendar below already works out who actually
+     came, from walk-in arrivals and from the call log, so the same register is
+     read here and the two can never disagree. A parent who came twice counts
+     once. */
+  var _vdat = (typeof _admVisitData === 'function') ? _admVisitData() : null;
+  var _visKey = {};
+  if (_vdat && _vdat.visited) {
+    Object.keys(_vdat.visited).forEach(function (d) {
+      (_vdat.visited[d] || []).forEach(function (x) {
+        if (x && x.r) _visKey[_admVKey(x.r)] = 1;
+      });
+    });
+  }
+  var _isVis = function (r) { return !!_visKey[_admVKey(r)]; };
+
   var data = brs.map(function (br) {
     var mine = S.rows.filter(function (r) { return r.b === br; });
     var rs  = mine.filter(function (r) { return inWin(r.d); });        // leads
@@ -34114,9 +34224,12 @@ function _admCompare() {
                     ? 100 * dA / (dig.length - digLost.length) : null,
              wL: wlk.length, wA: wA, wC: wlk.length ? 100 * wA / wlk.length : null,
              conv: rs.length ? 100 * (dA + wA) / rs.length : 0,
+             wV: wlk.filter(_isVis).length, dV: dig.filter(_isVis).length,
+             oV: rs.filter(_isVis).length,
              rowsL: rs, rowsA: aw,
              sets: { wL: wlk, wA: aw.filter(_admIsWalk), dL: dig, dLost: digLost,
-                     dA: aw.filter(_admIsDigital), n: rs, won: aw },
+                     dA: aw.filter(_admIsDigital), n: rs, won: aw,
+                     wV: wlk.filter(_isVis), dV: dig.filter(_isVis), oV: rs.filter(_isVis) },
              who: (function () {
                var m = {};
                mine.forEach(function (r) {
@@ -34132,10 +34245,12 @@ function _admCompare() {
              tgt: _admTarget(br), tgtL: (_admRaw.leadTargets || {})[br] || 0 };
   }).sort(function (x, y) { return y.n - x.n; });
 
-  var T = { n: 0, dL: 0, dLost: 0, dA: 0, wL: 0, wA: 0, won: 0, seasonWon: 0, tgt: 0, tgtL: 0 };
+  var T = { n: 0, dL: 0, dLost: 0, dA: 0, wL: 0, wA: 0, won: 0, seasonWon: 0, tgt: 0, tgtL: 0,
+            wV: 0, dV: 0, oV: 0 };
   data.forEach(function (d) {
     T.n += d.n; T.dL += d.dL; T.dLost += d.dLost; T.dA += d.dA; T.wL += d.wL; T.wA += d.wA;
     T.won += d.won; T.seasonWon += d.seasonWon; T.tgt += d.tgt; T.tgtL += d.tgtL;
+    T.wV += d.wV; T.dV += d.dV; T.oV += d.oV;
   });
 
   if (!T.n && !T.tgt) {
@@ -34151,18 +34266,19 @@ function _admCompare() {
   h += '<div style="overflow-x:auto"><table class="au-tbl cmp" style="min-width:1180px"><thead>' +
     '<tr><th></th>' +
     '<th class="n gw grp g0" colspan="3">' + _vcI('walk', 17) + 'Walk-in</th>' +
-    '<th class="n gd grp g0" colspan="5">' + _vcI('screen', 17) + 'Digital</th>' +
+    '<th class="n gd grp g0" colspan="4">' + _vcI('screen', 17) + 'Digital</th>' +
     '<th class="n gt grp g0" colspan="3">' + _vcI('layers', 17) + 'All sources</th>' +
     '<th class="n gp grp g0" colspan="3">' + _vcI('target', 17) +
       'Season against the plan</th></tr>' +
     '<tr><th>Branch</th>' +
-    '<th class="n gw g0">Leads</th><th class="n gw">Admissions</th><th class="n gw">Conv %</th>' +
+    '<th class="n gw g0">Leads</th><th class="n gw">Admissions</th>' +
+    '<th class="n gw" title="Parents from this source who have actually come to campus, counted from the visit register the calendar below uses — a walk-in arrival or a visit logged in the call notes. A parent who came twice counts once, and one who visited and was later admitted still counts here.">Visited</th>' +
     '<th class="n gd g0">Leads</th>' +
     '<th class="n gd" title="Digital leads a counsellor has closed as 08 - Lost. They can never convert.">Lost</th>' +
-    '<th class="n gd">Admissions</th><th class="n gd">Conv %</th>' +
-    '<th class="n gd" title="Admissions over the digital leads still in play — lost leads taken out of the denominator.">' +
-      'Conv % <span class="pl-sub">excl. lost</span></th>' +
-    '<th class="n gt g0">Leads</th><th class="n gt">Admissions</th><th class="n gt">Conv %</th>' +
+    '<th class="n gd">Admissions</th>' +
+    '<th class="n gd" title="Parents from this source who have actually come to campus, counted from the visit register the calendar below uses — a walk-in arrival or a visit logged in the call notes. A parent who came twice counts once, and one who visited and was later admitted still counts here.">Visited</th>' +
+    '<th class="n gt g0">Leads</th><th class="n gt">Admissions</th>' +
+    '<th class="n gt" title="Parents from this source who have actually come to campus, counted from the visit register the calendar below uses — a walk-in arrival or a visit logged in the call notes. A parent who came twice counts once, and one who visited and was later admitted still counts here.">Visited</th>' +
     '<th class="n gp g0" title="The whole academic year\'s target. It does not move with the buttons above.">' +
       'Target<span class="pl-sub">full year</span></th>' +
     '<th class="n gp" title="Admissions completed since the season opened. It does not move with the buttons above.">' +
@@ -34220,15 +34336,14 @@ function _admCompare() {
         (open ? '\u25be' : '\u25b8') + '</i>' + _admDot(d.b) + ' ' + _admEsc(d.b) + '</button></td>' +
       num('wL', d.wL, '', 'gw g0') +
       num('wA', d.wA, 'font-weight:700;color:' + (d.wA ? '#059669' : 'var(--txm)') + ';', 'gw') +
-      '<td class="n gw">' + pc(d.wC) + '</td>' +
+      num('wV', d.wV, 'font-weight:700;color:' + (d.wV ? '#0EA5A4' : 'var(--txm)') + ';', 'gw') +
       num('dL', d.dL, '', 'gd g0') +
       num('dLost', d.dLost, 'color:' + (d.dLost ? '#DC2626' : 'var(--txm)') + ';', 'gd') +
       num('dA', d.dA, 'font-weight:700;color:' + (d.dA ? '#059669' : 'var(--txm)') + ';', 'gd') +
-      '<td class="n gd">' + pc(d.dC) + '</td>' +
-      '<td class="n gd">' + pc(d.dCx) + '</td>' +
+      num('dV', d.dV, 'font-weight:700;color:' + (d.dV ? '#0EA5A4' : 'var(--txm)') + ';', 'gd') +
       num('n', d.n, 'font-weight:800;', 'gt g0') +
       num('won', d.won, 'font-weight:800;color:' + (d.won ? '#059669' : 'var(--txm)') + ';', 'gt') +
-      '<td class="n gt">' + pc(d.n ? d.conv : null) + '</td>' +
+      num('oV', d.oV, 'font-weight:800;color:' + (d.oV ? '#0EA5A4' : 'var(--txm)') + ';', 'gt') +
       '<td class="n gp g0" style="color:var(--txm)">' + (d.tgt ? _admN(d.tgt) : '\u2013') +
         (sp === null ? '' : '<span class="pl-sub">' + sp.toFixed(0) + '% of target</span>') + '</td>' +
       '<td class="n gp" style="font-weight:800;cursor:pointer" title="Click to view these admissions"' +
@@ -34272,16 +34387,14 @@ function _admCompare() {
     '<td>' + (S.scope ? _admEsc(S.scope) : 'All five branches') + '</td>' +
     '<td class="n gw g0">' + _admN(T.wL) + '</td>' +
     '<td class="n gw" style="color:#059669">' + _admN(T.wA) + '</td>' +
-    '<td class="n gw">' + (T.wL ? (100 * T.wA / T.wL).toFixed(1) + '%' : '\u2013') + '</td>' +
+    '<td class="n gw" style="color:#0EA5A4">' + _admN(T.wV) + '</td>' +
     '<td class="n gd g0">' + _admN(T.dL) + '</td>' +
     '<td class="n gd" style="color:' + (T.dLost ? '#DC2626' : 'var(--txm)') + '">' + _admN(T.dLost) + '</td>' +
     '<td class="n gd" style="color:#059669">' + _admN(T.dA) + '</td>' +
-    '<td class="n gd">' + (T.dL ? (100 * T.dA / T.dL).toFixed(1) + '%' : '\u2013') + '</td>' +
-    '<td class="n gd">' + ((T.dL - T.dLost) > 0
-      ? (100 * T.dA / (T.dL - T.dLost)).toFixed(1) + '%' : '\u2013') + '</td>' +
+    '<td class="n gd" style="color:#0EA5A4">' + _admN(T.dV) + '</td>' +
     '<td class="n gt g0">' + _admN(T.n) + '</td>' +
     '<td class="n gt" style="color:#059669">' + _admN(T.won) + '</td>' +
-    '<td class="n gt">' + (T.n ? (100 * T.won / T.n).toFixed(1) : '0.0') + '%</td>' +
+    '<td class="n gt" style="color:#0EA5A4">' + _admN(T.oV) + '</td>' +
     '<td class="n gp g0">' + _admN(T.tgt) + '</td>' +
     '<td class="n gp">' + _admN(T.seasonWon) + '</td>' +
     '<td class="n gp">' + (dueT > 0 ? Math.round(100 * T.seasonWon / dueT) + '%' +
