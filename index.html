@@ -7890,7 +7890,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
           clicked the ad by mistake. A parent who looked at us and went elsewhere stays in, whatever
           the status says: fee too high, took admission at another school, continuing where they are,
           already our parent. Those are admissions we did not win. Digital is then weighted
-          <b>25%</b> and walk-in <b>75%</b>. A counsellor with fewer than <b>5</b> in whichever
+          <b>30%</b> and walk-in <b>70%</b>. A counsellor with fewer than <b>5</b> in whichever
           book is being measured is listed under the ranking rather than inside it, because one
           admission out of two is not a rate. Click a name for their leads.</div>
         <div id="adm-wrank"></div>
@@ -21348,11 +21348,11 @@ function _exCmpB() { return EX_COMPARES[_exCmpKey] || EX_COMPARES.cmp; }
 function _exCmpLab() { return _exCmpB().lab; }
 function _exCmpLow() { return _exCmpB().low; }
 var _exCmpKey = 'cmp';
-/* The term one report card opens by default: it is the most recent sitting and
-   the one that is actually sent home, so it is the first thing anyone opening
-   this tab wants to see. It falls back through the half yearly to PT-1 when the
-   workbook has no rows for it yet (see _exResolveDefault). */
-var _exSitting = 't1';
+/* PT-3 opens by default (14 December 2026): it is the most recent sitting and
+   the one being reviewed now. It falls back through the term one report card
+   and the half yearly to PT-1 when the workbook has no rows for it yet (see
+   _exResolveDefault). */
+var _exSitting = 'pt3';
 var _exUserPicked = false;
 
 /* The rows for the sitting on screen, presented to the frame under the name it
@@ -21530,7 +21530,7 @@ function _exResolveDefault(){
      has to be an ordered walk, because landing on a sitting the payload has no
      rows for is not a blank page — _exPayload falls back to the PT-1 rows, and
      they would then be shown under the other sitting's name. */
-  var order = ['t1', 'hy', 'pt1'];
+  var order = ['pt3', 't1', 'hy', 'pt1'];
   for (var i = 0; i < order.length; i++) {
     if (order[i] !== _exSitting && exHasSitting(order[i])) { _exSitting = order[i]; return; }
   }
@@ -29138,12 +29138,12 @@ var ADM_CMIN_W = 5;                      // below this a walk-in rate is noise
      · leads already marked lost come OUT of the denominator on both sides,
        because a lead somebody has closed can never convert and measuring
        against it understates the book still in play;
-     · the two sides are then weighted, digital 25% and walk-in 75%.
+     · the two sides are then weighted, digital 30% and walk-in 70%.
 
    A counsellor holding only one of the two sides is scored on that side
    alone rather than on a quarter or three quarters of a rate — a blend of
    one number is that number. */
-var ADM_CR_WD = 0.25, ADM_CR_WW = 0.75;
+var ADM_CR_WD = 0.30, ADM_CR_WW = 0.70;   /* set by management, 14 Dec 2026 */
 function _admCRBlend(dR, wR) {
   if (dR === null && wR === null) return null;
   if (dR === null) return wR;
@@ -29176,7 +29176,7 @@ function admOpenTrend() {
   var h = '<div class="au-note" style="margin:0 0 12px">' +
     '<b>What the line measures.</b> ' + (isAll
       ? 'Overall conversion for the counsellors in the ranking — of the leads still in play, ' +
-        'the share that became admissions, with digital weighted 25% and walk-in 75%. '
+        'the share that became admissions, with digital weighted 30% and walk-in 70%. '
       : 'Walk-in conversion for the counsellors in the ranking — ' +
         'of the walk-ins they held, the share that became admissions. ') +
     'Each point re-runs that same ' +
@@ -29184,7 +29184,7 @@ function admOpenTrend() {
     'comparable rather than a running total set against a finished one.</div>' +
     '<div style="text-align:center;font-size:16px;font-weight:800;margin:0 0 14px;' +
     'padding:11px;border-radius:11px;background:var(--pl);border:1px solid var(--bor)">' +
-    (isAll ? 'Rate = 0.25 × Digital conv. + 0.75 × Walk-in conv. · lost leads excluded'
+    (isAll ? 'Rate = 0.30 × Digital conv. + 0.70 × Walk-in conv. · junk leads excluded'
            : 'Rate = Admitted ÷ Walk-ins held × 100') + '</div>' +
     '<table class="au-tbl"><thead><tr><th>Week</th><th class="n">Counted up to</th>' +
     '<th class="n">' + (isAll ? 'Leads in play' : 'Walk-ins held') + '</th>' +
@@ -29223,7 +29223,7 @@ function _admWalkRank() {
         colL: 'Leads<br>in play', colA: 'Admitted',
         grpLab: 'Overall Conversion', trend: 'Overall Conversion Trend',
         trendSub: 'admissions as a share of the book still in play, at five week-ends',
-        tfoot: 'Digital 25% + walk-in 75%, lost leads excluded',
+        tfoot: 'Digital 30% + walk-in 70%, junk leads excluded',
         thin: 'Too few live leads to rank',
         thinNote: 'under ' + ADM_CMIN_W + ' leads still in play \u2014 a rate here would be noise',
         noneT: 'No live lead at all',
@@ -29541,14 +29541,14 @@ function _admWalkRank() {
         swBtn('walk', 'Walk-in conversion',
               'Admissions as a share of the walk-ins each counsellor held.') +
         swBtn('all', 'Overall admissions conversion',
-              'Digital 25% + walk-in 75%. Leads that were never a real enquiry \u2014 wrong ' +
+              'Digital 30% + walk-in 70%. Leads that were never a real enquiry \u2014 wrong ' +
               'number, job seeker, duplicate, never enquired, clicked by mistake \u2014 come ' +
               'out of both denominators. A parent who looked at us and went elsewhere does ' +
               'not: fee too high, took admission at another school, staying where they are, ' +
               'already our parent. Those are losses we own and they stay in.') +
       '</span>' +
       '<span class="cr-swnote">' + (MD.all
-        ? 'Digital 25% + walk-in 75% \u00b7 junk leads out, real losses in'
+        ? 'Digital 30% + walk-in 70% \u00b7 junk leads out, real losses in'
         : 'Admissions \u00f7 walk-ins held \u00b7 the rate with the most signal in it') +
       '</span></div>' +
     '<div class="cr-top">' +
