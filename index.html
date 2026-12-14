@@ -3864,6 +3864,7 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 /* ── podium ── */
 #adm-wrank .cr-podium{flex:40 1 390px;min-width:320px;position:relative;padding:8px 10px 12px;
   display:flex;flex-direction:column;align-items:center}
+#adm-wrank .cr-swrow{display:flex;flex-wrap:wrap;align-items:center;gap:9px;background:var(--bCard,var(--sur));border:1px solid var(--bor);border-radius:13px;padding:9px 13px;margin-bottom:13px}#adm-wrank .cr-swlab{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--txm)}#adm-wrank .cr-swp{display:inline-flex;gap:4px;background:var(--pl);border:1px solid var(--bor);border-radius:99px;padding:3px}#adm-wrank .cr-sw{border:0;background:transparent;border-radius:99px;padding:6px 14px;font-size:13px;font-weight:700;color:var(--txm);cursor:pointer;font-family:inherit;white-space:nowrap}#adm-wrank .cr-sw:hover{color:var(--tx)}#adm-wrank .cr-sw.on{background:#15803D;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}#adm-wrank .cr-swnote{margin-left:auto;font-size:12.5px;color:var(--txm)}@media(max-width:720px){#adm-wrank .cr-swnote{margin-left:0;flex-basis:100%}}
 #adm-wrank .cr-rib{position:relative;z-index:3;text-align:center;border-radius:0 0 16px 16px;
   padding:7px 26px 9px;margin-top:-8px;color:#3A2B05;font-weight:900;font-size:14.5px;line-height:1.2;
   background:linear-gradient(170deg,#FBEBB4,#E7C458);border:1px solid #C9A227;border-top:0;
@@ -7879,12 +7880,15 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
       </div>
 
       <div class="au-sec">
-        <h3>🥇 Counsellor ranking · walk-in conversion</h3>
-        <div class="sub">One rate, every counsellor in the group, best first. Walk-in conversion is the
-          only rate with real signal in it — a walk-in converts far better than a digital lead, so
-          ranking on overall conversion ranks who was handed the walk-ins rather than who worked them.
-          A counsellor holding fewer than <b>5</b> walk-ins is listed under the ranking rather than
-          inside it, because one admission out of two is not a rate. Click a name for their walk-ins.</div>
+        <h3>🥇 Counsellor ranking</h3>
+        <div class="sub">One rate, every counsellor in the group, best first. <b>Walk-in conversion</b>
+          is the default because it holds the most signal — a walk-in converts far better than a digital
+          lead, so ranking on the whole book ranks who was handed the walk-ins as much as who worked
+          them. <b>Overall admissions conversion</b> is the whole book, built to the same rule as the
+          Branch comparison: leads already marked lost come out of both denominators, then digital is
+          weighted <b>25%</b> and walk-in <b>75%</b>. A counsellor with fewer than <b>5</b> in whichever
+          book is being measured is listed under the ranking rather than inside it, because one
+          admission out of two is not a rate. Click a name for their leads.</div>
         <div id="adm-wrank"></div>
       </div>
 
@@ -29067,6 +29071,35 @@ function admOpenC(id) {
   _admModal(P.t, P.s, _admByBranchAcc(P.rows));
 }
 var ADM_CMIN_W = 5;                      // below this a walk-in rate is noise
+
+/* ══ THE TWO RATES THIS PANEL CAN RANK ON ══ (14 December 2026)
+   Walk-in conversion is still the default and still the honest one: a walk-in
+   converts many times better than a digital lead, so ranking on a blended
+   rate ranks who was handed the walk-ins as much as who worked them. The
+   second rate is offered because management asked for the whole book, and it
+   is built to the same rule as the Branch comparison rather than a new one:
+
+     · leads already marked lost come OUT of the denominator on both sides,
+       because a lead somebody has closed can never convert and measuring
+       against it understates the book still in play;
+     · the two sides are then weighted, digital 25% and walk-in 75%.
+
+   A counsellor holding only one of the two sides is scored on that side
+   alone rather than on a quarter or three quarters of a rate — a blend of
+   one number is that number. */
+var ADM_CR_WD = 0.25, ADM_CR_WW = 0.75;
+function _admCRBlend(dR, wR) {
+  if (dR === null && wR === null) return null;
+  if (dR === null) return wR;
+  if (wR === null) return dR;
+  return ADM_CR_WD * dR + ADM_CR_WW * wR;
+}
+var _admCRMode = 'walk';                 /* 'walk' | 'all' */
+function admSetCRMode(m) {
+  if (m === _admCRMode || (m !== 'walk' && m !== 'all')) return;
+  _admCRMode = m;
+  if (typeof _admWalkRank === 'function') _admWalkRank();
+}
 /* ══ RANKED ON ONE RATE ══ (14 November 2026)
    Built on the figures _admCStats already produces, so this panel and the
    branch-by-branch table underneath can never disagree about a counsellor's
@@ -29083,16 +29116,23 @@ function admOpenTrend() {
   var T = window._CR_TREND;
   if (!T || !T.rows || !T.rows.length) return;
   var R = T.rows, fmt = function (d) { return _admDate(d); };
+  var isAll = T.mode === 'all';
   var h = '<div class="au-note" style="margin:0 0 12px">' +
-    '<b>What the line measures.</b> Walk-in conversion for the counsellors in the ranking — ' +
-    'of the walk-ins they held, the share that became admissions. Each point re-runs that same ' +
+    '<b>What the line measures.</b> ' + (isAll
+      ? 'Overall conversion for the counsellors in the ranking — of the leads still in play, ' +
+        'the share that became admissions, with digital weighted 25% and walk-in 75%. '
+      : 'Walk-in conversion for the counsellors in the ranking — ' +
+        'of the walk-ins they held, the share that became admissions. ') +
+    'Each point re-runs that same ' +
     'sum at an earlier week-end, counting only what had happened by that date, so the weeks are ' +
     'comparable rather than a running total set against a finished one.</div>' +
     '<div style="text-align:center;font-size:16px;font-weight:800;margin:0 0 14px;' +
     'padding:11px;border-radius:11px;background:var(--pl);border:1px solid var(--bor)">' +
-    'Rate = Admitted ÷ Walk-ins held × 100</div>' +
+    (isAll ? 'Rate = 0.25 × Digital conv. + 0.75 × Walk-in conv. · lost leads excluded'
+           : 'Rate = Admitted ÷ Walk-ins held × 100') + '</div>' +
     '<table class="au-tbl"><thead><tr><th>Week</th><th class="n">Counted up to</th>' +
-    '<th class="n">Walk-ins held</th><th class="n">Admitted</th><th class="n">Rate</th>' +
+    '<th class="n">' + (isAll ? 'Leads in play' : 'Walk-ins held') + '</th>' +
+    '<th class="n">Admitted</th><th class="n">Rate</th>' +
     '<th class="n">On the week</th></tr></thead><tbody>';
   R.forEach(function (p, i) {
     var prev = i ? R[i - 1].v : null, d = prev === null ? null : p.v - prev;
@@ -29110,15 +29150,38 @@ function admOpenTrend() {
     'A walk-in counts from the day its lead was created; an admission counts from the day the ' +
     'admission was completed, not the day the enquiry arrived. Both are cut at the same date, so ' +
     'a week can never show an admission that had not happened yet. The population is the ' +
-    _admN(T.pop) + ' walk-ins held by the ranked counsellors — the same rows behind the ' +
+    _admN(T.pop) + (isAll ? ' leads' : ' walk-ins') + ' held by the ranked counsellors — ' +
+    'the same rows behind the ' +
     '<b>Everyone ranked</b> line, which is why the last point reads ' + T.grp.toFixed(1) + '%, ' +
     'the figure in that row. Counsellors with too few walk-ins to rank are outside both.</div>';
-  _admModal('Walk-in Conversion Trend', 'the working, week by week', h);
+  _admModal(T.lab || 'Walk-in Conversion Trend', 'the working, week by week', h);
 }
 
 function _admWalkRank() {
   var el = document.getElementById('adm-wrank'); if (!el) return;
   var S = _admSet();
+  /* every label on this panel, so the two rates cannot be mixed up on screen */
+  var MD = _admCRMode === 'all'
+    ? { all: 1, key: 'all',
+        rib: 'by Overall Conversion', bar: 'Overall Conversion',
+        colL: 'Leads<br>in play', colA: 'Admitted',
+        grpLab: 'Overall Conversion', trend: 'Overall Conversion Trend',
+        trendSub: 'admissions as a share of the book still in play, at five week-ends',
+        tfoot: 'Digital 25% + walk-in 75%, lost leads excluded',
+        thin: 'Too few live leads to rank',
+        thinNote: 'under ' + ADM_CMIN_W + ' leads still in play \u2014 a rate here would be noise',
+        noneT: 'No live lead at all',
+        noneNote: 'every lead they hold is already closed, so there is no rate to rank' }
+    : { all: 0, key: 'walk',
+        rib: 'by Walk-in Conversion', bar: 'Walk-in Conversion',
+        colL: 'Walk-ins<br>Held', colA: 'Admitted',
+        grpLab: 'Overall Walk-in Conversion', trend: 'Walk-in Conversion Trend',
+        trendSub: 'admissions as a share of the walk-ins held, at five week-ends',
+        tfoot: 'Admitted \u00f7 walk-ins held',
+        thin: 'Too few walk-ins to rank',
+        thinNote: 'under ' + ADM_CMIN_W + ' walk-ins held \u2014 a rate here would be noise',
+        noneT: 'No walk-in at all',
+        noneNote: 'holding only digital leads, so there is no walk-in rate to rank' };
   var named = S.rows.filter(function (r) { return _admCName(r) !== '(not assigned)'; });
   if (!named.length) {
     el.innerHTML = '<div class="au-empty">No lead in this scope names a counsellor.</div>'; return;
@@ -29130,11 +29193,30 @@ function _admWalkRank() {
     o.all.push(r);
     if (_admIsWalkSrc(r)) o.walk.push(r);
   });
+  var _lost = function (r) { return r.st === 'lost'; };
   var list = Object.keys(m).map(function (k) {
     var o = m[k];
-    o.w = o.walk.length;
-    o.won = o.walk.filter(_admIsWon).length;
-    o.rate = o.w ? 100 * o.won / o.w : null;
+    o.dig  = o.all.filter(function (r) { return !_admIsWalkSrc(r); });
+    o.w    = o.walk.length;
+    o.won  = o.walk.filter(_admIsWon).length;
+    /* the book still in play on each side — lost leads removed, exactly as
+       the Branch comparison's "Conv % excl. lost" does it */
+    o.wLost = o.walk.filter(_lost).length;
+    o.wLive = o.w - o.wLost;
+    o.d     = o.dig.length;
+    o.dWon  = o.dig.filter(_admIsWon).length;
+    o.dLost = o.dig.filter(_lost).length;
+    o.dLive = o.d - o.dLost;
+    o.live  = o.wLive + o.dLive;
+    o.allWon = o.won + o.dWon;
+    o.wRateX = o.wLive > 0 ? 100 * o.won  / o.wLive : null;
+    o.dRateX = o.dLive > 0 ? 100 * o.dWon / o.dLive : null;
+    o.rateW  = o.w ? 100 * o.won / o.w : null;        /* walk-in, as before */
+    o.rateA  = _admCRBlend(o.dRateX, o.wRateX);       /* weighted, excl. lost */
+    o.rate   = MD.all ? o.rateA : o.rateW;
+    /* the two numeric columns, whichever rate is on screen */
+    o.cL = MD.all ? o.live : o.w;
+    o.cA = MD.all ? o.allWon : o.won;
     return o;
   });
   /* Counsellors who have left come out of the ranked population BEFORE rank,
@@ -29144,11 +29226,13 @@ function _admWalkRank() {
   var off = list.filter(function (o) { return !!_admInactive(o.c, o.b); })
                 .sort(function (a, b) { return b.all.length - a.all.length; });
   list = list.filter(function (o) { return !_admInactive(o.c, o.b); });
-  var rank = list.filter(function (o) { return o.w >= ADM_CMIN_W; })
-                 .sort(function (a, b) { return b.rate - a.rate || b.w - a.w; });
-  var thin = list.filter(function (o) { return o.w > 0 && o.w < ADM_CMIN_W; })
-                 .sort(function (a, b) { return b.w - a.w; });
-  var none = list.filter(function (o) { return !o.w; })
+  /* the thin-book cut applies to whichever book the rate is measured on */
+  var bookOf = function (o) { return MD.all ? o.live : o.w; };
+  var rank = list.filter(function (o) { return bookOf(o) >= ADM_CMIN_W && o.rate != null; })
+                 .sort(function (a, b) { return b.rate - a.rate || bookOf(b) - bookOf(a); });
+  var thin = list.filter(function (o) { return bookOf(o) > 0 && bookOf(o) < ADM_CMIN_W; })
+                 .sort(function (a, b) { return bookOf(b) - bookOf(a); });
+  var none = list.filter(function (o) { return !bookOf(o); })
                  .sort(function (a, b) { return b.all.length - a.all.length; });
   if (!rank.length && !thin.length && !off.length) {
     el.innerHTML = '<div class="au-empty">No counsellor in this scope holds a walk-in enquiry.</div>';
@@ -29158,9 +29242,21 @@ function _admWalkRank() {
   var pid = 0;
   var pick = function (o) { var id = 'wr' + (++pid); _admWRankPick[id] = o; return id; };
   var top = rank.length ? rank[0].rate : 0;
-  var grpW = rank.reduce(function (t, o) { return t + o.w; }, 0);
-  var grpA = rank.reduce(function (t, o) { return t + o.won; }, 0);
-  var grp = grpW ? 100 * grpA / grpW : 0;
+  /* the group figure is the same sum over the ranked population, never an
+     average of the rates — a counsellor with four leads would otherwise
+     weigh as much as one with four hundred */
+  var grpW = rank.reduce(function (t, o) { return t + (MD.all ? o.live : o.w); }, 0);
+  var grpA = rank.reduce(function (t, o) { return t + (MD.all ? o.allWon : o.won); }, 0);
+  var grp;
+  if (MD.all) {
+    var gdL = rank.reduce(function (t, o) { return t + o.dLive; }, 0);
+    var gdA = rank.reduce(function (t, o) { return t + o.dWon;  }, 0);
+    var gwL = rank.reduce(function (t, o) { return t + o.wLive; }, 0);
+    var gwA = rank.reduce(function (t, o) { return t + o.won;   }, 0);
+    grp = _admCRBlend(gdL ? 100 * gdA / gdL : null, gwL ? 100 * gwA / gwL : null) || 0;
+  } else {
+    grp = grpW ? 100 * grpA / grpW : 0;
+  }
 
   /* ══ PRESENTATION LAYER ══ (5 December 2026)
      Rebuilt to the shared design. The ranking itself is untouched: rank[],
@@ -29193,12 +29289,21 @@ function _admWalkRank() {
   });
   var sevPct = function (b) { var o = sev[b]; return (o && o.o) ? 100 * o.w / o.o : 0; };
 
-  /* ── walk-ins and admissions per branch, from the ranked rows ── */
+  /* ── walk-ins and admissions per branch ──
+     Asked for on 14 December 2026, and it was a real hole: these cards were
+     built from rank[] alone, so a counsellor who has left the branch —
+     Varsha at Gowdavalli — took her whole season out of her branch's card
+     with her. A rank is a judgement about a person and she cannot be in one;
+     a branch's leads and admissions are the branch's, whoever was holding
+     them. The cards now count every counsellor, those who have left and
+     those with books too thin to rank included. Only the ranking table,
+     the podium and the group rate leave them out. */
   var brAgg = {}, brList = [];
-  rank.forEach(function (o) {
+  list.concat(off).forEach(function (o) {
     var a = brAgg[o.b];
     if (!a) { a = brAgg[o.b] = { b: o.b, w: 0, won: 0 }; brList.push(a); }
-    a.w += o.w; a.won += o.won;
+    a.w += (MD.all ? o.live : o.w);
+    a.won += (MD.all ? o.allWon : o.won);
   });
   Object.keys(sev).forEach(function (b) {
     if (!brAgg[b]) { brAgg[b] = { b: b, w: 0, won: 0 }; brList.push(brAgg[b]); }
@@ -29207,24 +29312,36 @@ function _admWalkRank() {
 
   /* ── the same conversion, as it stood at four earlier week-ends ── */
   var rankWalk = [];
-  rank.forEach(function (o) { rankWalk = rankWalk.concat(o.walk); });
+  rank.forEach(function (o) {
+    rankWalk = rankWalk.concat(MD.all ? o.all : o.walk); });
   var TLAB = ['Week −4', 'Week −3', 'Week −2', 'Previous Week', 'This Week'];
   var trend = [];
   (function () {
     for (var t = 4; t >= 0; t--) {
-      var cut = dayAdd(asOf, -7 * t), W = 0, A = 0;
+      var cut = dayAdd(asOf, -7 * t);
+      var dW = 0, dA = 0, wW = 0, wA = 0;
       rankWalk.forEach(function (r) {
         var c = String(r.d || '').slice(0, 10);
         if (c && c > cut) return;
-        W++;
+        /* on the overall rate the denominator is the live book, so a lead
+           that has since been given up on is out of every week alike */
+        if (MD.all && r.st === 'lost') return;
+        var isW = _admIsWalkSrc(r);
+        if (isW) wW++; else dW++;
         if (!_admIsWon(r)) return;
         var wd = _admWonDay(r);
-        if (!wd || wd <= cut) A++;
+        if (wd && wd > cut) return;
+        if (isW) wA++; else dA++;
       });
-      trend.push({ lab: TLAB[4 - t], v: W ? 100 * A / W : 0, w: W, a: A, cut: cut });
+      var v = MD.all
+        ? (_admCRBlend(dW ? 100 * dA / dW : null, wW ? 100 * wA / wW : null) || 0)
+        : (wW ? 100 * wA / wW : 0);
+      trend.push({ lab: TLAB[4 - t], v: v, cut: cut,
+                   w: MD.all ? dW + wW : wW, a: MD.all ? dA + wA : wA });
     }
   })();
-  window._CR_TREND = { rows: trend, asOf: asOf, pop: rankWalk.length, grp: grp };
+  window._CR_TREND = { rows: trend, asOf: asOf, pop: rankWalk.length, grp: grp,
+                       mode: MD.key, lab: MD.trend, foot: MD.tfoot };
   var tPrev = trend.length > 1 ? trend[trend.length - 2].v : 0;
   var tNow = trend.length ? trend[trend.length - 1].v : 0;
 
@@ -29248,7 +29365,8 @@ function _admWalkRank() {
     if (!o) return '';
     var lc = place === 1 ? '#E9C248' : place === 2 ? '#C3CBD3' : '#C9904F';
     return '<div class="cr-p cr-p' + place + '"><div class="cr-disc" title="' +
-      _admEsc(o.c) + ' · ' + o.won + ' of ' + o.w + ' walk-ins">' +
+      _admEsc(o.c) + ' · ' + o.cA + ' of ' + o.cL +
+      (MD.all ? ' leads in play' : ' walk-ins') + '">' +
       (place === 1 ? '<span class="cr-crown">👑</span>' : '') + laurel(lc) +
       '<span class="cr-nm">' + _admEsc(o.c) + '</span>' +
       '<span class="cr-pc">' + o.rate.toFixed(1) + '%</span></div>' +
@@ -29329,8 +29447,8 @@ function _admWalkRank() {
       grid + '<path d="' + area + '" fill="url(#crGrad)"/>' +
       '<path d="' + line + '" fill="none" stroke="#167A41" stroke-width="3" ' +
       'stroke-linejoin="round" stroke-linecap="round"/>' + marks + '</svg>' +
-      '<div class="cr-tfoot"><b>Admitted ÷ walk-ins held</b>, both counted up to that ' +
-      'week-end · the pair under each week is admitted/walk-ins ' +
+      '<div class="cr-tfoot"><b>' + MD.tfoot + '</b>, counted up to that ' +
+      'week-end · the pair under each week is admitted/leads ' +
       '<span class="cr-tgo">Click for the working ›</span></div></div>';
   };
 
@@ -29343,7 +29461,7 @@ function _admWalkRank() {
     return '<div class="cr-k"><span class="cr-ki">' + ico + '</span>' +
       '<span class="cr-kt"><b>' + big + '</b><span>' + sub + '</span></span></div>';
   };
-  var keys = keyRow('🚀', grp.toFixed(1) + '%', 'Overall Walk-in Conversion') +
+  var keys = keyRow('🚀', grp.toFixed(1) + '%', MD.grpLab) +
     keyRow('📈', (tNow - tPrev >= 0 ? '+' : '') + (tNow - tPrev).toFixed(1) + ' pp',
            'vs Previous Week (' + tPrev.toFixed(1) + '% → ' + tNow.toFixed(1) + '%)') +
     (lead ? keyRow('🏆', _admEsc(lead.b),
@@ -29355,9 +29473,26 @@ function _admWalkRank() {
            worst.toFixed(1) + '%)') : '');
 
   /* ── assembly ── */
-  var h = '<div class="cr-wrap"><div class="cr-top">' +
+  var swBtn = function (k, lab, tip) {
+    return '<button type="button" class="cr-sw' + (_admCRMode === k ? ' on' : '') +
+      '" title="' + _admEsc(tip) + '" onclick="admSetCRMode(\'' + k + '\')">' +
+      _admEsc(lab) + '</button>'; };
+  var h = '<div class="cr-wrap">' +
+    '<div class="cr-swrow"><span class="cr-swlab">' + _vcI('target', 16) + 'Ranked on</span>' +
+      '<span class="cr-swp">' +
+        swBtn('walk', 'Walk-in conversion',
+              'Admissions as a share of the walk-ins each counsellor held.') +
+        swBtn('all', 'Overall admissions conversion',
+              'Digital 25% + walk-in 75%, with leads already marked lost taken out of ' +
+              'both denominators \u2014 the same rule as the Branch comparison.') +
+      '</span>' +
+      '<span class="cr-swnote">' + (MD.all
+        ? 'Digital 25% + walk-in 75% \u00b7 lost leads excluded from both'
+        : 'Admissions \u00f7 walk-ins held \u00b7 the rate with the most signal in it') +
+      '</span></div>' +
+    '<div class="cr-top">' +
     '<section class="cr-card cr-podium">' +
-      '<div class="cr-rib">Top Performing Counsellors<em>by Walk-in Conversion</em></div>' +
+      '<div class="cr-rib">Top Performing Counsellors<em>' + MD.rib + '</em></div>' +
       '<div class="cr-pod">' + podSeat(rank[1], 2) + podSeat(rank[0], 1) + podSeat(rank[2], 3) +
       '</div></section>' +
     '<section class="cr-card cr-glance"><header class="cr-hd">' +
@@ -29365,8 +29500,9 @@ function _admWalkRank() {
       '<div class="cr-gcards">' + brList.map(function (a) {
         return '<div class="cr-gc"><div class="cr-gn">' + _admDot(a.b) + _admEsc(a.b) + '</div>' +
           gauge(sevPct(a.b)) +
-          '<div class="cr-gfoot"><span class="cr-gf"><i>' + _vcI('walk', 13) + '</i><span>' +
-            '<b>' + _admN(a.w) + '</b>Walk-ins</span></span>' +
+          '<div class="cr-gfoot"><span class="cr-gf"><i>' +
+            _vcI(MD.all ? 'layers' : 'walk', 13) + '</i><span>' +
+            '<b>' + _admN(a.w) + '</b>' + (MD.all ? 'In play' : 'Walk-ins') + '</span></span>' +
           '<span class="cr-gf"><i>' + _vcI('people', 13) + '</i><span>' +
             '<b>' + _admN(a.won) + '</b>Admitted</span></span></div></div>';
       }).join('') + '</div></section></div>' +
@@ -29376,8 +29512,8 @@ function _admWalkRank() {
       _vcI('people', 18) + '</span>Counsellor Performance Ranking</header><div class="cr-bd">' +
       '<div style="overflow-x:auto"><table class="cr-t"><thead><tr>' +
       '<th class="n" style="width:40px">#</th><th>Counsellor</th><th>Branch</th>' +
-      '<th class="n">Walk-ins<br>Held</th><th class="n">Admitted</th>' +
-      '<th style="min-width:110px">Walk-in Conversion</th><th class="n">Rate</th>' +
+      '<th class="n">' + MD.colL + '</th><th class="n">' + MD.colA + '</th>' +
+      '<th style="min-width:110px">' + MD.bar + '</th><th class="n">Rate</th>' +
       '<th class="n">Vs Group</th></tr></thead><tbody>';
   rank.forEach(function (o, i) {
     var id = pick(o), gap = o.rate - grp;
@@ -29387,8 +29523,8 @@ function _admWalkRank() {
         : '<span class="cr-rkn">' + (i + 1) + '</span>') + '</td>' +
       '<td class="cr-cn">' + _admEsc(o.c) + '</td>' +
       '<td class="cr-br">' + _admDot(o.b) + ' ' + _admEsc(o.b) + '</td>' +
-      '<td class="n">' + _admN(o.w) + '</td>' +
-      '<td class="n cr-adm">' + _admN(o.won) + '</td>' +
+      '<td class="n">' + _admN(o.cL) + '</td>' +
+      '<td class="n cr-adm">' + _admN(o.cA) + '</td>' +
       '<td><span class="cr-bar"><i style="width:' +
         (top ? Math.round(100 * o.rate / top) : 0) + '%;background:' + colOf(o.rate) +
         '"></i></span></td>' +
@@ -29406,8 +29542,8 @@ function _admWalkRank() {
 
     '<div class="cr-col2">' +
     '<section class="cr-card cr-trendcard"><header class="cr-hd"><span class="cr-ico">' +
-      _vcI('chart', 18) + '</span><span class="cr-hdt"><b>Walk-in Conversion Trend</b>' +
-      '<em>admissions as a share of the walk-ins held, at five week-ends</em></span>' +
+      _vcI('chart', 18) + '</span><span class="cr-hdt"><b>' + MD.trend + '</b>' +
+      '<em>' + MD.trendSub + '</em></span>' +
       '</header><div class="cr-bd">' + trendSvg() + '</div></section>' +
     '<aside class="cr-card cr-keys"><header class="cr-hd"><span class="cr-ico">' +
       _vcI('target', 18) + '</span>Key Takeaways</header><div class="cr-bd">' + keys +
@@ -29430,12 +29566,11 @@ function _admWalkRank() {
       }).join('') + '</div></div>';
   };
   h += '<div class="cr-side">' +
-    side(thin, 'Too few walk-ins to rank',
-         'under ' + ADM_CMIN_W + ' walk-ins held — a rate here would be noise',
-         function (o) { return o.won + ' of ' + o.w; }) +
-    side(none, 'No walk-in at all',
-         'holding only digital leads, so there is no walk-in rate to rank',
-         function (o) { return _admN(o.all.length) + ' digital'; }) +
+    side(thin, MD.thin, MD.thinNote,
+         function (o) { return o.cA + ' of ' + o.cL; }) +
+    side(none, MD.noneT, MD.noneNote,
+         function (o) { return _admN(o.all.length) +
+           (MD.all ? ' leads, all closed' : ' digital'); }) +
     side(off, 'No longer at the branch',
          'their season is kept in full everywhere else on this tab, but a rank ' +
          'compares people working the same book over the same period',
@@ -29724,10 +29859,25 @@ function _admTele() {
 }
 function admOpenWRank(id) {
   var o = _admWRankPick[id]; if (!o) return;
+  /* on the overall rate the figure is the whole book, so the record is too —
+     opening only the walk-ins would list fewer leads than the number clicked */
+  if (_admCRMode === 'all') {
+    var live = o.all.filter(function (r) { return r.st !== 'lost'; });
+    _admModal(o.c + ' \u00b7 ' + o.b + ' \u00b7 leads in play',
+      _admN(o.allWon) + ' admitted of ' + _admN(o.live) + ' still in play \u00b7 ' +
+      (o.rateA == null ? '\u2013' : o.rateA.toFixed(1) + '%') +
+      ' \u00b7 digital ' + (o.dRateX == null ? '\u2013' : o.dRateX.toFixed(1) + '%') +
+      ' (' + _admN(o.dWon) + ' of ' + _admN(o.dLive) + ')' +
+      ' \u00b7 walk-in ' + (o.wRateX == null ? '\u2013' : o.wRateX.toFixed(1) + '%') +
+      ' (' + _admN(o.won) + ' of ' + _admN(o.wLive) + ')' +
+      (o.dLost + o.wLost ? ' \u00b7 ' + _admN(o.dLost + o.wLost) + ' lost, left out' : ''),
+      _admEnqTable(live, false));
+    return;
+  }
   var rows = o.w ? o.walk : o.all;
   _admModal(o.c + ' \u00b7 ' + o.b + (o.w ? ' \u00b7 walk-ins' : ' \u00b7 digital leads'),
     o.w ? _admN(o.won) + ' admitted of ' + _admN(o.w) + ' walk-ins \u00b7 ' +
-          (o.rate == null ? '\u2013' : o.rate.toFixed(1) + '%')
+          (o.rateW == null ? '\u2013' : o.rateW.toFixed(1) + '%')
         : _admN(o.all.length) + ' leads, none of them a walk-in',
     _admEnqTable(rows, false));
 }
@@ -34450,14 +34600,13 @@ function _admCompare() {
      decides the number and the total is the sum of the two beside it. */
   h += '<div style="overflow-x:auto"><table class="au-tbl cmp" style="min-width:1180px"><thead>' +
     '<tr><th></th>' +
-    '<th class="n gw grp g0" colspan="3">' + _vcI('walk', 17) + 'Walk-in</th>' +
+    '<th class="n gw grp g0" colspan="2">' + _vcI('walk', 17) + 'Walk-in</th>' +
     '<th class="n gd grp g0" colspan="5">' + _vcI('screen', 17) + 'Digital</th>' +
-    '<th class="n gt grp g0" colspan="3">' + _vcI('layers', 17) + 'All sources</th>' +
+    '<th class="n gt grp g0" colspan="2">' + _vcI('layers', 17) + 'All sources</th>' +
     '<th class="n gp grp g0" colspan="3">' + _vcI('target', 17) +
       'Season against the plan</th></tr>' +
     '<tr><th>Branch</th>' +
     '<th class="n gw g0">Leads</th><th class="n gw">Admissions</th>' +
-    '<th class="n gw" title="Parents from this source who have actually come to campus, counted from the visit register the calendar below uses — a walk-in arrival or a visit logged in the call notes. A parent who came twice counts once, and one who visited and was later admitted still counts here.">Visited</th>' +
     '<th class="n gd g0">Leads</th>' +
     '<th class="n gd" title="Digital leads a counsellor has closed as 08 - Lost. They can never convert.">Lost</th>' +
     '<th class="n gd">Admissions</th>' +
@@ -34465,7 +34614,6 @@ function _admCompare() {
     '<th class="n gd" title="Admissions over the digital leads still in play — lost leads taken out of the denominator.">' +
       'Conv % <span class="pl-sub">excl. lost</span></th>' +
     '<th class="n gt g0">Leads</th><th class="n gt">Admissions</th>' +
-    '<th class="n gt" title="Parents from this source who have actually come to campus, counted from the visit register the calendar below uses — a walk-in arrival or a visit logged in the call notes. A parent who came twice counts once, and one who visited and was later admitted still counts here.">Visited</th>' +
     '<th class="n gp g0" title="The whole academic year\'s target. It does not move with the buttons above.">' +
       'Target<span class="pl-sub">full year</span></th>' +
     '<th class="n gp" title="Admissions completed since the season opened. It does not move with the buttons above.">' +
@@ -34523,7 +34671,6 @@ function _admCompare() {
         (open ? '\u25be' : '\u25b8') + '</i>' + _admDot(d.b) + ' ' + _admEsc(d.b) + '</button></td>' +
       num('wL', d.wL, '', 'gw g0') +
       num('wA', d.wA, 'font-weight:700;color:' + (d.wA ? '#059669' : 'var(--txm)') + ';', 'gw') +
-      num('wV', d.wV, 'font-weight:700;color:' + (d.wV ? '#0EA5A4' : 'var(--txm)') + ';', 'gw') +
       num('dL', d.dL, '', 'gd g0') +
       num('dLost', d.dLost, 'color:' + (d.dLost ? '#DC2626' : 'var(--txm)') + ';', 'gd') +
       num('dA', d.dA, 'font-weight:700;color:' + (d.dA ? '#059669' : 'var(--txm)') + ';', 'gd') +
@@ -34531,7 +34678,6 @@ function _admCompare() {
       '<td class="n gd">' + pc(d.dCx) + '</td>' +
       num('n', d.n, 'font-weight:800;', 'gt g0') +
       num('won', d.won, 'font-weight:800;color:' + (d.won ? '#059669' : 'var(--txm)') + ';', 'gt') +
-      num('oV', d.oV, 'font-weight:800;color:' + (d.oV ? '#0EA5A4' : 'var(--txm)') + ';', 'gt') +
       '<td class="n gp g0" style="color:var(--txm)">' + (d.tgt ? _admN(d.tgt) : '\u2013') +
         (sp === null ? '' : '<span class="pl-sub">' + sp.toFixed(0) + '% of target</span>') + '</td>' +
       '<td class="n gp" style="font-weight:800;cursor:pointer" title="Click to view these admissions"' +
@@ -34575,7 +34721,6 @@ function _admCompare() {
     '<td>' + (S.scope ? _admEsc(S.scope) : 'All five branches') + '</td>' +
     '<td class="n gw g0">' + _admN(T.wL) + '</td>' +
     '<td class="n gw" style="color:#059669">' + _admN(T.wA) + '</td>' +
-    '<td class="n gw" style="color:#0EA5A4">' + _admN(T.wV) + '</td>' +
     '<td class="n gd g0">' + _admN(T.dL) + '</td>' +
     '<td class="n gd" style="color:' + (T.dLost ? '#DC2626' : 'var(--txm)') + '">' + _admN(T.dLost) + '</td>' +
     '<td class="n gd" style="color:#059669">' + _admN(T.dA) + '</td>' +
@@ -34584,7 +34729,6 @@ function _admCompare() {
       ? (100 * T.dA / (T.dL - T.dLost)).toFixed(1) + '%' : '\u2013') + '</td>' +
     '<td class="n gt g0">' + _admN(T.n) + '</td>' +
     '<td class="n gt" style="color:#059669">' + _admN(T.won) + '</td>' +
-    '<td class="n gt" style="color:#0EA5A4">' + _admN(T.oV) + '</td>' +
     '<td class="n gp g0">' + _admN(T.tgt) + '</td>' +
     '<td class="n gp">' + _admN(T.seasonWon) + '</td>' +
     '<td class="n gp">' + (dueT > 0 ? Math.round(100 * T.seasonWon / dueT) + '%' +
