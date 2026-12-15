@@ -34604,6 +34604,7 @@ function _admCompare() {
     var dig = rs.filter(_admIsDigital), wlk = rs.filter(_admIsWalk);
     var dA  = aw.filter(_admIsDigital).length, wA = aw.filter(_admIsWalk).length;
     var digLost = dig.filter(_admIsDead);
+    var walkLost = wlk.filter(_admIsDead), allLost = rs.filter(_admIsDead);
     /* The season figure never moves with the period switch: the year\'s target
        is a year\'s target, and measuring a Tuesday against it would be noise
        dressed up as a percentage. */
@@ -34619,20 +34620,38 @@ function _admCompare() {
              dCx: (dig.length - digLost.length) > 0
                     ? 100 * dA / (dig.length - digLost.length) : null,
              wL: wlk.length, wA: wA, wC: wlk.length ? 100 * wA / wlk.length : null,
+             /* ── THE SAME RULE ON ALL THREE SOURCES (15 December 2026) ──
+                Conv % excl. lost existed for digital only, so the one column
+                anybody could compare branches on covered a tenth of the
+                admissions. Walk-in and All sources now carry it too, worked
+                out identically: admissions over the leads still in play, with
+                only the leads that were never a real enquiry taken out. */
+             wLost: walkLost.length,
+             wCx: (wlk.length - walkLost.length) > 0
+                    ? 100 * wA / (wlk.length - walkLost.length) : null,
+             oLost: allLost.length,
+             oCx: (rs.length - allLost.length) > 0
+                    ? 100 * (dA + wA) / (rs.length - allLost.length) : null,
              conv: rs.length ? 100 * (dA + wA) / rs.length : 0,
              wV: wlk.filter(_isVis).length, dV: dig.filter(_isVis).length,
              oV: rs.filter(_isVis).length,
              rowsL: rs, rowsA: aw,
              sets: { wL: wlk, wA: aw.filter(_admIsWalk), dL: dig, dLost: digLost,
+                     wLost: walkLost, oLost: allLost,
                      dA: aw.filter(_admIsDigital), n: rs, won: aw,
                      wV: wlk.filter(_isVis), dV: dig.filter(_isVis), oV: rs.filter(_isVis) },
              who: (function () {
                var m = {};
                mine.forEach(function (r) {
                  var c = _admCName(r);
-                 var o = m[c] || (m[c] = { c: c, wL: [], wA: [], dL: [], dLost: [], dA: [], n: [], won: [] });
+                 var o = m[c] || (m[c] = { c: c, wL: [], wA: [], dL: [], dLost: [],
+                                           wLost: [], oLost: [], dA: [], n: [], won: [] });
                  if (inWin(r.d)) { o.n.push(r); (_admIsWalk(r) ? o.wL : o.dL).push(r);
-                   if (!_admIsWalk(r) && r.st === 'lost') o.dLost.push(r); }
+                   /* _admIsDead, not st === 'lost': the branch row above stopped
+                      counting a parent who chose another school as lost and the
+                      counsellor rows under it have to agree with it */
+                   if (_admIsDead(r)) { o.oLost.push(r);
+                     (_admIsWalk(r) ? o.wLost : o.dLost).push(r); } }
                  if (wonIn(r)) { o.won.push(r); (_admIsWalk(r) ? o.wA : o.dA).push(r); }
                });
                return Object.keys(m).sort().map(function (k) { return m[k]; });
@@ -34642,11 +34661,12 @@ function _admCompare() {
   }).sort(function (x, y) { return y.n - x.n; });
 
   var T = { n: 0, dL: 0, dLost: 0, dA: 0, wL: 0, wA: 0, won: 0, seasonWon: 0, tgt: 0, tgtL: 0,
-            wV: 0, dV: 0, oV: 0 };
+            wV: 0, dV: 0, oV: 0, wLost: 0, oLost: 0 };
   data.forEach(function (d) {
     T.n += d.n; T.dL += d.dL; T.dLost += d.dLost; T.dA += d.dA; T.wL += d.wL; T.wA += d.wA;
     T.won += d.won; T.seasonWon += d.seasonWon; T.tgt += d.tgt; T.tgtL += d.tgtL;
     T.wV += d.wV; T.dV += d.dV; T.oV += d.oV;
+    T.wLost += d.wLost; T.oLost += d.oLost;
   });
 
   if (!T.n && !T.tgt) {
@@ -34661,13 +34681,15 @@ function _admCompare() {
      decides the number and the total is the sum of the two beside it. */
   h += '<div style="overflow-x:auto"><table class="au-tbl cmp" style="min-width:1180px"><thead>' +
     '<tr><th></th>' +
-    '<th class="n gw grp g0" colspan="2">' + _vcI('walk', 17) + 'Walk-in</th>' +
+    '<th class="n gw grp g0" colspan="3">' + _vcI('walk', 17) + 'Walk-in</th>' +
     '<th class="n gd grp g0" colspan="5">' + _vcI('screen', 17) + 'Digital</th>' +
-    '<th class="n gt grp g0" colspan="2">' + _vcI('layers', 17) + 'All sources</th>' +
+    '<th class="n gt grp g0" colspan="3">' + _vcI('layers', 17) + 'All sources</th>' +
     '<th class="n gp grp g0" colspan="3">' + _vcI('target', 17) +
       'Season against the plan</th></tr>' +
     '<tr><th>Branch</th>' +
     '<th class="n gw g0">Leads</th><th class="n gw">Admissions</th>' +
+    '<th class="n gw" title="Admissions over the leads still in play. Only leads that were never a real enquiry come out of the denominator — a wrong number, a job seeker, a duplicate, a parent who never enquired or clicked the ad by mistake. A parent who looked at us and went elsewhere stays in, because that is a loss we own.">' +
+      'Conv % <span class="pl-sub">excl. lost</span></th>' +
     '<th class="n gd g0">Leads</th>' +
     '<th class="n gd" title="Digital leads closed as 08 - Lost that were never a real enquiry \u2014 wrong number, job seeker, duplicate, never enquired, clicked by mistake. A parent who looked at us and went elsewhere is NOT counted here and stays in the conversion: fee too high, took admission at another school, staying put, already our parent.">Lost</th>' +
     '<th class="n gd">Admissions</th>' +
@@ -34675,6 +34697,8 @@ function _admCompare() {
     '<th class="n gd" title="Admissions over the digital leads still in play. Only leads that were never a real enquiry are taken out of the denominator; a parent who chose another school stays in, because that is a loss we own.">' +
       'Conv % <span class="pl-sub">excl. lost</span></th>' +
     '<th class="n gt g0">Leads</th><th class="n gt">Admissions</th>' +
+    '<th class="n gt" title="Admissions over the leads still in play. Only leads that were never a real enquiry come out of the denominator — a wrong number, a job seeker, a duplicate, a parent who never enquired or clicked the ad by mistake. A parent who looked at us and went elsewhere stays in, because that is a loss we own.">' +
+      'Conv % <span class="pl-sub">excl. lost</span></th>' +
     '<th class="n gp g0" title="The whole academic year\'s target. It does not move with the buttons above.">' +
       'Target<span class="pl-sub">full year</span></th>' +
     '<th class="n gp" title="Admissions completed since the season opened. It does not move with the buttons above.">' +
@@ -34732,6 +34756,7 @@ function _admCompare() {
         (open ? '\u25be' : '\u25b8') + '</i>' + _admDot(d.b) + ' ' + _admEsc(d.b) + '</button></td>' +
       num('wL', d.wL, '', 'gw g0') +
       num('wA', d.wA, 'font-weight:700;color:' + (d.wA ? '#059669' : 'var(--txm)') + ';', 'gw') +
+      '<td class="n gw">' + pc(d.wCx) + '</td>' +
       num('dL', d.dL, '', 'gd g0') +
       num('dLost', d.dLost, 'color:' + (d.dLost ? '#DC2626' : 'var(--txm)') + ';', 'gd') +
       num('dA', d.dA, 'font-weight:700;color:' + (d.dA ? '#059669' : 'var(--txm)') + ';', 'gd') +
@@ -34739,6 +34764,7 @@ function _admCompare() {
       '<td class="n gd">' + pc(d.dCx) + '</td>' +
       num('n', d.n, 'font-weight:800;', 'gt g0') +
       num('won', d.won, 'font-weight:800;color:' + (d.won ? '#059669' : 'var(--txm)') + ';', 'gt') +
+      '<td class="n gt">' + pc(d.oCx) + '</td>' +
       '<td class="n gp g0" style="color:var(--txm)">' + (d.tgt ? _admN(d.tgt) : '\u2013') +
         (sp === null ? '' : '<span class="pl-sub">' + sp.toFixed(0) + '% of target</span>') + '</td>' +
       '<td class="n gp" style="font-weight:800;cursor:pointer" title="Click to view these admissions"' +
@@ -34764,11 +34790,13 @@ function _admCompare() {
           (l ? (100 * a / l).toFixed(1) + '%' : '\u2013') + '</td>'; };
       h += '<tr style="background:var(--pl)"><td style="padding-left:30px;font-size:13px;' +
         'color:var(--txm);font-weight:600">' + _admEsc(o.c) + '</td>' +
-        cn('wL','gw g0') + cn('wA','gw') + rate(o.wA.length, o.wL.length, 'gw') +
+        cn('wL','gw g0') + cn('wA','gw') +
+        rate(o.wA.length, o.wL.length - o.wLost.length, 'gw') +
         cn('dL','gd g0') + cn('dLost','gd') + cn('dA','gd') +
         rate(o.dA.length, o.dL.length, 'gd') +
         rate(o.dA.length, o.dL.length - o.dLost.length, 'gd') +
-        cn('n','gt g0') + cn('won','gt') + rate(o.won.length, o.n.length, 'gt') +
+        cn('n','gt g0') + cn('won','gt') +
+        rate(o.won.length, o.n.length - o.oLost.length, 'gt') +
         '<td class="n g0" style="color:var(--txm)">\u2013</td>' +
         '<td class="n" style="color:var(--txm)">\u2013</td>' +
         '<td class="n" style="color:var(--txm)">\u2013</td></tr>';
@@ -34782,6 +34810,8 @@ function _admCompare() {
     '<td>' + (S.scope ? _admEsc(S.scope) : 'All five branches') + '</td>' +
     '<td class="n gw g0">' + _admN(T.wL) + '</td>' +
     '<td class="n gw" style="color:#059669">' + _admN(T.wA) + '</td>' +
+    '<td class="n gw">' + ((T.wL - T.wLost) > 0
+      ? (100 * T.wA / (T.wL - T.wLost)).toFixed(1) + '%' : '\u2013') + '</td>' +
     '<td class="n gd g0">' + _admN(T.dL) + '</td>' +
     '<td class="n gd" style="color:' + (T.dLost ? '#DC2626' : 'var(--txm)') + '">' + _admN(T.dLost) + '</td>' +
     '<td class="n gd" style="color:#059669">' + _admN(T.dA) + '</td>' +
@@ -34790,6 +34820,8 @@ function _admCompare() {
       ? (100 * T.dA / (T.dL - T.dLost)).toFixed(1) + '%' : '\u2013') + '</td>' +
     '<td class="n gt g0">' + _admN(T.n) + '</td>' +
     '<td class="n gt" style="color:#059669">' + _admN(T.won) + '</td>' +
+    '<td class="n gt">' + ((T.n - T.oLost) > 0
+      ? (100 * T.won / (T.n - T.oLost)).toFixed(1) + '%' : '\u2013') + '</td>' +
     '<td class="n gp g0">' + _admN(T.tgt) + '</td>' +
     '<td class="n gp">' + _admN(T.seasonWon) + '</td>' +
     '<td class="n gp">' + (dueT > 0 ? Math.round(100 * T.seasonWon / dueT) + '%' +
