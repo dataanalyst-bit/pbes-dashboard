@@ -69,7 +69,10 @@ const ALLOWED_SECTIONS = {
   // 10 Dec — PTM 4 and the IIT (Aakash) Foundation student feedback, two more
   // feeds in the Parentz Feedback group. Both carry a Branch column, so the
   // generic table filter below scopes them to a principal's own branch.
-  ptm4: 1, iit: 1
+  ptm4: 1, iit: 1,
+  // 16 Dec — the teacher and admin continuation consent responses. Refused to
+  // branch-scoped accounts in step 1c, so there is no table filter for it.
+  cont: 1
 };
 
 // Heavier than the main payload and most sections change only when marks are
@@ -233,6 +236,23 @@ export async function onRequestGet({ request, env }) {
     return json({
       error: true,
       message: "System health is available to group-wide accounts only.",
+    }, 403);
+  }
+
+  // ── 1c. Continuation consent is refused to a campus, not thinned ──
+  //   These are resignations, stated reasons for leaving, salary grievances and
+  //   complaints about named coordinators. The dashboard only shows the tab to
+  //   the Management view, but the tab is not the only way in: /api/data is
+  //   reachable by any signed-in account, so the refusal has to live here too.
+  //   A branch-scoped account is refused outright rather than served its own
+  //   branch, because a principal reading which of their staff asked to leave
+  //   — and what they said about their coordinator — is the harm, not leakage
+  //   across campuses.
+  const CONT_ROLES = { management: 1, admin_manager: 1 };
+  if (section === "cont" && userBranch && !CONT_ROLES[role]) {
+    return json({
+      error: true,
+      message: "Continuation consent responses are available to group-wide accounts only.",
     }, 403);
   }
 
