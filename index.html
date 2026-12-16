@@ -2957,6 +2957,9 @@ const ROLE_TABS = {
   admin_manager:     ['glance','admin','vigilance','civil','purchase','transport','it','naa','bio','pt1','adm27','monitor'],
   vigilance_officer: ['glance','admin','vigilance','civil','naa'],
   // ── branch roles ──
+  /* 'cont' (Staff Continuation) appears in no role list on purpose: these are
+     resignations and grievances, and only the Management view may see them.
+     _contRender removes the pane outright for every other role. */
   hr:                ['glance','hr','observations','naa','bio'],
   admin:             ['glance','admin','vigilance','civil','naa','bio'],
   /* Grievance officers — all three grievance roles — also get Syllabus &
@@ -3758,6 +3761,24 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
    has to say so or the number is read as a maximum again */
 .tl-t .tl-th-sub{display:block;font-weight:700;font-size:9.5px;letter-spacing:.07em;
   text-transform:none;opacity:.72;margin-top:1px}
+/* ── Staff continuation, branch by branch (management view only) ── */
+#pane-cont .ct-asof{font-size:12px;color:var(--txm);margin:0 0 13px;line-height:1.6}
+#pane-cont .ct-blk{margin-bottom:22px}
+#pane-cont .ct-blk h4{margin:0 0 9px;font-size:14px;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--txm)}
+#pane-cont table.ct-t{width:100%;border-collapse:collapse}
+#pane-cont table.ct-t th{font-size:12px;letter-spacing:.05em;text-align:left;
+  color:var(--txm);padding:8px 11px;border-bottom:1px solid var(--bor)}
+#pane-cont table.ct-t th.n,#pane-cont table.ct-t td.n{text-align:right}
+#pane-cont table.ct-t td{padding:10px 11px;font-size:14.5px;border-bottom:1px solid var(--bor)}
+#pane-cont tr.ct-tot td{font-weight:800;border-top:2px solid var(--bor);border-bottom:0}
+#pane-cont .ct-n{border:0;background:transparent;font:inherit;font-weight:700;color:var(--tx);
+  cursor:pointer;padding:0;border-bottom:1px dotted transparent}
+#pane-cont button.ct-n:hover{color:var(--p);border-bottom-color:currentColor}
+#pane-cont .ct-n.off{opacity:.4;cursor:default}
+#pane-cont .ct-ok{color:#15A34A} #pane-cont .ct-warn{color:#D97706}
+#pane-cont .ct-bad{color:#DC2626}
+#pane-cont .ct-pct{font-weight:800}
 #adm-follow table.fr-t{width:100%;min-width:810px;border-collapse:separate;border-spacing:0}
 #adm-follow .fr-t th,#adm-follow .fr-t td{padding:9px 7px;text-align:center;vertical-align:middle}
 #adm-follow .fr-t th.fr-h{font-weight:800;color:#15306B;font-size:12.5px;line-height:1.25;
@@ -6024,6 +6045,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
     <button class="tb" onclick="showTab('transport',this)" title="Transport"><span class="ic">🚌</span><span class="lb">Transport</span></button>
     <button class="tb" onclick="showTab('it',this)" title="IT Report"><span class="ic">💻</span><span class="lb">IT Report</span></button>
     <button class="tb" onclick="showTab('hr',this)" title="HR Analytics"><span class="ic">👥</span><span class="lb">HR Analytics</span></button>
+    <button class="tb" id="tb-cont" onclick="showTab('cont',this)" title="Staff Continuation"><span class="ic">🪪</span><span class="lb">Staff Continuation</span></button>
     <button class="tb" onclick="showTab('monitor',this)" title="System Monitor"><span class="ic">📡</span><span class="lb">System Monitor</span></button>
   </div>
   <div class="sn-foot" id="sn-foot">Pallavi Group of Schools</div>
@@ -6240,6 +6262,17 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
   </div>
 
 </div>
+<div id="pane-cont" class="pane">
+  <div class="au-sec">
+    <h3>🪪 Staff continuation · branch by branch</h3>
+    <div class="sub">Who has said they will stay for AY 2027&ndash;28, who is leaving, and who wants to
+      talk to the Management first. Teachers and admin staff are counted separately because they
+      answer different forms, and the two are never added together. Click any figure for the people
+      behind it.</div>
+    <div id="cont-body"></div>
+  </div>
+</div>
+
 <div id="pane-hr" class="pane">
   <div class="sh">
     <div class="sh-l"><span class="sh-ico">👥</span><div><h2>HR Analytics</h2><p id="hr-tag" class="sh-sub">Recruitment Performance 2026–27</p></div></div>
@@ -19117,6 +19150,7 @@ var _RENDERERS = {
   transport:     ['Transport', function(){ renderTransport(); }],
   it:            ['IT', function(){ renderIT(); }],
   hr:            ['HR', function(){ renderHR(); }],
+  cont:          ['Continuation', function(){ _contRender(); }],
   /* The Digital Marketing tab is now a self-contained document in an iframe,
      fed by the 'dm' lazy section, so it is not redrawn from here. renderDm and
      its helpers stay defined but unreferenced. */
@@ -31356,6 +31390,143 @@ function _admVisitData() {
                    noDate: noDate, noShow: noShow,
                    noDateBy: noDateBy, noShowBy: noShowBy };
   return _admVisCache;
+}
+
+
+/* ══ STAFF CONTINUATION, BRANCH BY BRANCH ══ (16 December 2026)
+   Management view only. The panel is removed from the page for every other
+   role rather than hidden with CSS, so a branch login cannot read another
+   branch's resignations out of the markup.
+
+   Teachers and admin staff answer two different forms and are never added
+   together: a branch with 9 admin staff and 124 teachers would otherwise
+   read as one number that means nothing.
+
+   BODUPPAL IS ABSENT ON PURPOSE. It has no responses on either form, and a
+   branch that has not started is not the same as a branch where nobody wants
+   to stay. It appears the moment its first response lands. */
+function _contIsMgmt() {
+  var role = String(window._ROLE || '').toLowerCase().trim();
+  if (role === 'management') return true;
+  /* the house rule elsewhere in this file: no role and no branch is
+     management-level access */
+  return !role && !window._USER_BRANCH;
+}
+var _contPick2 = {}, _contPid = 0;
+function contOpen(id) {
+  var P = _contPick2[id]; if (!P || !P.rows.length) return;
+  var e = _admEsc;
+  var body = P.rows.map(function (r) {
+    var bits = [];
+    [['Employee ID', r.empId], ['Designation', r.designation], ['Department', r.department],
+     ['Joined', r.doj], ['Years at PBES', r.yearsService], ['Qualification', r.qualification],
+     ['Grades', r.grades], ['Mobile', r.mobile]].forEach(function (x) {
+      if (x[1]) bits.push('<span style="white-space:nowrap"><span style="color:var(--txl)">' +
+        e(x[0]) + '</span> <b style="font-weight:600">' + e(x[1]) + '</b></span>'); });
+    var notes = [];
+    [['Their answer', r.answerRaw], ['Reason given', r.reason],
+     ['Proposed last day', r.lastDay], ['Satisfaction (1–5)', r.satisfaction],
+     ['Training wanted', r.training], ['Expectations', r.expectations],
+     ['Concern for Management', r.concern], ['Wants a change of role', r.roleChange],
+     ['Role preference', r.rolePref]].forEach(function (x) {
+      var v = String(x[1] == null ? '' : x[1]).trim();
+      if (v && !/^(na|n\/a|nil|no|none|-)$/i.test(v))
+        notes.push('<div style="margin-top:5px"><span style="color:var(--txl)">' + e(x[0]) +
+          '</span> &middot; ' + e(v) + '</div>'); });
+    return '<div style="border:1px solid var(--bor);border-radius:12px;padding:12px 14px;' +
+      'margin-bottom:10px;background:var(--sur)">' +
+      '<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:5px">' +
+        _admDot(r.branch) + '<b style="font-size:15.5px">' +
+        (e(r.name) || '<span style="color:var(--txm)">no name on the response</span>') + '</b>' +
+        '<span style="margin-left:auto;color:var(--txm);font-size:12.5px">' + e(r.branch) +
+        (r.timestamp ? ' · ' + e(r.timestamp) : '') + '</span></div>' +
+      (bits.length ? '<div style="font-size:13px;color:var(--txm);line-height:1.9">' +
+        bits.join('<span style="color:var(--bor)"> · </span>') + '</div>' : '') +
+      (notes.length ? '<div style="font-size:13px;line-height:1.6;margin-top:7px">' +
+        notes.join('') + '</div>' : '') +
+    '</div>';
+  }).join('');
+  _admModal(P.t, _admN(P.rows.length) + ' ' + (P.rows.length === 1 ? 'person' : 'people') +
+    ' · ' + P.s, body);
+}
+
+function _contRender() {
+  var el = document.getElementById('cont-body');
+  var btn = document.getElementById('tb-cont');
+  if (!el) return;
+  if (!_contIsMgmt()) {
+    el.innerHTML = '';
+    if (btn) btn.style.display = 'none';
+    var pane = document.getElementById('pane-cont');
+    if (pane) pane.innerHTML = '';
+    return;
+  }
+  if (btn) btn.style.display = '';
+
+  var C = (window._MAIN_DATA && window._MAIN_DATA.CONTINUATION) || window._CONTINUATION ||
+          { teacher: [], admin: [], asOf: '' };
+  var e = _admEsc;
+  var T = C.teacher || [], A = C.admin || [];
+  if (!T.length && !A.length) {
+    el.innerHTML = '<div class="au-empty">No continuation responses have been imported yet. ' +
+      'Run <b>importContinuation</b> in the Apps Script to pull them in.</div>';
+    return;
+  }
+
+  _contPick2 = {}; _contPid = 0;
+  var pick = function (t, sub, rows) {
+    var id = 'k' + (++_contPid);
+    _contPick2[id] = { t: t, s: sub, rows: rows }; return id; };
+  var fig = function (val, t, sub, rows, cls) {
+    if (!rows.length) return '<span class="ct-n off">' + val + '</span>';
+    return '<button type="button" class="ct-n ' + (cls || '') + '" onclick="contOpen(\'' +
+      pick(t, sub, rows) + '\')">' + val + '</button>'; };
+
+  var group = function (rows, label) {
+    var by = {};
+    rows.forEach(function (r) {
+      var b = r.branch; if (!b) return;
+      var o = by[b] || (by[b] = { b: b, all: [], stay: [], leave: [], discuss: [] });
+      o.all.push(r);
+      if (r.answer === 'stay') o.stay.push(r);
+      else if (r.answer === 'leave') o.leave.push(r);
+      else if (r.answer === 'discuss') o.discuss.push(r);
+    });
+    var ks = Object.keys(by).sort(function (x, y) { return by[y].all.length - by[x].all.length; });
+    if (!ks.length) return '';
+    var tot = { all: [], stay: [], leave: [], discuss: [] };
+    ks.forEach(function (k) { ['all','stay','leave','discuss'].forEach(function (f) {
+      tot[f] = tot[f].concat(by[k][f]); }); });
+    var pc = function (o) {
+      var d = o.stay.length + o.leave.length + o.discuss.length;
+      return d ? Math.round(100 * o.stay.length / d) : null; };
+    var row = function (o, isTot) {
+      var p = pc(o);
+      return '<tr' + (isTot ? ' class="ct-tot"' : '') + '><td>' +
+        (isTot ? '<b>All branches</b>' : _admDot(o.b) + ' ' + e(o.b)) + '</td>' +
+        '<td class="n">' + fig(_admN(o.all.length), (isTot ? 'All branches' : o.b) + ' · ' + label,
+          'every response received', o.all) + '</td>' +
+        '<td class="n">' + fig(_admN(o.stay.length), (isTot ? 'All branches' : o.b) + ' · staying',
+          'said they are willing to continue', o.stay, 'ct-ok') + '</td>' +
+        '<td class="n">' + fig(_admN(o.discuss.length), (isTot ? 'All branches' : o.b) + ' · want to discuss',
+          'asked to speak to the Management before deciding', o.discuss, 'ct-warn') + '</td>' +
+        '<td class="n">' + fig(_admN(o.leave.length), (isTot ? 'All branches' : o.b) + ' · leaving',
+          'said they are not willing to continue', o.leave, 'ct-bad') + '</td>' +
+        '<td class="n ct-pct ' + (p == null ? '' : p >= 75 ? 'ct-ok' : p >= 55 ? 'ct-warn' : 'ct-bad') +
+          '">' + (p == null ? '–' : p + '%') + '</td></tr>'; };
+    return '<div class="ct-blk"><h4>' + e(label) + '</h4>' +
+      '<table class="au-tbl ct-t"><thead><tr><th>BRANCH</th><th class="n">RESPONSES</th>' +
+      '<th class="n">STAYING</th><th class="n">WANT TO DISCUSS</th><th class="n">LEAVING</th>' +
+      '<th class="n">STAYING %</th></tr></thead><tbody>' +
+      ks.map(function (k) { return row(by[k]); }).join('') +
+      (ks.length > 1 ? row(tot, true) : '') + '</tbody></table></div>';
+  };
+
+  el.innerHTML =
+    '<div class="ct-asof">' + (C.asOf ? 'Imported from the live forms ' + e(C.asOf) : '') +
+      ' · Boduppal has no responses on either form yet and joins this report automatically ' +
+      'when its first one arrives.</div>' +
+    group(T, 'Teachers') + group(A, 'Admin staff');
 }
 
 function _admVisitCal() {
