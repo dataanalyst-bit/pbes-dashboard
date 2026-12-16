@@ -3671,6 +3671,19 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 #adm-visits .r-g{color:var(--vB)} #adm-visits .r-v{color:var(--vT)} #adm-visits .r-p{color:var(--vP)}
 #adm-visits button.vc-row:hover{border-color:var(--vT);background:#EFF5FF}
 #adm-visits .vc-row.off{opacity:.55}
+/* the day number is a control now, so it has to look like one */
+#adm-visits button.vc-dn{border:0;background:transparent;font:inherit;cursor:pointer;
+  padding:1px 5px;border-radius:7px;line-height:1.3}
+#adm-visits button.vc-dn:hover{background:rgba(37,99,235,.12);color:var(--vT)}
+#adm-visits button.vc-dn.sel{background:var(--vT);color:#fff;font-weight:800}
+#adm-visits .vc-clrday{border:0;background:rgba(37,99,235,.12);color:var(--vT);font:inherit;
+  font-size:11px;font-weight:700;cursor:pointer;border-radius:7px;padding:2px 7px;margin-left:5px}
+#adm-visits .vc-clrday:hover{background:var(--vT);color:#fff}
+/* walk-in and digital sit inside Total Visited, so they are indented and
+   lighter — they are a breakdown of the row above, not two more totals */
+#adm-visits .vc-row.vc-sub{margin-left:17px;padding-top:6px;padding-bottom:6px}
+#adm-visits .vc-row.vc-sub span{font-size:12.5px}
+#adm-visits .vc-row.vc-sub b{font-size:15px}
 #adm-visits .vc-prog{padding:15px 17px}
 #adm-visits .vc-plab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;
   margin-bottom:9px;font-size:14.5px;font-weight:700;color:#55637A}
@@ -30940,7 +30953,19 @@ function _admVisitRecord(rows, evid) {
       'margin-bottom:11px;background:var(--sur)">' +
       '<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:5px">' +
         _admDot(r.b) +
-        '<b style="font-size:16px">' + (e(r.name) || '<i>name not recorded</i>') + '</b>' +
+        /* ══ WHAT IDENTIFIES THE RECORD ══ (16 December 2026)
+           The student-name field is blank on a large share of enquiries, so
+           every one of those blocks opened with the words "name not recorded"
+           and told the reader nothing. The heading now leads with whoever is
+           actually named — the student if the field is filled, otherwise the
+           parent — and carries the class beside it, which is what makes one
+           record tell itself apart from the next. The name field, filled or
+           not, is still listed in the facts line below. */
+        '<b style="font-size:16px">' +
+          (e(r.name) || e(r.parent) || '<span style="color:var(--txm)">no name on the record</span>') +
+        '</b>' +
+        (r.cls ? '<span class="na-pill" style="background:var(--bg2);color:var(--txm);' +
+          'font-weight:600">' + e(r.cls) + '</span>' : '') +
         '<span class="na-pill" style="background:' + _admStageCol(r.st) + '1A;color:' +
           _admStageCol(r.st) + ';font-weight:700">' + e(_admStageLab(r.st)) + '</span>' +
         (r.sub ? '<span style="color:var(--txm);font-size:13px">' + e(r.sub) + '</span>' : '') +
@@ -31137,7 +31162,14 @@ function _admVKey(r) {
 
 /* which branches are opened out in the visits summary */
 var _admVisBrOpen = {};
-window.admVisBr = function (b) {
+/* ══ NAME COLLISION ══ (16 December 2026)
+   This was called admVisBr, the same name as the branch FILTER further down.
+   A function declaration hoists, a window assignment does not, so this line
+   ran last and quietly replaced the filter: every click on a branch chip at
+   the top of the panel toggled a row open in the summary table instead of
+   filtering anything, which is why the chips appeared to do nothing at all.
+   Renamed to what it actually does. */
+window.admVisBrOpen = function (b) {
   _admVisBrOpen[b] = !_admVisBrOpen[b];
   if (typeof _admVisitCal === 'function') _admVisitCal();
 };
@@ -31483,7 +31515,11 @@ function _admVisitCal() {
     var dl = _admFmtDay(new Date(key + 'T00:00:00')) + (br ? ' · ' + br : '');
     h += '<div class="vc-day' + (isTo ? ' today' : '') + (wd === 0 || wd === 6 ? ' we' : '') +
       (tot || fx.length ? ' has' : '') + '">' +
-      '<span class="vc-dn">' + d2 + (isTo ? ' · Today' : '') + '</span>' +
+      '<button type="button" class="vc-dn vc-dsel' + (_admVisDay === key ? ' sel' : '') +
+        '" onclick="admVisDay(' + JSON.stringify(key).replace(/"/g, '&quot;') + ')" title="' +
+        e(_admVisDay === key ? 'Showing this day in the summary — click to go back to every month'
+                             : 'Show this day in the summary beside the calendar') + '">' +
+        d2 + (isTo ? ' · Today' : '') + '</button>' +
       (tot
         ? '<span class="vc-fig">' +
             hit('<i class="vc-k">B</i>' + bk.length, dl + ' · booked',
@@ -31516,15 +31552,27 @@ function _admVisitCal() {
   var allB = [], allV = [];
   Object.keys(V.booked).forEach(function (k) { allB = allB.concat(onDay(V.booked, k)); });
   Object.keys(V.visited).forEach(function (k) { allV = allV.concat(onDay(V.visited, k)); });
+  /* a selected day narrows the right-hand column to that day; with none
+     selected it stays on every month, exactly as before */
+  var selD = _admVisDay;
+  if (selD) {
+    allB = onDay(V.booked, selD);
+    allV = onDay(V.visited, selD);
+  }
   var oB = allB.length, oV = allV.length, oT = oB + oV;   /* visits, as above */
   var oVis = uniq(allV), oWon = oVis.filter(_admIsWon);   /* families, for the rate */
   var oConv = oVis.length ? Math.round(100 * oWon.length / oVis.length) : null;
-  var allLab = br ? br + ' · every month' : 'All branches · every month';
+  /* the tiles above already use scopeLab for the month; this is the right
+     column's own scope and must not overwrite it */
+  var sumLab = selD ? _admDate(selD) : 'every month';
+  var allLab = (br ? br : 'All branches') + ' · ' + sumLab;
 
   var C = 2 * Math.PI * 52, pB = oT ? oB / oT : 0;
   h += '<div class="vc-side"><section class="vc-card">' +
     '<header class="vc-head"><span class="vc-rib b">' + _vcI('chart', 18) +
-      'Overall – Summary</span><span class="vc-hsub">every month</span></header>' +
+      'Overall – Summary</span><span class="vc-hsub">' + e(sumLab) +
+      (selD ? ' <button type="button" class="vc-clrday" onclick="admVisDay(\'\')" ' +
+              'title="Back to every month">clear</button>' : '') + '</span></header>' +
     '<div class="vc-sum"><div class="vc-dwrap">' +
       '<svg viewBox="0 0 128 128" class="vc-donut" role="img" aria-label="' + _admN(oT) +
         ' total visits"><defs><linearGradient id="vcg" x1="0" y1="0" x2="1" y2="1">' +
@@ -31538,14 +31586,35 @@ function _admVisitCal() {
         '<b>' + _admN(oT) + '</b><em>Total Visits</em></span></div>' +
     '<div class="vc-rows">' +
       hit('<i class="r-g">' + _vcI('calchk', 17) + '</i><span>Visiting Booked</span><b>' +
-        _admN(oB) + '</b>', 'Visits booked · every month',
+        _admN(oB) + '</b>', 'Visits booked · ' + sumLab,
         'every campus visit scheduled, ' + allLab, allB, 'vc-row', '', 'bookings') +
       hit('<i class="r-v">' + _vcI('people', 17) + '</i><span>Total Visited</span><b>' +
-        _admN(oV) + '</b>', 'Visits made · every month',
+        _admN(oV) + '</b>', 'Visits made · ' + sumLab,
         'every visit logged, ' + allLab, allV, 'vc-row', '', 'visits') +
+      /* ══ WHO ACTUALLY CAME ══ (16 December 2026)
+         "Total Visited" answers how many but never which kind. A walk-in was
+         already at the gate; a digital parent had to be persuaded to travel,
+         so the two are not the same event and the split is the only way to
+         see whether the online spend is bringing anyone in. These two sit
+         INSIDE Total Visited above and are never added to it. */
+      (function () {
+        var w = [], d = [];
+        allV.forEach(function (x) {
+          var r = x && x.r; if (!r) return;
+          if (_admIsWalk(r)) w.push(x); else if (_admIsDigital(r)) d.push(x);
+        });
+        var sub = function (lab, cls, arr, kind) {
+          return hit('<i class="' + cls + '">' + _vcI('people', 15) + '</i>' +
+            '<span>' + lab + '</span><b>' + _admN(arr.length) + '</b>',
+            lab + ' · ' + sumLab, 'visits made by ' + kind + ' leads, ' + allLab,
+            arr, 'vc-row vc-sub', '', 'visits');
+        };
+        return sub('— walk-in', 'r-g', w, 'walk-in') +
+               sub('— digital', 'r-v', d, 'digital');
+      })() +
       hit('<i class="r-p">' + _vcI('target', 17) + '</i><span>Conversion Rate</span><b>' +
         (oConv === null ? '—' : oConv + '%') + '</b>',
-        'Admitted after visiting · every month',
+        'Admitted after visiting · ' + sumLab,
         'of the ' + _admN(oVis.length) + ' parents who have visited, these were admitted',
         oWon, 'vc-row') +
     '</div></div>' +
@@ -31577,7 +31646,7 @@ function _admVisitCal() {
     var body = bk.map(function (bn) {
       var o = by[bn], open = !!_admVisBrOpen[bn], u = uniq(o.all);
       var row = '<tr><td class="vb-b1">' +
-        '<button type="button" class="vb-x" onclick="admVisBr(' +
+        '<button type="button" class="vb-x" onclick="admVisBrOpen(' +
           JSON.stringify(bn).replace(/"/g, '&quot;') + ')" title="' +
           (open ? 'Close' : 'Open this branch\u2019s parents') + '"><i>' +
           (open ? '\u25be' : '\u25b8') + '</i></button>' + _admDot(bn) + ' ' + e(bn) + '</td>' +
@@ -32678,9 +32747,19 @@ function admOpenBpc(id) { _admCellOpen(_admBpcPick[id]); }
 
 /* ── the visit calendar ── */
 var _admVisMode = 'booked', _admVisBr = '', _admVisMon = 0;
+/* ══ THE SUMMARY FOLLOWS THE CALENDAR ══ (16 December 2026)
+   Clicking a day used to open its parents and nothing else, so the card
+   beside the calendar always answered a different question from the one the
+   reader had just asked. A selected day now drives the whole right-hand
+   column. Clicking the same day again clears it. */
+var _admVisDay = '';
 var _admVisCache = null, _admVisPick = {}, _admVisPid = 0;
 function admVisMode(m) { _admVisMode = m; _admVisPick = {}; _admVisitCal(); }
 function admVisBr(b) { _admVisBr = b; _admVisPick = {}; _admVisitCal(); }
+function admVisDay(d) {
+  _admVisDay = (_admVisDay === d) ? '' : d;
+  _admVisPick = {}; _admVisitCal();
+}
 function admVisMonSet(v) { _admVisMon = Number(v) || 0; _admVisitCal(); }
 function admVisMon(n, reset) { _admVisMon = reset ? 0 : (_admVisMon || 0) + n;
   _admVisPick = {}; _admVisitCal(); }
