@@ -29180,9 +29180,31 @@ function _admShiftDay(n) {
                campus visit; this is the column that says whether it did.
 
    A counsellor with fewer than five walk-ins is shown but not ranked. */
+/* ── THE CHANNEL OVERRIDE (16 December 2026) ────────────────────────────────
+   The CRM's own walk-in bucket is not Source alone. A lead can arrive through
+   a campaign and the parent then walk in, and the CRM records that second fact
+   in the Channel column, not in Source. Two Pocharam leads showed it: PIS1-
+   H97VH (whatsapp_campaign) and PIS1-T65M8 (click_to_call_campaign), both
+   Channel = Offline, both counted as walk-ins there and digital here. That is
+   why Pocharam read 87 against the CRM's 89.
+
+   ONLY THE EXACT WORD "OFFLINE" IS READ. The rest of the column is not
+   trustworthy and must not be: of 3,501 rows, 238 are blank and about 45 hold
+   whatever a counsellor typed — "Sibling-6343 & 6881", "Staff refferal-Sai
+   sir", "Parent ref-4988", "Digital Walkin". Matching loosely on "walk" would
+   drag those in and the split would move with the typing. A row whose Channel
+   is blank or free text falls through to Source, exactly as before.
+
+   Source still decides every lead; Channel can only ADD to walk-in, never take
+   one out of it. With this on, Bachupally, Pocharam and Keesara reproduce the
+   CRM's branch table exactly; Boduppal and Gowdavalli sit 2 and 1 apart, which
+   is inside the four-lead export lag between the two systems. */
+function _admChOffline(r) {
+  return String((r && r.ch) || '').trim().toLowerCase() === 'offline';
+}
 function _admIsWalkSrc(r) {
   var L = (_admRaw && _admRaw.walkinSources) || ['walk_in', 'referral', 'manual', 'phone', 'qr'];
-  return L.indexOf(String(r.src || '').toLowerCase()) >= 0;
+  return L.indexOf(String(r.src || '').toLowerCase()) >= 0 || _admChOffline(r);
 }
 function _admCStats(rows, fus) {
   var won = rows.filter(_admIsWon).length;
@@ -34423,8 +34445,13 @@ function _admWalkinSet() {
    source would have put the row in the walk-in column of the counsellor
    ranking and the digital column of the branch comparison at the same time. */
 function _admWalkKey(r) { return String((r && r.src) || '').toLowerCase(); }
-function _admIsWalk(r) { return !!_admWalkinSet()[_admWalkKey(r)]; }
-function _admIsDigital(r) { return !_admWalkinSet()[_admWalkKey(r)]; }
+/* Both tests carry the Channel override, and _admIsDigital is defined as the
+   negation of _admIsWalk rather than repeating the rule — the two used to be
+   written out separately and that is how they drifted on case before. */
+function _admIsWalk(r) {
+  return !!_admWalkinSet()[_admWalkKey(r)] || _admChOffline(r);
+}
+function _admIsDigital(r) { return !_admIsWalk(r); }
 
 var ADM_PERIODS = [
   ['season',    'Whole season'],
