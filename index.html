@@ -3741,7 +3741,7 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 #adm-follow .fr-scroll{overflow-x:auto}
 
 /* ── table ── */
-#adm-follow table.fr-t{width:100%;min-width:720px;border-collapse:separate;border-spacing:0}
+#adm-follow table.fr-t{width:100%;min-width:810px;border-collapse:separate;border-spacing:0}
 #adm-follow .fr-t th,#adm-follow .fr-t td{padding:9px 7px;text-align:center;vertical-align:middle}
 #adm-follow .fr-t th.fr-h{font-weight:800;color:#15306B;font-size:12.5px;line-height:1.25;
   border-bottom:1px solid #E6EBF6}
@@ -3788,7 +3788,11 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 #adm-follow .fr-t tfoot td.fr-o.fr-fc{background:#F2577F}
 #adm-follow .fr-t tfoot td.fr-o.fr-fc+td.fr-o.fr-fc{background:#EC3D68}
 #adm-follow .fr-t tfoot td.fr-b.fr-fc{background:#7B4FE0}
-#adm-follow .fr-t tfoot td.fr-fc:last-child{background:#1E9E59;border-radius:0 13px 13px 0}
+/* the last cell used to be Planned, Total, so it was green. Booked but cold
+   now sits there and is the opposite kind of news, so the green moves back
+   onto Planned and the end cell turns red. */
+#adm-follow .fr-t tfoot td.fr-fc:nth-last-child(2){background:#1E9E59}
+#adm-follow .fr-t tfoot td.fr-fc:last-child{background:#DC2626;border-radius:0 13px 13px 0}
 #adm-follow .fr-t tfoot td.fr-fc button{color:#fff;font-weight:900}
 #adm-follow .fr-t tfoot .fr-z{color:rgba(255,255,255,.72)}
 
@@ -31788,7 +31792,19 @@ function _admFollow() {
     { k: 'plan', lab: 'Planned, total', grp: 'Booked ahead', col: '#0D9488',
       note: 'every lead with a follow-up booked for today or any day after it. Tomorrow and ' +
             'Next 2–3 days are inside this figure, not additional to it',
-      sel: function (rows) { return rows.filter(function (r) { return stateOf(r).k === 'planned'; }); } }
+      sel: function (rows) { return rows.filter(function (r) { return stateOf(r).k === 'planned'; }); } },
+    /* ══ BOOKED BUT COLD ══ (16 December 2026)
+       A date on the calendar is an intention, not contact. These leads have a
+       follow-up booked AND have had no human contact in the last seven days,
+       so they read as handled in the Planned figure while having gone quiet.
+       This is the group the "worked in the last 7 days" bar is pointing at and
+       the one Planned on its own hides. It sits INSIDE Planned, like Tomorrow
+       and Next 2–3 days, and is never added to it. */
+    { k: 'cold', lab: 'Booked but cold', grp: 'Booked ahead', col: '#DC2626',
+      note: 'a follow-up is booked, but nobody has touched the lead in the last seven days. ' +
+            'Inside Planned, not additional to it — a date on the calendar is not contact',
+      sel: function (rows) { return rows.filter(function (r) {
+        return stateOf(r).k === 'planned' && !workedIn(r, wkA, wkB); }); } }
   ];
 
   var pid = 0; _admFPick = {};
@@ -31805,12 +31821,13 @@ function _admFollow() {
 
   var FRH = { wtoday: 'Today', wyest: 'Yesterday', wweek: 'Last 7<br>Days',
               untouched: 'Untouched', overdue: 'Overdue', tom: 'Tomorrow',
-              d23: 'Next<br>2&#8211;3 Days', plan: 'Planned,<br>Total' };
+              d23: 'Next<br>2&#8211;3 Days', plan: 'Planned,<br>Total',
+              cold: 'Booked but<br>Cold' };
   var FRC = { wtoday: '#15A34A', wyest: '#15A34A', wweek: '#15A34A',
               untouched: '#EF4444', overdue: '#EF4444', tom: '#2563EB',
-              d23: '#7C3AED', plan: '#15A34A' };
+              d23: '#7C3AED', plan: '#15A34A', cold: '#DC2626' };
   var FRG = { wtoday: 'w', wyest: 'w', wweek: 'w', untouched: 'o', overdue: 'o',
-              tom: 'b', d23: 'b', plan: 'b' };
+              tom: 'b', d23: 'b', plan: 'b', cold: 'b' };
   var FRGL = { 'Worked': ['Worked', ''], 'Owed now': ['Owed Now', '(Exclusive)'],
                'Booked ahead': ['Booked Ahead', '(Subsets of Planned)'] };
   var FRGK = { 'Worked': 'w', 'Owed now': 'o', 'Booked ahead': 'b' };
@@ -31941,7 +31958,8 @@ function _admFollow() {
       thead + '<tbody>' + body + '</tbody>' + tfoot + '</table></div></section>' +
     '<aside class="fr-card fr-barcard"><header class="fr-bhd">' +
       '<span class="fr-bbadge">' + _vcI('chart', 24) + '</span>' +
-      '<span class="fr-btt"><b>Worked in the Last 7 Days</b><em>(Open Leads %)</em></span>' +
+      '<span class="fr-btt"><b>Worked in the Last 7 Days</b>' +
+      '<em>leads touched ÷ open leads</em></span>' +
       '</header><div class="fr-bars">' +
       bars.map(function (b) {
         return '<div class="fr-bar">' + barRow(_admEsc(b.n), b.p, b.c, '') + '</div>';
@@ -31982,7 +32000,10 @@ function _admFollow() {
     'left out — they fire and tick themselves, and counting them would put every counsellor near ' +
     'perfect. <b>Overdue</b> needs both a lapsed date and no contact since; a lead rung this morning ' +
     'is not overdue on last week’s note. The four <b>Owed now</b> and <b>Booked ahead</b> states are ' +
-    'exclusive and sum to Open leads, with Tomorrow and Next 2–3 days sitting inside Planned. ' +
+    'exclusive and sum to Open leads, with Tomorrow, Next 2–3 days and Booked but cold all ' +
+    'sitting inside Planned, never added to it. <b>Booked but cold</b> is a lead with a date ' +
+    'booked that nobody has touched for seven days — it reads as handled in the Planned ' +
+    'figure while having gone quiet, which is the one thing Planned on its own cannot show. ' +
     'Every figure is a lead count over the same seven stages, so any two cells on this panel can be ' +
     'compared directly, and the list behind a click is the same array the figure counted.</div>';
 
