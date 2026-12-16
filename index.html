@@ -19157,7 +19157,7 @@ document.addEventListener('DOMContentLoaded',()=>{ if(_liveDataLoaded) renderAll
 
 // ── Modal HTML ──
 document.body.insertAdjacentHTML('beforeend', `
-<div id="drill-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);overflow:auto;padding:20px;">
+<div id="drill-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:20px;">
   <div style="background:#fff;border-radius:16px;max-width:1200px;margin:0 auto;box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden;">
     <div style="padding:16px 24px;background:linear-gradient(135deg,#1E4FD8,#7C3AED);display:flex;align-items:center;justify-content:space-between;">
       <div>
@@ -19188,13 +19188,13 @@ document.body.insertAdjacentHTML('beforeend', `
       <span id="modal-count" style="font-size:12px;color:#64748B;font-weight:600;"></span>
       <div id="modal-filters" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
     </div>
-    <div id="modal-table-wrap" style="overflow-x:auto;max-height:65vh;">
+    <div id="modal-table-wrap" style="overflow-x:auto;overflow-y:auto;max-height:65vh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;">
       <table id="modal-table" style="width:100%;border-collapse:collapse;">
         <thead id="modal-thead"></thead>
         <tbody id="modal-tbody"></tbody>
       </table>
     </div>
-    <div id="modal-html" style="display:none;padding:14px 22px 20px;max-height:70vh;overflow:auto;"></div>
+    <div id="modal-html" style="display:none;padding:14px 22px 20px;max-height:70vh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;"></div>
     <div id="modal-pagination" style="padding:12px 20px;background:#F8FAFF;border-top:1px solid #E0E8FF;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;"></div>
   </div>
 </div>
@@ -19505,6 +19505,26 @@ function fxPct(done, total, cap){
      work — the same formula with this cell's own numbers substituted
      note — what is included or excluded, where that is not obvious
    Callers that pass nothing get the modal exactly as before. */
+/* ══ SCROLL POSITION IS PER VIEW, NOT PER SESSION ══ (16 December 2026)
+   The modal has two scroll containers — the dark overlay and the table box
+   inside it — and neither was ever reset. Scroll 300 rows down a long list,
+   close it, open ANY other drill-down and the browser restored 1,215px of
+   scroll: you landed at the bottom of the new list with the header off
+   screen, which reads as scrolling being broken. The same held when moving
+   to the next page or typing in the search box — the rows changed under a
+   scroll position that did not, so the first rows of the new page were
+   always above the fold.
+
+   Every one of the three things that rebuild the list is a deliberate user
+   action — opening, searching, changing page — and all three should start at
+   the top, so this is called from the one place they share. */
+function _modalToTop() {
+  ['drill-modal', 'modal-table-wrap', 'modal-html'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.scrollTop = 0;
+  });
+}
+
 function openModal(title, sub, rows, columns, fx) {
   var exActions = document.getElementById('ex-export-actions');
   if (exActions) exActions.style.display = 'none';
@@ -19554,6 +19574,7 @@ function openModal(title, sub, rows, columns, fx) {
   renderModalTable();
   document.getElementById('drill-modal').style.display = 'block';
   document.body.style.overflow = 'hidden';
+  _modalToTop();
 }
 
 // Open the modal with arbitrary HTML (used for accordion / grouped / report views).
@@ -19575,6 +19596,7 @@ function openHTMLModal(title, sub, html, fx){
   modalAllRows=[]; window._modalColumns=[];
   document.getElementById('drill-modal').style.display='block';
   document.body.style.overflow='hidden';
+  _modalToTop();
 }
 // Toggle an accordion section open/closed.
 function toggleAcc(id, el){
@@ -19713,6 +19735,7 @@ function filterModalTable(val) {
   modalSearchVal = val.toLowerCase();
   modalPage = 1;
   renderModalTable();
+  _modalToTop();
 }
 
 function renderModalTable() {
@@ -19796,6 +19819,7 @@ function goPage(p) {
   if (p < 1 || p > pages) return;
   modalPage = p;
   renderModalTable();
+  _modalToTop();
 }
 
 function makePill(val, type) {
@@ -50566,20 +50590,56 @@ function _tlVehKey(v) {
   var m = t.match(/[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{1,4}/);
   return m ? m[0] : t;
 }
-/* registration → route number, from whichever of the two registers carries it */
+/* ══ THE SAME BUS, SPELLED TWO WAYS ══ (16 December 2026)
+   Telangana re-lettered its registration series from TS to TG, and the two
+   registers were updated at different times from the GPS export. So the same
+   bus is TG08UK2403 in Transport_Vehicle and TS08UK2403 in the travel log,
+   and an exact match misses it. _tlVehLoose folds that one letter away.
+
+   It is only ever a FALLBACK. An exact match always wins, and a folded key
+   that two different routes claim is dropped rather than guessed at, so this
+   can never put a bus on somebody else's route. */
+function _tlVehLoose(k) { return String(k || '').replace(/^T[SG]/, 'T#'); }
+
+/* registration → route, from whichever of the two registers carries it */
 function _tlRouteMap() {
   var out = {}, T = window._TRANSPORT;
   if (!T || typeof T !== 'object') return out;
   var add = function (veh, route) {
     var k = _tlVehKey(veh), r = String(route == null ? '' : route).trim();
-    if (k && r && !out[k]) out[k] = r;
+    if (k && r && r !== '\u2013' && !out[k]) out[k] = r;
   };
   (Array.isArray(T.routes) ? T.routes : []).forEach(function (r) {
     add(r.Vehicle, r.Route != null ? r.Route : r['Route No']); });
+  /* The vehicle master is published with the keys VehicleNo and RouteNo —
+     no space. This read them as 'Vehicle No' and 'Route No', which exist on
+     no record, so the master contributed NOTHING and every bus that is in it
+     but not assigned a route in Transport_Route read "no route on record":
+     8 of them, the spares among them, which is exactly the register you look
+     at to find out that a bus IS a spare. The spelled variants are kept in
+     case an older cached payload is served. */
   (Array.isArray(T.vehicles) ? T.vehicles : []).forEach(function (v) {
-    add(v['Vehicle No'] || v.Vehicle || v['Vehicle Number'],
-        v.Route != null ? v.Route : v['Route No']); });
+    add(v.VehicleNo || v['Vehicle No'] || v.Vehicle || v['Vehicle Number'],
+        v.RouteNo != null ? v.RouteNo
+          : (v.Route != null ? v.Route : v['Route No'])); });
+
+  /* the fallback index, built only from keys that are not in dispute */
+  var loose = {}, clash = {};
+  Object.keys(out).forEach(function (k) {
+    var lk = _tlVehLoose(k);
+    if (loose[lk] === undefined) loose[lk] = out[k];
+    else if (loose[lk] !== out[k]) clash[lk] = 1;
+  });
+  Object.keys(clash).forEach(function (lk) { delete loose[lk]; });
+  out.__loose = loose;
   return out;
+}
+/* the route for one registration: exact first, then the folded series */
+function _tlRouteOf(RT, veh) {
+  var k = _tlVehKey(veh);
+  if (RT[k]) return RT[k];
+  var L = RT.__loose;
+  return (L && L[_tlVehLoose(k)]) || '';
 }
 function _tlRouteSort(a, b) {
   var x = a.route || '', y = b.route || '';
@@ -50626,6 +50686,10 @@ function _tlRouteLab(r) {
   /* the register sometimes writes "Route 1" and sometimes "1" — "Route Route 1"
      is what happens when that is not checked */
   if (/^route\b/i.test(t)) return t;
+  /* the two registers write it "spare" and "Spare"; one bus should not read
+     two ways in the same column. Anything already carrying a capital — Van,
+     ECO — is left exactly as the register spells it. */
+  if (t === t.toLowerCase()) t = t.charAt(0).toUpperCase() + t.slice(1);
   return _tlRouteNamed(t) ? t : 'Route ' + t;
 }
 
@@ -50668,7 +50732,7 @@ function _tlHaltCard(rows, lock) {
     if (longest(w) > b.mx) { b.mx = longest(w); b.mxd = r.d; }
     if (longest(w) > 0) b.dx.push(longest(w));
     var k = r.b + '|' + r.v;
-    var v = V[k] || (V[k] = { b: r.b, v: r.v, route: RT[r.v] || '', n: 0, hm: 0, vd: 0, mx: 0,
+    var v = V[k] || (V[k] = { b: r.b, v: r.v, route: _tlRouteOf(RT, r.v), n: 0, hm: 0, vd: 0, mx: 0,
       mxd: '', lo: 0, lot: 0, days: [], dx: [] });
     v.n += n; v.hm += mins(w); v.vd++; v.lo += (w.lo || 0); v.lot += (w.lot || 0);
     if (longest(w) > v.mx) { v.mx = longest(w); v.mxd = r.d; }
@@ -50816,7 +50880,15 @@ function _tlVehHalts(V, branch) {
            ? (_tlRouteNamed(o.route)
                 ? '<span class="tl-rtag">' + _tlEsc(_tlRouteLab(o.route)) + '</span>'
                 : _tlEsc(_tlRouteLab(o.route)))
-           : '<span class="tl-none">no route on record</span>') + '</b></td>' +
+           /* "no route on record" read as though the bus simply had no route.
+              What it actually means, once both registers are being read, is
+              that this registration is in NEITHER of them — so the fix is a
+              line in the register, not a route number. Saying which makes it
+              actionable instead of puzzling. */
+           : '<span class="tl-none" title="This registration is not in '
+             + 'Transport_Route or Transport_Vehicle. Add it there — as a route, '
+             + 'a spare or a van — and it will name itself here.">'
+             + 'not in the vehicle register</span>') + '</b></td>' +
       '<td><b>' + _tlEsc(o.v) + '</b><span class="tl-sub">' + _tlN(o.vd) + ' days run</span></td>' +
       '<td><b>' + _tlN(o.n) + '</b><span class="tl-sub">halts</span></td>' +
       '<td><b>' + _tlDur(o.hm) + '</b><span class="tl-sub">' +
