@@ -3741,6 +3741,10 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 #adm-follow .fr-scroll{overflow-x:auto}
 
 /* ── table ── */
+/* the column reports the usual day now, with the worst beside it; the header
+   has to say so or the number is read as a maximum again */
+.tl-t .tl-th-sub{display:block;font-weight:700;font-size:9.5px;letter-spacing:.07em;
+  text-transform:none;opacity:.72;margin-top:1px}
 #adm-follow table.fr-t{width:100%;min-width:810px;border-collapse:separate;border-spacing:0}
 #adm-follow .fr-t th,#adm-follow .fr-t td{padding:9px 7px;text-align:center;vertical-align:middle}
 #adm-follow .fr-t th.fr-h{font-weight:800;color:#15306B;font-size:12.5px;line-height:1.25;
@@ -50651,14 +50655,24 @@ function _tlHaltCard(rows, lock) {
     var w = _tlOf(r);
     if (!w) { missing++; return; }        // this bus made no such run that day
     var n = cnt(w);
-    var b = B[r.b] || (B[r.b] = { b: r.b, veh: {}, n: 0, hm: 0, vd: 0, mx: 0, lo: 0, lot: 0 });
+    /* ══ WHEN, AND WHETHER IT IS NORMAL ══ (16 December 2026)
+       "Longest stop 44 min" is a maximum over every day the bus ran, so by
+       construction it is the worst day, not the usual one — and on its own it
+       gave no way to tell the two apart or to go and look the day up. We now
+       keep the DATE the longest halt fell on, and every day's own longest, so
+       the row can show the typical figure beside the worst one. Nothing about
+       how a halt is measured has changed. */
+    var b = B[r.b] || (B[r.b] = { b: r.b, veh: {}, n: 0, hm: 0, vd: 0, mx: 0, mxd: '',
+      lo: 0, lot: 0, dx: [] });
     b.veh[r.v] = 1; b.n += n; b.hm += mins(w); b.vd++; b.lo += (w.lo || 0); b.lot += (w.lot || 0);
-    if (longest(w) > b.mx) b.mx = longest(w);
+    if (longest(w) > b.mx) { b.mx = longest(w); b.mxd = r.d; }
+    if (longest(w) > 0) b.dx.push(longest(w));
     var k = r.b + '|' + r.v;
     var v = V[k] || (V[k] = { b: r.b, v: r.v, route: RT[r.v] || '', n: 0, hm: 0, vd: 0, mx: 0,
-      lo: 0, lot: 0, days: [] });
+      mxd: '', lo: 0, lot: 0, days: [], dx: [] });
     v.n += n; v.hm += mins(w); v.vd++; v.lo += (w.lo || 0); v.lot += (w.lot || 0);
-    if (longest(w) > v.mx) v.mx = longest(w);
+    if (longest(w) > v.mx) { v.mx = longest(w); v.mxd = r.d; }
+    if (longest(w) > 0) v.dx.push(longest(w));
     v.days.push(r);
   });
   /* an older cached payload has no layover split; the column is then absent
@@ -50711,7 +50725,7 @@ function _tlHaltCard(rows, lock) {
       '<td><b>' + _tlDur(o.hm) + '</b><span class="tl-sub">' +
         _tlDur(o.vd ? o.hm / o.vd : 0) + ' a bus a day</span></td>' +
       '<td>' + _tlPill(cN(o), _tlN(o.per, 1), 'stops per bus, per day it ran') + '</td>' +
-      '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest stop</span></td>' +
+      _tlMxCell(o) +
       '</tr>';
     if (!open) return row;
     return row + '<tr class="tl-sub-row"><td colspan="6">' +
@@ -50737,7 +50751,7 @@ function _tlHaltCard(rows, lock) {
     '<div class="tl-cb flush"><table class="tl-t"><thead><tr>' +
     '<th>Branch</th><th>Buses</th><th>Stops of 1 min+</th><th>Time stopped</th>' +
     '<th>Stops per bus a day</th>' +
-    '<th>Longest stop</th>' +
+    '<th>Longest stop<br><span class="tl-th-sub">usual day</span></th>' +
     '</tr></thead><tbody>' + body + '</tbody></table></div>' + tripWarn + flat +
     (hasLo ? '<p class="tl-note"><b>The wait at school is not a halt on the route.</b> A bus ' +
       'parks between the morning and the afternoon run, and that wait is a stationary segment ' +
@@ -50759,6 +50773,34 @@ function _tlHaltCard(rows, lock) {
 }
 
 /* level two, inside the branch row — the branch's buses by route number */
+/* ══ THE LONGEST-HALT CELL ══ (16 December 2026)
+   Shared by the branch table and the route table, which are separate
+   functions, so these sit at module level rather than inside either. */
+/* the usual day's longest halt: the median of the per-day longests, which a
+   single bad morning cannot drag upward the way a mean would */
+function _tlUsualHalt(o) {
+  if (!o.dx || !o.dx.length) return 0;
+  var a = o.dx.slice().sort(function (x, y) { return x - y; });
+  return a[Math.floor(a.length / 2)];
+}
+/* the worst day, WHEN it was, and what a normal day looks like beside it.
+   The figure alone read as if a bus stands still for 44 minutes every day;
+   it is a maximum over every day the bus ran, so it is the worst one. */
+function _tlMxCell(o) {
+  if (!o.mx) return '<td><b>\u2013</b><span class="tl-sub">no halt recorded</span></td>';
+  /* THE MAXIMUM ON ITS OWN WAS UNREADABLE. A halt of 45 minutes or more is a
+     layover, so the longest thing that can ever appear here is 44 minutes —
+     and across a whole branch's bus-days something always lands there. Every
+     branch therefore read "44 min", whatever its buses actually did, and the
+     figure said nothing. The usual day leads now; the worst day keeps its
+     place beside it, with the date, so it can still be looked up. */
+  var u = _tlUsualHalt(o);
+  return '<td><b>' + _tlDur(u || o.mx) + '</b><span class="tl-sub">' +
+    (u ? 'usual day \u00b7 worst ' + _tlDur(o.mx) +
+         (o.mxd ? ' on ' + _tlEsc(_tlDay(o.mxd)) : '')
+       : 'longest stop') + '</span></td>';
+}
+
 function _tlVehHalts(V, branch) {
   var list = Object.keys(V).filter(function (k) { return V[k].b === branch; })
     .map(function (k) { return V[k]; }).sort(_tlRouteSort);
@@ -50780,7 +50822,7 @@ function _tlVehHalts(V, branch) {
       '<td><b>' + _tlDur(o.hm) + '</b><span class="tl-sub">' +
         _tlDur(o.vd ? o.hm / o.vd : 0) + ' a day</span></td>' +
       '<td>' + _tlPill(cN(o), _tlN(o.vd ? o.n / o.vd : 0, 1), 'a day') + '</td>' +
-      '<td><b>' + _tlDur(o.mx) + '</b><span class="tl-sub">longest stop</span></td>' +
+      _tlMxCell(o) +
       '</tr>';
     if (!open) return row;
     return row + '<tr class="tl-sub-row"><td colspan="6">' +
@@ -50788,7 +50830,7 @@ function _tlVehHalts(V, branch) {
   }).join('');
   return '<table class="tl-t tl-t2"><thead><tr>' +
     '<th>Route</th><th>Vehicle</th><th>Stops of 1 min+</th><th>Time stopped</th><th>Per day</th>' +
-    '<th>Longest stop</th>' +
+    '<th>Longest stop<br><span class="tl-th-sub">usual day</span></th>' +
     '</tr></thead><tbody>' + body + '</tbody></table>';
 }
 
