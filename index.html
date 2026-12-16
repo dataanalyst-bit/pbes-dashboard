@@ -1877,6 +1877,12 @@ table.tc-t td.tc-go:hover{outline:2px solid #15803D;outline-offset:-2px}
 #pane-adm27 .amb-br{background:none;border:0;padding:0;font:inherit;font-size:13.5px;font-weight:800;
   color:var(--tx);cursor:pointer;text-align:left;display:flex;align-items:center;gap:7px}
 #pane-adm27 .amb-br:hover{color:var(--p)}
+/* the admissions figure is clickable too, so it is a button — but it has to
+   sit flush right like the plain number beside it, not flex-left like a
+   branch name, which is all .amb-br was written for */
+#pane-adm27 .amb-anum{display:inline-block;text-align:right;font-size:15px;
+  font-weight:800;color:var(--tx);border-bottom:1px dotted transparent}
+#pane-adm27 .amb-anum:hover{color:var(--p);border-bottom-color:currentColor}
 /* the curriculum split stays on one line and is cut off rather than wrapping
    to four; the whole of it is on the row's own tooltip */
 #pane-adm27 .amb-sub{font-size:9.5px;color:var(--txm);margin-top:1px;font-weight:600;
@@ -35105,20 +35111,6 @@ function _ambMonthRows(months) {
 }
 
 var _ambPick = {};
-function ambOpenMonth(id) {
-  var P = _ambPick[id]; if (!P) return;
-  if (!P.rows.length) {
-    _admModal(P.t, 'Nothing yet', '<div class="au-empty">No admission has been completed at ' +
-      _admEsc(P.t) + ' between ' + _admEsc(P.m) + '.</div>');
-    return;
-  }
-  /* the Added column is the day the ENQUIRY arrived, which for several of these
-     is the month before — said here so nobody reads an October date under a
-     November heading as an error */
-  _admModal(P.t, _admN(P.rows.length) + ' admission' + (P.rows.length === 1 ? '' : 's') +
-    ' completed ' + P.m + ' · "Added" is the day the enquiry first arrived, which is ' +
-    'often earlier', P.grp ? _admByBranchAcc(P.rows) : _admEnqTable(P.rows, false));
-}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    LEADS AND ADMISSIONS, DAY BY DAY            added 7 November 2026
@@ -35514,6 +35506,40 @@ function _admTrend() {
   el.innerHTML = h;
 }
 
+/* ── Admissions against leads, every source together ──────────────────────
+   Replaces the old "Admission Status" target card, 16 December 2026.
+
+   One conversion figure per branch with NO channel filter: walk-in and
+   every digital channel counted together, which is what "all sources"
+   means here and what the card beside it cannot show, because that one is
+   split by channel on purpose.
+
+   THE DENOMINATOR IS THE LIVE BOOK. Leads that were never a real enquiry
+   — wrong number, job seeker, clicked by mistake — are taken out by
+   _admIsDead, exactly as the Branch comparison and the counsellor ranking
+   already do it. A parent who chose another school STAYS IN: that is a
+   loss we own, not a bad record. The raw lead count is shown next to it so
+   the two can never be read as the same number. */
+function _ambConvBand(p) {
+  if (p == null) return 'amb-na';
+  if (p >= 10) return 'amb-ok';
+  if (p >= 5) return 'amb-warn';
+  return 'amb-bad';
+}
+function ambOpenConv(id) {
+  var P = _ambPick[id]; if (!P) return;
+  if (!P.rows.length) {
+    _admModal(P.t, 'Nothing yet',
+      '<div class="au-empty">No ' + (P.kind === 'adm' ? 'admission' : 'lead') +
+      ' at ' + _admEsc(P.t) + ' in this scope.</div>');
+    return;
+  }
+  var what = P.kind === 'adm'
+    ? _admN(P.rows.length) + ' admission' + (P.rows.length === 1 ? '' : 's') + ' completed'
+    : _admN(P.rows.length) + ' lead' + (P.rows.length === 1 ? '' : 's') + ' from every source';
+  _admModal(P.t, what + ' · walk-in and digital together',
+    P.grp ? _admByBranchAcc(P.rows) : _admEnqTable(P.rows, false));
+}
 function _ambMonthStatus() {
   var row = document.getElementById('adm-month-row');
   var el = document.getElementById('adm-month');
@@ -35526,93 +35552,101 @@ function _ambMonthStatus() {
   var S = _admSet(), R = _admRaw;
   if (!R) { show(false); return; }
 
-  var months = _ambMonths();
-  var ym = months.length ? months[months.length - 1] : _ambMonthKey();
-  var first = months.length ? months[0] : ym;
-  var full = _ambMonthFull(ym);
-  var span = months.length > 1
-    ? _ambMonthShort(first).replace(/ '\d\d$/, '') + '\u2013' + _ambMonthShort(ym)
-    : _ambMonthShort(ym);
-  var rows = _ambMonthRows(months);
-  if (!rows.some(function (r) { return r.tgt > 0; })) {
-    /* no target yet is not a figure of zero — say so and show nothing, rather
-       than printing a row of 0 / 0 / 0% that reads as failure */
-    show(true);
-    el.innerHTML = '<div class="au-empty">The monthly plan carries no admission target up to ' +
-      _admEsc(full) + ', so there is nothing on this card to measure against. ' +
-      'The plan table below shows the months it does cover.</div>';
-    return;
-  }
+  var brs = _admBranches(S);
+  if (!brs.length) { show(false); return; }
 
-  var T = 0, G = 0, OFF = 0, all = [];
-  rows.forEach(function (r) { T += r.tgt; G += r.got; OFF += (r.off || 0); all = all.concat(r.rows); });
-  var pct = T ? G / T * 100 : null;
-  var today = new Date();
+  var agg = {};
+  brs.forEach(function (b) { agg[b] = { b: b, all: [], won: [], live: 0, dead: 0 }; });
+  S.rows.forEach(function (r) {
+    if (!r || !r.b) return;
+    var o = agg[r.b]; if (!o) return;
+    o.all.push(r);
+    if (_admIsDead(r)) o.dead++; else o.live++;
+    if (_admIsWon(r)) o.won.push(r);
+  });
+
+  var rows = brs.map(function (b) {
+    var o = agg[b];
+    o.lead = o.all.length;
+    o.adm = o.won.length;
+    /* the card's own rate: admissions against EVERY lead from every source,
+       which is what was asked for and what the raw two columns show.
+       o.pctLive is the Branch comparison's rate, which drops lost leads —
+       carried on the sub-line so the two figures reconcile on screen rather
+       than looking like a contradiction between two cards */
+    o.pct = o.lead > 0 ? 100 * o.adm / o.lead : null;
+    o.pctLive = o.live > 0 ? 100 * o.adm / o.live : null;
+    return o;
+  }).filter(function (o) { return o.lead > 0; });
+
+  if (!rows.length) { show(false); return; }
+
+  var tLead = 0, tAdm = 0, tLive = 0, tDead = 0, allRows = [], allWon = [];
+  rows.forEach(function (o) {
+    tLead += o.lead; tAdm += o.adm; tLive += o.live; tDead += o.dead;
+    allRows = allRows.concat(o.all); allWon = allWon.concat(o.won);
+  });
+  var tPct = tLead > 0 ? 100 * tAdm / tLead : null;
+  var tPctLive = tLive > 0 ? 100 * tAdm / tLive : null;
 
   var pid = 0; _ambPick = {};
-  var winLab = months.length > 1
-    ? '1 ' + _ambMonthFull(first).split(' ')[0] + ' to ' + today.getDate() + ' ' + full
-    : full;
-  var pick = function (t, rs, grp) {
-    var id = 'a' + (++pid); _ambPick[id] = { t: t, m: winLab, rows: rs, grp: !!grp }; return id; };
+  var pick = function (t, rs, kind, grp) {
+    var id = 'c' + (++pid);
+    _ambPick[id] = { t: t, rows: rs, kind: kind, grp: !!grp };
+    return id;
+  };
   var cell = function (p) {
-    var c = _ambBand(p);
-    return '<td class="amb-p ' + c + '"><span>' +
+    return '<td class="amb-p ' + _ambConvBand(p) + '"><span>' +
       (p == null ? '–' : p.toFixed(1) + '%') + '</span>' +
       '<div class="amb-track"><i style="width:' +
-      Math.max(0, Math.min(100, p || 0)).toFixed(0) + '%"></i></div></td>';
+      Math.max(0, Math.min(100, (p || 0) * 5)).toFixed(0) + '%"></i></div></td>';
   };
 
   var body = rows.slice().sort(function (x, y) {
       return (y.pct == null ? -1 : y.pct) - (x.pct == null ? -1 : x.pct); })
-    .map(function (r) {
-      var _full = (r.split || '') + (r.unrec ? ((r.split ? ' \u00b7 ' : '') + r.unrec + ' not recorded') : '');
-      return '<tr' + (_full ? ' title="' + _admEsc(r.b + ' \u2014 ' + _full) + '"' : '') +
-          '><td><button class="amb-br" onclick="ambOpenMonth(\'' +
-          pick(r.b, r.rows) + '\')">' + _admDot(r.b) + _admEsc(r.b) + '</button>' +
-          (r.split || r.unrec
-            ? '<div class="amb-sub">' + _admEsc(r.split) +
-              (r.unrec ? (r.split ? ' · ' : '') + r.unrec + ' not recorded' : '') + '</div>'
-            : '') + '</td>' +
-        '<td class="n amb-t">' + _admN(r.tgt) + '</td>' +
-        '<td class="n amb-a">' + _admN(r.got) + '</td>' + cell(r.pct) + '</tr>';
+    .map(function (o) {
+      return '<tr title="' + _admEsc(o.b + ' — ' + _admN(o.live) +
+          ' live of ' + _admN(o.lead) + ' leads, ' + _admN(o.adm) + ' admitted') + '">' +
+        '<td><button class="amb-br" onclick="ambOpenConv(\'' +
+          pick(o.b, o.all, 'lead') + '\')">' + _admDot(o.b) + _admEsc(o.b) + '</button>' +
+          '<div class="amb-sub">' +
+          (o.pctLive == null ? '–' : o.pctLive.toFixed(1) + '% excl. lost leads') +
+          '</div></td>' +
+        '<td class="n amb-t">' + _admN(o.lead) + '</td>' +
+        '<td class="n amb-a"><button class="amb-br amb-anum" onclick="ambOpenConv(\'' +
+          pick(o.b, o.won, 'adm') + '\')">' + _admN(o.adm) + '</button></td>' +
+        cell(o.pct) + '</tr>';
     }).join('');
 
   el.innerHTML =
     '<div class="amb">' +
       '<div class="amb-hd">' +
-        '<div class="amb-ttl">Admission Status – <span>' + _admEsc(span) + '</span></div>' +
-        '<div class="amb-sb">Target against achieved · ' + _admEsc(winLab) + '</div>' +
+        '<div class="amb-ttl">Admissions against Leads – <span>All Sources</span></div>' +
+        '<div class="amb-sb">Admissions against every lead · walk-in and digital together · season to date</div>' +
         '<div class="amb-kpis">' +
-          '<div class="amb-k"><b>' + _admN(T) + '</b><span>' +
-            (months.length > 1 ? 'TARGET TO DATE' : _ambMonthShort(ym).split(' ')[0].toUpperCase() +
-             ' TARGET') + '</span></div>' +
-          '<div class="amb-k"><b>' + _admN(G) + '</b><span>ACHIEVED</span></div>' +
-          '<div class="amb-k"><b>' + (pct == null ? '–' : pct.toFixed(1) + '%') +
-            '</b><span>% ACHIEVED</span></div>' +
+          '<div class="amb-k"><b>' + _admN(tLead) + '</b><span>TOTAL LEADS</span></div>' +
+          '<div class="amb-k"><b>' + _admN(tAdm) + '</b><span>ADMISSIONS</span></div>' +
+          '<div class="amb-k"><b>' + (tPct == null ? '–' : tPct.toFixed(1) + '%') +
+            '</b><span>CONVERSION</span></div>' +
         '</div>' +
       '</div>' +
       '<div class="amb-grp">' + _admEsc(S.scope ? S.scope.toUpperCase() : 'PALLAVI GROUP') + '</div>' +
-      '<table class="amb-tbl"><thead><tr><th>BRANCH</th><th class="n">TARGET</th>' +
-        '<th class="n">ACHIEVED</th><th class="n">%</th></tr></thead><tbody>' + body +
+      '<table class="amb-tbl"><thead><tr><th>BRANCH</th><th class="n">LEADS</th>' +
+        '<th class="n">ADMISSIONS</th><th class="n">CONV %</th></tr></thead><tbody>' + body +
         (rows.length < 2 ? '' :
-          '<tr class="amb-tot"><td><button class="amb-br" onclick="ambOpenMonth(\'' +
-            pick('Pallavi Group', all, true) + '\')">PALLAVI TOTAL</button></td>' +
-          '<td class="n amb-t">' + _admN(T) + '</td>' +
-          '<td class="n amb-a">' + _admN(G) + '</td>' + cell(pct) + '</tr>') +
+          '<tr class="amb-tot"><td><button class="amb-br" onclick="ambOpenConv(\'' +
+            pick('Pallavi Group', allRows, 'lead', true) + '\')">PALLAVI TOTAL</button></td>' +
+          '<td class="n amb-t">' + _admN(tLead) + '</td>' +
+          '<td class="n amb-a"><button class="amb-br amb-anum" onclick="ambOpenConv(\'' +
+            pick('Pallavi Group', allWon, 'adm', true) + '\')">' + _admN(tAdm) + '</button></td>' +
+          cell(tPct) + '</tr>') +
       '</tbody></table>' +
       '<div class="amb-leg">' +
-        '<span class="amb-ok"><i></i>30%+</span>' +
-        '<span class="amb-warn"><i></i>20–29%</span>' +
-        '<span class="amb-bad"><i></i>Below 20%</span>' +
+        '<span class="amb-ok"><i></i>10%+</span>' +
+        '<span class="amb-warn"><i></i>5–9%</span>' +
+        '<span class="amb-bad"><i></i>Below 5%</span>' +
       '</div>' +
-      '<div class="amb-ft">Target is the branch’s own monthly plan added up across ' +
-        _admN(months.length) + ' month' + (months.length === 1 ? '' : 's') +
-        ', with the month still running counted in full rather than pro-rated \u00b7 ' +
-        'every lead whose status reads 10 \u2013 Admission Completed is counted here \u00b7 ' +
-        (OFF ? _admN(OFF) + ' of them carry a date outside these months and are counted all the ' +
-               'same \u00b7 ' : '') +
-        'click a branch for the students' +
+      '<div class="amb-ft">CONV % is admissions \u00f7 every lead from every source \u2014 nothing is left out of the denominator \u00b7 the smaller figure under each branch is the same conversion with lost leads removed, which is how the Branch comparison measures it, so the two cards can be read against each other \u00b7 group: ' + (tPctLive == null ? '\u2013' : tPctLive.toFixed(1) + '% excl. lost') + ' \u00b7 click a branch for its leads, or the admissions figure for the students' +
       '</div>' +
     '</div>';
   show(true);
