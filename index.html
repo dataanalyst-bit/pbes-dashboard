@@ -2442,6 +2442,7 @@ var LIVE_SECTIONS = [
   { tab:'adm27',     run:function(){ return window.loadAdm27 && loadAdm27(false); } },
   { tab:'ptm',       run:function(){ return window.loadPTM && loadPTM(false); } },
   { tab:'civil',     run:function(){ return window.loadCivil && loadCivil(false); } },
+  { tab:'cont',      run:function(){ return window.loadCont && loadCont(false); } },
   { tab:'vigilance', also:['glance','overview'], run:function(){ return window.loadVchk && loadVchk(false); } },
   { tab:'kptm',      run:function(){ return window.loadKptm && loadKptm(false); } },
   { tab:'term1',     run:function(){ return window.loadTerm1 && loadTerm1(false); } },
@@ -19150,7 +19151,7 @@ var _RENDERERS = {
   transport:     ['Transport', function(){ renderTransport(); }],
   it:            ['IT', function(){ renderIT(); }],
   hr:            ['HR', function(){ renderHR(); }],
-  cont:          ['Continuation', function(){ _contRender(); }],
+  cont:          ['Continuation', function(){ if(window.loadCont) loadCont(false); else _contRender(); }],
   /* The Digital Marketing tab is now a self-contained document in an iframe,
      fed by the 'dm' lazy section, so it is not redrawn from here. renderDm and
      its helpers stay defined but unreferenced. */
@@ -31450,6 +31451,35 @@ function contOpen(id) {
     ' · ' + P.s, body);
 }
 
+/* The section is fetched when the tab is opened, like the other heavy tabs.
+   It is not in the MAIN payload: the free text alone is about 196 KB, and only
+   management can open this report. */
+var _contLoading = false, _contLoaded = false;
+async function loadCont(force) {
+  if (_contLoading) return;
+  if (_contLoaded && !force) return;
+  if (!_contIsMgmt()) return;
+  _contLoading = true;
+  try {
+    var session = null;
+    try { var sres = await sb.auth.getSession(); session = sres && sres.data && sres.data.session; }
+    catch (e) {}
+    if (!session) return;
+    var res = await _lazyFetch('cont', force, session, 55000);
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' from /api/data?section=cont');
+    var d = await res.json();
+    if (d && d.error) throw new Error(d.message || 'Upstream error');
+    window._CONTINUATION = (d && d.CONTINUATION) ? d.CONTINUATION
+      : (d && (d.teacher || d.admin)) ? d : null;
+    _contLoaded = true;
+  } catch (e) {
+    window.__contErr = String(e && e.message || e);
+  } finally {
+    _contLoading = false;
+    try { _contRender(); } catch (e) {}
+  }
+}
+
 function _contRender() {
   var el = document.getElementById('cont-body');
   var btn = document.getElementById('tb-cont');
@@ -31468,8 +31498,20 @@ function _contRender() {
   var e = _admEsc;
   var T = C.teacher || [], A = C.admin || [];
   if (!T.length && !A.length) {
-    el.innerHTML = '<div class="au-empty">No continuation responses have been imported yet. ' +
-      'Run <b>importContinuation</b> in the Apps Script to pull them in.</div>';
+    /* three different situations used to share one message, and it sent the
+       reader off to re-run an import that had already worked */
+    if (_contLoading) { el.innerHTML = '<div class="au-empty">Loading the responses…</div>'; return; }
+    if (window.__contErr) {
+      el.innerHTML = '<div class="au-empty">Could not load the responses: ' +
+        e(window.__contErr) + '</div>'; return;
+    }
+    if (!_contLoaded) {
+      el.innerHTML = '<div class="au-empty">Loading the responses…</div>';
+      loadCont(false); return;
+    }
+    el.innerHTML = '<div class="au-empty">The import has run but returned no rows. ' +
+      'Check that <b>Continuation_Teacher</b> and <b>Continuation_Admin</b> exist in ' +
+      'PBES-All Reports and that <b>importContinuation</b> logged a row count.</div>';
     return;
   }
 
