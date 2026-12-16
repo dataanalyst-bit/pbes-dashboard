@@ -1877,12 +1877,10 @@ table.tc-t td.tc-go:hover{outline:2px solid #15803D;outline-offset:-2px}
 #pane-adm27 .amb-br{background:none;border:0;padding:0;font:inherit;font-size:13.5px;font-weight:800;
   color:var(--tx);cursor:pointer;text-align:left;display:flex;align-items:center;gap:7px}
 #pane-adm27 .amb-br:hover{color:var(--p)}
-/* the admissions figure is clickable too, so it is a button — but it has to
-   sit flush right like the plain number beside it, not flex-left like a
-   branch name, which is all .amb-br was written for */
-#pane-adm27 .amb-anum{display:inline-block;text-align:right;font-size:15px;
-  font-weight:800;color:var(--tx);border-bottom:1px dotted transparent}
-#pane-adm27 .amb-anum:hover{color:var(--p);border-bottom-color:currentColor}
+/* the all-sources strip has nothing to toggle, so its chip is a label, not a
+   button — same box as the Walk-in / Digital pair beside it so the two card
+   headers line up, but with no hover and no pointer */
+#pane-adm27 .amt-fixed{cursor:default;pointer-events:none}
 /* the curriculum split stays on one line and is cut off rather than wrapping
    to four; the whole of it is on the row's own tooltip */
 #pane-adm27 .amb-sub{font-size:9.5px;color:var(--txm);margin-top:1px;font-weight:600;
@@ -35171,8 +35169,8 @@ var ADM_DAY_METRICS = [
 ];
 function admSetDayMetric(m) { _admDayMetric = m; _admTrend(); }
 /* key is "<branch>[\u241f<counsellor>]|<YYYY-MM-DD or *>" */
-function admOpenDayCell(key) {
-  var B = window._DAY_BAG; if (!B) return;
+function admOpenDayCell(key, bag) {
+  var B = window[bag || '_DAY_BAG']; if (!B) return;
   var ad = B.a[key] || [], ld = B.l[key] || [];
   if (!ad.length && !ld.length) return;
   /* one row per child, with the admissions first: a lead admitted on the day
@@ -35194,7 +35192,14 @@ function admOpenDayCell(key) {
 /* which branches are open. A counsellor works one branch, so the key is the
    branch alone and the sub-rows are that branch's owners. */
 var _admDayOpen = {};
-function admDayToggle(b) {
+function admDayToggle(b, which) {
+  /* each strip opens its own branches: the all-sources card showing a branch
+     by counsellor must not drag the Walk-in / Digital card open with it */
+  if (which === 'all') {
+    if (_admDayOpenAll[b]) delete _admDayOpenAll[b]; else _admDayOpenAll[b] = 1;
+    _ambMonthStatus();
+    return;
+  }
   if (_admDayOpen[b]) delete _admDayOpen[b]; else _admDayOpen[b] = 1;
   _admTrend();
 }
@@ -35240,7 +35245,9 @@ var ADM_STRIP_DAYS = 7;
 var ADM_STRIP_PERIOD = 'day'; /* default: daily view */
 function admSetStripPeriod(mode) {
   ADM_STRIP_PERIOD = mode === 'week' ? 'week' : 'day';
+  /* the period is shared, so both strips move together */
   _admTrend();
+  _ambMonthStatus();
 }
 function _admWeekStart(iso) {
   var p = String(iso || '').slice(0, 10).split('-');
@@ -35268,13 +35275,18 @@ function _admWeekLabel(key) {
   };
   return fmt(a) + '–' + fmt(b);
 }
-function _admTrend() {
-  var el = document.getElementById('adm-trend'); if (!el) return;
+/* The same strip is drawn twice on this tab: once with the Walk-in / Digital
+   toggle, and once with every source counted together. Everything that was a
+   module-level global in the single-card version is now carried on CFG, so
+   the two cards cannot overwrite each other's open branches or their row
+   bags — which is what the drill-downs read when a disc is clicked. */
+function _admTrendRender(CFG) {
+  var el = document.getElementById(CFG.el); if (!el) return false;
   var S = _admSet(), R = _admRaw;
-  if (!R) { el.innerHTML = ''; return; }
+  if (!R) { el.innerHTML = ''; return false; }
 
-  var M = ADM_DAY_METRICS.filter(function (m) { return m.k === _admDayMetric; })[0]
-       || ADM_DAY_METRICS[0];
+  var M = CFG.metric;
+  var OPEN = CFG.open;
   var brs = _admBranches(S);
   var todayIso = _admIso(new Date());
   var WEEK_MODE = ADM_STRIP_PERIOD === 'week';
@@ -35327,12 +35339,12 @@ function _admTrend() {
     if (creBucket && pos[creBucket] !== undefined) { bump(L, lTot, r.b, c, creBucket, bagL, r); lAll++; }
     if (wonBucket && pos[wonBucket] !== undefined) { bump(A, aTot, r.b, c, wonBucket, bagA, r); aAll++; }
   });
-  window._DAY_BAG = { a: bagA, l: bagL, lab: M.lab };
+  window[CFG.bag] = { a: bagA, l: bagL, lab: M.lab };
 
   var q = function (s) { return JSON.stringify(s).replace(/"/g, '&quot;'); };
   var disc = function (a, l, key, lab) {
     var has = a || l;
-    return '<' + (has ? 'button onclick="admOpenDayCell(' + q(key) + ')"' : 'span') +
+    return '<' + (has ? 'button onclick="admOpenDayCell(' + q(key) + ',' + q(CFG.bag) + ')"' : 'span') +
       ' class="bp-c' + (a ? ' hit' : '') + (has ? '' : ' nil') + '" title="' +
       _admEsc(lab + ' — ' + a + ' admission' + (a === 1 ? '' : 's') + ', ' + l + ' lead' +
         (l === 1 ? '' : 's') + (has ? ' · click to view them' : '')) + '">' +
@@ -35340,7 +35352,7 @@ function _admTrend() {
   };
   var total = function (a, l, key, lab) {
     var has = a || l;
-    return '<' + (has ? 'button onclick="admOpenDayCell(' + q(key) + ')"' : 'span') +
+    return '<' + (has ? 'button onclick="admOpenDayCell(' + q(key) + ',' + q(CFG.bag) + ')"' : 'span') +
       ' class="bp-t" title="' + _admEsc(lab + ' — ' + (WEEK_MODE ? 'the last 5 calendar weeks' : 'the last ' + ADM_STRIP_DAYS + ' days') +
         (has ? ' · click to view them' : '')) + '"><small>' + (WEEK_MODE ? '5-week total' : ADM_STRIP_DAYS + '-day total') + '</small>' +
       '<span><b>' + _admN(a) + '</b> / ' + _admN(l) + '</span></' + (has ? 'button' : 'span') + '>';
@@ -35351,7 +35363,7 @@ function _admTrend() {
     var col = ADM_DOT[b] || '#94A3B8';
     var name = sub
       ? '<span class="bp-n">' + _admEsc(label) + '</span>'
-      : '<button class="bp-n" onclick="admDayToggle(' + q(b) + ')" aria-expanded="' + open + '" title="' +
+      : '<button class="bp-n" onclick="admDayToggle(' + q(b) + ',' + q(CFG.id) + ')" aria-expanded="' + open + '" title="' +
           (open ? 'Close' : 'Open this branch by counsellor') + '">' +
           '<span class="bp-branch-title"><i>' + (open ? '▾' : '▸') + '</i><span class="bp-branch-label">' +
           _admEsc(label) + '</span></span>' +
@@ -35366,10 +35378,12 @@ function _admTrend() {
   var h = '<div class="amt bp"><div class="bp-hd"><div>' +
       '<div class="amt-h"><span class="bp-bolt">⚡</span>Branch Performance — ' +
         (WEEK_MODE ? 'Last 5 Calendar Weeks' : 'Last ' + ADM_STRIP_DAYS + ' Days') + '</div>' +
-      '<div class="bp-sub">Admissions / Leads</div></div>' +
-    '<div class="amt-bar">' + ADM_DAY_METRICS.map(function (m) {
-      return '<button class="amt-b' + (m.k === M.k ? ' on' : '') + '" aria-pressed="' + (m.k === M.k) +
-        '" onclick="admSetDayMetric(\'' + m.k + '\')">' + m.lab + '</button>'; }).join('') +
+      '<div class="bp-sub">' + _admEsc(CFG.sub || 'Admissions / Leads') + '</div></div>' +
+    '<div class="amt-bar">' + (CFG.bar === false
+      ? '<span class="amt-b on amt-fixed" aria-hidden="true">' + _admEsc(M.lab) + '</span>'
+      : ADM_DAY_METRICS.map(function (m) {
+          return '<button class="amt-b' + (m.k === M.k ? ' on' : '') + '" aria-pressed="' + (m.k === M.k) +
+            '" onclick="admSetDayMetric(\'' + m.k + '\')">' + m.lab + '</button>'; }).join('')) +
     '</div><div class="amt-bar bp-period-bar">' +
       '<button class="amt-b' + (!WEEK_MODE ? ' on' : '') + '" aria-pressed="' + (!WEEK_MODE) +
       '" onclick="admSetStripPeriod(\'day\')">Day</button>' +
@@ -35385,7 +35399,7 @@ function _admTrend() {
     }).join('') + '<span></span></div>';
 
   brs.forEach(function (b) {
-    var open = !!_admDayOpen[b];
+    var open = !!OPEN[b];
     h += strip(b, b, 0, open, b);
     if (!open) return;
     Object.keys(who[b] || {}).sort(function (x, y) {
@@ -35407,10 +35421,12 @@ function _admTrend() {
      the Walk-in / Digital toggle used by the daily strip. */
   var season = R.season || '2027-28';
   var lastAy = '2026-27';
-  var compareChannelLabel = M.k === 'walk' ? 'Walk-in' : 'Digital';
+  var compareChannelLabel = M.k === 'all' ? 'All sources'
+        : M.k === 'walk' ? 'Walk-in' : 'Digital';
   var priorChannelMatch = function (r) {
     /* Touched Leads already supplies the normalized Channel column used by
        the Admissions 2026-27 comparison elsewhere in this dashboard. */
+    if (M.k === 'all') return true;
     return M.k === 'walk'
       ? String(r.Channel || '').trim().toLowerCase() === 'walk-in'
       : String(r.Channel || '').trim().toLowerCase() !== 'walk-in';
@@ -35501,45 +35517,31 @@ function _admTrend() {
     'Admissions use Updated On for 2026-27; leads use Created On. ' +
     'Both years are filtered to ' + compareChannelLabel + ' and compared from 1 October through the same elapsed date.</div></div>';
 
-  h += '<div class="bp-ft">' + yoyHtml + '</div></div>';
+  h += (CFG.yoy === false ? '</div>' : '<div class="bp-ft">' + yoyHtml + '</div></div>');
 
   el.innerHTML = h;
+  return true;
 }
 
-/* ── Admissions against leads, every source together ──────────────────────
+/* The two instances. Each keeps its own open-branch map and its own row bag;
+   the Day / Week period is deliberately shared, so the two strips always show
+   the same window and can be read side by side. */
+var ADM_ALL_METRIC = { k: 'all', lab: 'All sources', f: function () { return true; } };
+var _admDayOpenAll = {};
+function _admTrend() {
+  var M = ADM_DAY_METRICS.filter(function (m) { return m.k === _admDayMetric; })[0]
+       || ADM_DAY_METRICS[0];
+  _admTrendRender({ el: 'adm-trend', id: 'main', metric: M, open: _admDayOpen,
+                    bag: '_DAY_BAG', bar: true, yoy: true });
+}
+
+/* ── The same strip, every source counted together ──────────────────
    Replaces the old "Admission Status" target card, 16 December 2026.
 
-   One conversion figure per branch with NO channel filter: walk-in and
-   every digital channel counted together, which is what "all sources"
-   means here and what the card beside it cannot show, because that one is
-   split by channel on purpose.
-
-   THE DENOMINATOR IS THE LIVE BOOK. Leads that were never a real enquiry
-   — wrong number, job seeker, clicked by mistake — are taken out by
-   _admIsDead, exactly as the Branch comparison and the counsellor ranking
-   already do it. A parent who chose another school STAYS IN: that is a
-   loss we own, not a bad record. The raw lead count is shown next to it so
-   the two can never be read as the same number. */
-function _ambConvBand(p) {
-  if (p == null) return 'amb-na';
-  if (p >= 10) return 'amb-ok';
-  if (p >= 5) return 'amb-warn';
-  return 'amb-bad';
-}
-function ambOpenConv(id) {
-  var P = _ambPick[id]; if (!P) return;
-  if (!P.rows.length) {
-    _admModal(P.t, 'Nothing yet',
-      '<div class="au-empty">No ' + (P.kind === 'adm' ? 'admission' : 'lead') +
-      ' at ' + _admEsc(P.t) + ' in this scope.</div>');
-    return;
-  }
-  var what = P.kind === 'adm'
-    ? _admN(P.rows.length) + ' admission' + (P.rows.length === 1 ? '' : 's') + ' completed'
-    : _admN(P.rows.length) + ' lead' + (P.rows.length === 1 ? '' : 's') + ' from every source';
-  _admModal(P.t, what + ' · walk-in and digital together',
-    P.grp ? _admByBranchAcc(P.rows) : _admEnqTable(P.rows, false));
-}
+   Identical to the card beside it in every respect but one: there is no
+   channel filter, so a walk-in and a digital enquiry are the same lead here.
+   The toggle is a fixed label rather than two buttons, because there is
+   nothing to choose between — that is the whole point of this card. */
 function _ambMonthStatus() {
   var row = document.getElementById('adm-month-row');
   var el = document.getElementById('adm-month');
@@ -35549,107 +35551,11 @@ function _ambMonthStatus() {
       two cards sized themselves to their content and left a third of the tab
       empty beside them. */
   var show = function (on) { if (row) row.style.display = on ? 'grid' : 'none'; };
-  var S = _admSet(), R = _admRaw;
-  if (!R) { show(false); return; }
-
-  var brs = _admBranches(S);
-  if (!brs.length) { show(false); return; }
-
-  var agg = {};
-  brs.forEach(function (b) { agg[b] = { b: b, all: [], won: [], live: 0, dead: 0 }; });
-  S.rows.forEach(function (r) {
-    if (!r || !r.b) return;
-    var o = agg[r.b]; if (!o) return;
-    o.all.push(r);
-    if (_admIsDead(r)) o.dead++; else o.live++;
-    if (_admIsWon(r)) o.won.push(r);
-  });
-
-  var rows = brs.map(function (b) {
-    var o = agg[b];
-    o.lead = o.all.length;
-    o.adm = o.won.length;
-    /* the card's own rate: admissions against EVERY lead from every source,
-       which is what was asked for and what the raw two columns show.
-       o.pctLive is the Branch comparison's rate, which drops lost leads —
-       carried on the sub-line so the two figures reconcile on screen rather
-       than looking like a contradiction between two cards */
-    o.pct = o.lead > 0 ? 100 * o.adm / o.lead : null;
-    o.pctLive = o.live > 0 ? 100 * o.adm / o.live : null;
-    return o;
-  }).filter(function (o) { return o.lead > 0; });
-
-  if (!rows.length) { show(false); return; }
-
-  var tLead = 0, tAdm = 0, tLive = 0, tDead = 0, allRows = [], allWon = [];
-  rows.forEach(function (o) {
-    tLead += o.lead; tAdm += o.adm; tLive += o.live; tDead += o.dead;
-    allRows = allRows.concat(o.all); allWon = allWon.concat(o.won);
-  });
-  var tPct = tLead > 0 ? 100 * tAdm / tLead : null;
-  var tPctLive = tLive > 0 ? 100 * tAdm / tLive : null;
-
-  var pid = 0; _ambPick = {};
-  var pick = function (t, rs, kind, grp) {
-    var id = 'c' + (++pid);
-    _ambPick[id] = { t: t, rows: rs, kind: kind, grp: !!grp };
-    return id;
-  };
-  var cell = function (p) {
-    return '<td class="amb-p ' + _ambConvBand(p) + '"><span>' +
-      (p == null ? '–' : p.toFixed(1) + '%') + '</span>' +
-      '<div class="amb-track"><i style="width:' +
-      Math.max(0, Math.min(100, (p || 0) * 5)).toFixed(0) + '%"></i></div></td>';
-  };
-
-  var body = rows.slice().sort(function (x, y) {
-      return (y.pct == null ? -1 : y.pct) - (x.pct == null ? -1 : x.pct); })
-    .map(function (o) {
-      return '<tr title="' + _admEsc(o.b + ' — ' + _admN(o.live) +
-          ' live of ' + _admN(o.lead) + ' leads, ' + _admN(o.adm) + ' admitted') + '">' +
-        '<td><button class="amb-br" onclick="ambOpenConv(\'' +
-          pick(o.b, o.all, 'lead') + '\')">' + _admDot(o.b) + _admEsc(o.b) + '</button>' +
-          '<div class="amb-sub">' +
-          (o.pctLive == null ? '–' : o.pctLive.toFixed(1) + '% excl. lost leads') +
-          '</div></td>' +
-        '<td class="n amb-t">' + _admN(o.lead) + '</td>' +
-        '<td class="n amb-a"><button class="amb-br amb-anum" onclick="ambOpenConv(\'' +
-          pick(o.b, o.won, 'adm') + '\')">' + _admN(o.adm) + '</button></td>' +
-        cell(o.pct) + '</tr>';
-    }).join('');
-
-  el.innerHTML =
-    '<div class="amb">' +
-      '<div class="amb-hd">' +
-        '<div class="amb-ttl">Admissions against Leads – <span>All Sources</span></div>' +
-        '<div class="amb-sb">Admissions against every lead · walk-in and digital together · season to date</div>' +
-        '<div class="amb-kpis">' +
-          '<div class="amb-k"><b>' + _admN(tLead) + '</b><span>TOTAL LEADS</span></div>' +
-          '<div class="amb-k"><b>' + _admN(tAdm) + '</b><span>ADMISSIONS</span></div>' +
-          '<div class="amb-k"><b>' + (tPct == null ? '–' : tPct.toFixed(1) + '%') +
-            '</b><span>CONVERSION</span></div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="amb-grp">' + _admEsc(S.scope ? S.scope.toUpperCase() : 'PALLAVI GROUP') + '</div>' +
-      '<table class="amb-tbl"><thead><tr><th>BRANCH</th><th class="n">LEADS</th>' +
-        '<th class="n">ADMISSIONS</th><th class="n">CONV %</th></tr></thead><tbody>' + body +
-        (rows.length < 2 ? '' :
-          '<tr class="amb-tot"><td><button class="amb-br" onclick="ambOpenConv(\'' +
-            pick('Pallavi Group', allRows, 'lead', true) + '\')">PALLAVI TOTAL</button></td>' +
-          '<td class="n amb-t">' + _admN(tLead) + '</td>' +
-          '<td class="n amb-a"><button class="amb-br amb-anum" onclick="ambOpenConv(\'' +
-            pick('Pallavi Group', allWon, 'adm', true) + '\')">' + _admN(tAdm) + '</button></td>' +
-          cell(tPct) + '</tr>') +
-      '</tbody></table>' +
-      '<div class="amb-leg">' +
-        '<span class="amb-ok"><i></i>10%+</span>' +
-        '<span class="amb-warn"><i></i>5–9%</span>' +
-        '<span class="amb-bad"><i></i>Below 5%</span>' +
-      '</div>' +
-      '<div class="amb-ft">CONV % is admissions \u00f7 every lead from every source \u2014 nothing is left out of the denominator \u00b7 the smaller figure under each branch is the same conversion with lost leads removed, which is how the Branch comparison measures it, so the two cards can be read against each other \u00b7 group: ' + (tPctLive == null ? '\u2013' : tPctLive.toFixed(1) + '% excl. lost') + ' \u00b7 click a branch for its leads, or the admissions figure for the students' +
-      '</div>' +
-    '</div>';
-  show(true);
+  var ok = _admTrendRender({ el: 'adm-month', id: 'all', metric: ADM_ALL_METRIC,
+                             open: _admDayOpenAll, bag: '_DAY_BAG_ALL',
+                             bar: false, yoy: false,
+                             sub: 'Total admissions / Total leads' });
+  show(!!ok);
 }
 
 // ── 2. the fixed monthly plan, against what has come in ────────────────────
