@@ -4927,7 +4927,7 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
    and the freeze pins both at the same offset, which stacked them on each
    other and pushed a data row above the column names. */
 #pane-adm27 #adm-compare table.cmp{border-collapse:separate;border-spacing:0;
-  background:transparent;min-width:1240px}
+  background:transparent;min-width:1340px}
 #pane-adm27 #adm-compare table.cmp > thead > tr > th,
 #pane-adm27 #adm-compare table.cmp > thead > tr > td{position:static;top:auto;z-index:auto}
 
@@ -5003,9 +5003,19 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
   background:#102A21}
 [data-theme="dark"] #pane-adm27 #adm-compare table.cmp tbody tr:nth-child(even) td.gp{
   background:#15233D}
-#pane-adm27 #adm-compare table.cmp td{border-bottom:0;padding:9px 11px}
-#pane-adm27 #adm-compare table.cmp .pl-sub{display:block;font-size:9.5px;font-weight:600;
-  opacity:.72;letter-spacing:.04em}
+#pane-adm27 #adm-compare table.cmp td{border-bottom:0;padding:10px 11px;font-size:14.5px}
+/* 16 December 2026 — this table carries fifteen columns of figures and was
+   the hardest thing on the tab to read: the sub-lines sat at 9.5px with the
+   contrast turned down, which is below what anyone should have to squint at
+   on a projector in a meeting. Sizes stepped up across the table and the
+   sub-line contrast lifted; nothing about what is counted has changed. */
+#pane-adm27 #adm-compare table.cmp .pl-sub{display:block;font-size:11.5px;font-weight:700;
+  opacity:.9;letter-spacing:.02em;margin-top:2px}
+#pane-adm27 #adm-compare table.cmp thead th{font-size:12.5px;letter-spacing:.05em}
+#pane-adm27 #adm-compare table.cmp thead th.grp{font-size:13.5px;letter-spacing:.06em}
+#pane-adm27 #adm-compare table.cmp tfoot td{font-size:15px}
+#pane-adm27 #adm-compare table.cmp tfoot td .pl-sub{white-space:nowrap;font-size:11px}
+#pane-adm27 #adm-compare table.cmp .amt-brn{font-size:14.5px}
 
 /* ── the footer, one saturated block per group ──
    td.gw and friends carry a class and outrank a bare tfoot td, which is why
@@ -34683,7 +34693,7 @@ function _admCompare() {
      the season backwards: 70 of this file's 73 admissions came from 181
      walk-ins and 3 from 789 digital leads, so walk-in is the column that
      decides the number and the total is the sum of the two beside it. */
-  h += '<div style="overflow-x:auto"><table class="au-tbl cmp" style="min-width:1180px"><thead>' +
+  h += '<div style="overflow-x:auto"><table class="au-tbl cmp" style="min-width:1340px"><thead>' +
     '<tr><th></th>' +
     '<th class="n gw grp g0" colspan="3">' + _vcI('walk', 17) + 'Walk-in</th>' +
     '<th class="n gd grp g0" colspan="5">' + _vcI('screen', 17) + 'Digital</th>' +
@@ -34828,8 +34838,18 @@ function _admCompare() {
       ? (100 * T.won / (T.n - T.oLost)).toFixed(1) + '%' : '\u2013') + '</td>' +
     '<td class="n gp g0">' + _admN(T.tgt) + '</td>' +
     '<td class="n gp">' + _admN(T.seasonWon) + '</td>' +
-    '<td class="n gp">' + (dueT > 0 ? Math.round(100 * T.seasonWon / dueT) + '%' +
-      '<span class="pl-sub">' + _admN(Math.round(dueT)) + ' due</span>' : '\u2013') +
+    '<td class="n gp">' + (dueT > 0
+      ? Math.round(100 * T.seasonWon / dueT) + '%' +
+        /* the branch rows above say "48 due · ahead" / "behind by 12"; the
+           total used to stop at the due figure, so the one line a head
+           actually reads first — are all five branches together ahead or
+           behind by the end of this month — had to be worked out by eye */
+        '<span class="pl-sub">' + _admN(Math.round(T.seasonWon)) + ' of ' +
+        _admN(Math.round(dueT)) + ' due · ' +
+        (T.seasonWon >= dueT
+          ? 'ahead by ' + _admN(Math.round(T.seasonWon - dueT))
+          : 'behind by ' + _admN(Math.round(dueT - T.seasonWon))) + '</span>'
+      : '\u2013') +
     '</td></tr></tfoot>') + '</table></div>';
 
   var WS = _admWalkinSet();
@@ -35553,7 +35573,7 @@ function _ambMonthStatus() {
   var show = function (on) { if (row) row.style.display = on ? 'grid' : 'none'; };
   var ok = _admTrendRender({ el: 'adm-month', id: 'all', metric: ADM_ALL_METRIC,
                              open: _admDayOpenAll, bag: '_DAY_BAG_ALL',
-                             bar: false, yoy: false,
+                             bar: false, yoy: true,
                              sub: 'Total admissions / Total leads' });
   show(!!ok);
 }
