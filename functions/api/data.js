@@ -89,7 +89,7 @@ const SECTION_TTL_SECONDS = 1800;
 /* pt1 joined on 14 December 2026. It was on the 1800s default, so the
    Examination Result tab could show a copy half an hour old — the
    "updated 17:21" people were seeing at 17:55. Two minutes, like adm27. */
-const SECTION_TTL_OVERRIDE = { syl: 120, sylc: 120, meet: 30, dm: 900, naa: 300, bio: 300, adm27: 120, auravya: 300, pt1: 120 };
+const SECTION_TTL_OVERRIDE = { syl: 120, sylc: 120, meet: 30, dm: 900, naa: 300, bio: 300, adm27: 120, auravya: 300, pt1: 120, cont: 300 };
 
 // Column headers that carry the campus name, in the order they are looked for.
 // The three PT-1 tabs all use "Branch", but this keeps a rename from silently
