@@ -2636,6 +2636,7 @@ var LIVE_SECTIONS = [
   { tab:'ptm',       run:function(){ return window.loadPTM && loadPTM(false); } },
   { tab:'civil',     run:function(){ return window.loadCivil && loadCivil(false); } },
   { tab:'cont',      run:function(){ return window.loadCont && loadCont(false); } },
+  { tab:'wl',        run:function(){ return window.loadWl && loadWl(false); } },
   { tab:'vigilance', also:['glance','overview'], run:function(){ return window.loadVchk && loadVchk(false); } },
   { tab:'kptm',      run:function(){ return window.loadKptm && loadKptm(false); } },
   { tab:'term1',     run:function(){ return window.loadTerm1 && loadTerm1(false); } },
@@ -31699,8 +31700,15 @@ function contOpen(id) {
 var _contLoading = false, _contLoaded = false;
 async function loadCont(force) {
   if (_contLoading) return;
-  if (_contLoaded && !force) return;
   if (!_contIsMgmt()) return;
+  if (!force && _contLoaded) {
+    /* Was an unconditional return, so this tab never re-checked the sheet at
+       all once it had loaded: it sat on whatever the first visit fetched for
+       the rest of the session. Now it re-checks on the same once-a-minute
+       rule as every other live tab. */
+    try { _contRender(); } catch (e) {}
+    if (!_liveDue('cont')) return;
+  }
   _contLoading = true;
   try {
     var session = null;
@@ -31711,8 +31719,15 @@ async function loadCont(force) {
     if (!res.ok) throw new Error('HTTP ' + res.status + ' from /api/data?section=cont');
     var d = await res.json();
     if (d && d.error) throw new Error(d.message || 'Upstream error');
-    window._CONTINUATION = (d && d.CONTINUATION) ? d.CONTINUATION
+    var craw = (d && d.CONTINUATION) ? d.CONTINUATION
       : (d && (d.teacher || d.admin)) ? d : null;
+    /* Same reason as the workload tab above: the copy now comes back
+       immediately at any age, so this is what asks for it to be rebuilt. */
+    var cchg = (typeof _liveMark === 'function')
+      ? _liveMark('cont', craw && craw.generatedAt, function () { loadCont(true); },
+                  function () { return _contLoading; }, 10 * 60000) || !_contLoaded
+      : true;
+    if (cchg || !window._CONTINUATION) window._CONTINUATION = craw;
     _contLoaded = true;
   } catch (e) {
     window.__contErr = String(e && e.message || e);
@@ -53041,7 +53056,7 @@ function _dgSettings(D) {
    cell. Nine staff in the live sheet have no figure. Here they are their own
    category, counted as staff, drawn hatched, and kept out of every average. */
 
-var _WL = null, _wlLoading = false, _wlLoaded = false, _wlCharts = {};
+var _WL = null, _wlLoading = false, _wlLoaded = false, _wlDirty = true, _wlCharts = {};
 
 var WL_BANDS = [
   { k: 'under', lab: 'Under-utilised', sh: '< 20',  cls: 'b-under', c: '#0284c7', t: function (w) { return w < 20; } },
@@ -53149,9 +53164,16 @@ function _wlOpen(title, sub, rows, fx) {
 /* ── loading ─────────────────────────────────────────────────────────────── */
 async function loadWl(force) {
   if (_wlLoading) return;
-  if (_wlLoaded && !force) { _wlRender(); return; }
+  if (!force && _wlLoaded) {
+    /* Paint first — this is also the path a tab open takes — then decide
+       whether to go to the network. _liveDue says no more than once a minute,
+       which is what stops the two-minute background cycle from turning into a
+       request storm when several tabs are open. */
+    try { _wlRender(); } catch (e) {}
+    if (!_liveDue('wl')) return;
+  }
   _wlLoading = true;
-  try { _wlRender(); } catch (e) {}
+  if (!_wlLoaded) { try { _wlRender(); } catch (e) {} }
   try {
     var session = null;
     try { var sres = await sb.auth.getSession(); session = sres && sres.data && sres.data.session; }
@@ -53161,13 +53183,28 @@ async function loadWl(force) {
     if (!res.ok) throw new Error('HTTP ' + res.status + ' from /api/data?section=wl');
     var d = await res.json();
     if (d && d.error) throw new Error(d.message || 'Upstream error');
-    _WL = (d && d.WL_RAW) ? d.WL_RAW : null;
+    var raw = (d && d.WL_RAW) ? d.WL_RAW : null;
+    /* The server hands back its stored copy at once, whatever its age (see
+       SECTION_BLOCKING in Code.gs), so the rebuild has to be asked for from
+       here. _liveMark compares the copy's own timestamp against the ten-minute
+       cycle and sends one background request with nocache=1 when it is past
+       it — at most one every ten minutes, and never while a load is running.
+       Without this the tab would be fast and quietly out of date. */
+    var changed = (typeof _liveMark === 'function')
+      ? _liveMark('wl', raw && raw.generatedAt, function () { loadWl(true); },
+                  function () { return _wlLoading; }, 10 * 60000) || !_wlLoaded
+      : true;
+    if (changed || !_WL) { _WL = raw; _wlDirty = true; }
     _wlLoaded = true; window.__wlErr = '';
   } catch (e) {
-    window.__wlErr = String(e && e.message || e);
+    window.__wlErr = String(e && e.message || e); _wlDirty = true;
   } finally {
     _wlLoading = false;
-    try { _wlRender(); } catch (e) {}
+    /* A background re-check that finds the same copy used to redraw the whole
+       tab anyway — tearing down and rebuilding three Chart.js canvases every
+       two minutes for no change on screen. Redraw only when something is
+       actually different. */
+    if (_wlDirty) { _wlDirty = false; try { _wlRender(); } catch (e) {} }
   }
 }
 window.loadWl = loadWl;
