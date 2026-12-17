@@ -53256,6 +53256,20 @@ function _wlTxt(t) {
   var s = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(), u = s.toUpperCase();
   return (u === 'NA' || u === 'N/A' || u === '-' || u === '--' || u === 'NIL') ? '' : s;
 }
+/* Distinct subject names across a set of teachers. Subjects Taught is free
+   text, so it is split the same way the server splits it and matched case-
+   insensitively; the first spelling seen is the one shown. */
+function _wlSubs(rs) {
+  var m = {};
+  (rs || []).forEach(function (r) {
+    _wlTxt(r && r.sb).split(/[,;/]+/).forEach(function (x) {
+      var v = x.replace(/\s+/g, ' ').trim();
+      if (v) { var k = v.toUpperCase(); if (!m[k]) m[k] = v; }
+    });
+  });
+  return Object.keys(m).map(function (k) { return m[k]; })
+    .sort(function (a, b) { return a.localeCompare(b); });
+}
 function _wlCatLab(k) {
   var f = wlCatList().filter(function (c) { return c.k === k; })[0];
   return f ? f.lab : k;
@@ -53356,22 +53370,27 @@ function _wlRender() {
   if (!R.length) { el.innerHTML = head + '<div class="wl-card"><div class="wl-empty">No teachers match these filters. ' +
     '<button class="wl-chip" onclick="wlResetF()">Clear filters</button></div></div>'; return; }
 
+  /* Card order is the one Prashant set: branch period comparison first, then
+     the two dimensions, then department medians, the register, and workbook
+     completeness last. The unnamed supporting charts sit with the named card
+     they belong to. */
   el.innerHTML = head + _wlKpis(R, BR) +
-    sec('Documentation', 'read this first — it limits everything below') + _wlDoc(R, BR) +
     sec('Dimension 1 · Teaching allocation', 'No. of Periods exactly as the sheet records them') +
-    '<div class="wl-grid wl-g2">' + _wlCardBands() + _wlCardCombo() + '</div>' +
+    _wlCompare(R, BR) +
+    '<div class="wl-grid wl-g2" style="margin-top:16px">' + _wlCardBands() + _wlCardCombo() + '</div>' +
     '<div style="margin-top:16px">' + _wlPeriodTable(R, BR) + '</div>' +
-    '<div style="margin-top:16px">' + _wlCompare(R, BR) + '</div>' +
     sec('Dimension 2 · Responsibilities and teaching complexity',
         'read from Other Works, Additional Information, Designation, Role, Subjects and Class') +
     _wlProfTable(R, BR) +
-    '<div class="wl-grid wl-g2" style="margin-top:16px">' + _wlCardProf() + _wlCatTable(R, BR) + '</div>' +
+    '<div class="wl-grid wl-g2" style="margin-top:16px">' + _wlCatTable(R, BR) + _wlCardProf() + '</div>' +
     '<div style="margin-top:16px">' + _wlMulti(R, BR) + '</div>' +
     sec('Both dimensions together', 'the point of the tab: periods across, responsibilities down') +
     _wlMatrix(R, BR) +
     sec('Department by department', 'median periods, for context only') + _wlDeptCard(R, BR) +
     sec('Teacher register', 'every teacher in the current filter · click a row for the full record') +
-    _wlRegister(R) + _wlNotes(ALL, R);
+    _wlRegister(R) + _wlNotes(ALL, R) +
+    sec('Workbook completeness', 'which columns each branch filled in · it limits everything above') +
+    _wlDoc(R, BR);
 
   _wlDrawBands(R); _wlDrawCombo(R, BR); _wlDrawProf(R);
   function sec(h, s) { return '<div class="wl-sh"><span class="bar"></span><h3>' + h + '</h3><span>· ' + s + '</span></div>'; }
@@ -53488,7 +53507,7 @@ function _wlDoc(R, BR) {
   }).join('');
   return _wlCard('wlDoc', 'fact_check', 'Workbook completeness \u00b7 which columns each branch filled in',
     'The share of teachers at each branch with that column filled in. <b>A blank column is not a finding about a ' +
-    'teacher — it is a gap in the data</b>, and everything in Dimension 2 below is limited by it. Red cells are ' +
+    'teacher — it is a gap in the data</b>, and everything in Dimension 2 above is limited by it. Red cells are ' +
     'where a branch has not recorded the information, so its teachers appear to have fewer responsibilities than ' +
     'they may actually hold. Click any cell for the teachers with that column blank.',
     '<div class="wl-scroll"><table class="wl-t"><thead><tr><th>Workbook column</th>' +
@@ -53588,9 +53607,10 @@ function _wlCompare(R, BR) {
   var rows = BR.map(function (b) {
     var rs = R.filter(function (r) { return r.b === b; }), P = _wlP(rs);
     return { b: b, n: rs.length, tot: _wlSum(P), med: _wlMed(P), mean: _wlMean(P),
+             sb: _wlSubs(rs).length,
              min: P[0], max: P[P.length - 1], nr: rs.filter(function (r) { return r.p === null; }).length,
              sec: _wlMed(rs.map(function (r) { return r.ns; }).filter(function (x) { return x; }).sort(function (a, c) { return a - c; })) };
-  }).sort(function (a, b) { return (b.med || 0) - (a.med || 0); });
+  }).sort(function (a, b) { return (b.tot || 0) - (a.tot || 0); });
   var body = rows.map(function (o) {
     /* Every cell opens the records behind it. The aggregates (periods,
        median, mean, range, median sections) all open the same branch list,
@@ -53600,9 +53620,11 @@ function _wlCompare(R, BR) {
     return '<tr>' +
       '<td class="name wl-hit" onclick="' + go + '"><span class="tag camp"><span class="msym">apartment</span>' +
         _wlEsc(o.b) + '</span></td>' +
+      '<td class="n wl-hit" onclick="' + go + '"><b>' + _wlN(o.tot) + '</b></td>' +
       '<td class="n wl-hit" onclick="' + go + '">' + _wlN(o.n) + '</td>' +
-      '<td class="n wl-hit" onclick="' + go + '">' + _wlN(o.tot) + '</td>' +
-      '<td class="n wl-hit" onclick="' + go + '"><b>' + _wlF2(o.med, 0) + '</b></td>' +
+      '<td class="n' + (o.sb ? ' wl-hit' : '') + '"' + (o.sb ? ' onclick="' + go + '"' : '') + '>' +
+        (o.sb ? _wlN(o.sb) : '<span style="color:var(--wl-ink-3)">\u00b7</span>') + '</td>' +
+      '<td class="n wl-hit" onclick="' + go + '">' + _wlF2(o.med, 0) + '</td>' +
       '<td class="n wl-hit" onclick="' + go + '">' + _wlF2(o.mean, 1) + '</td>' +
       '<td class="n wl-hit" onclick="' + go + '">' + _wlF2(o.min, 0) + '–' + _wlF2(o.max, 0) + '</td>' +
       '<td class="n wl-hit" onclick="' + go + '">' + (o.sec === null ? '—' : _wlF2(o.sec, 0)) + '</td>' +
@@ -53611,15 +53633,19 @@ function _wlCompare(R, BR) {
         (o.nr ? '<b style="color:var(--wl-hot)">' + o.nr + '</b>' : '·') + '</td></tr>';
   }).join('');
   var tP = _wlP(R);
-  return _wlCard('wlCmp', 'leaderboard', 'Branch comparison · teaching allocation only, no verdict',
-    'Factual columns only: what the sheet records, with no verdict column. The median is the middle teacher at ' +
-    'that branch, not a target anyone has set. Sorted by median purely so the table reads in order — <b>this is ' +
-    'not a ranking of branches</b>, and it says nothing about responsibilities, which are the section below.',
-    '<div class="wl-scroll"><table class="wl-t"><thead><tr><th>Branch</th><th class="n">Teachers</th>' +
-    '<th class="n">Periods</th><th class="n">Median</th><th class="n">Mean</th><th class="n">Range</th>' +
-    '<th class="n">Median sections</th><th class="n">Periods not recorded</th></tr></thead><tbody>' + body +
-    '</tbody><tfoot><tr><td>All branches</td><td class="n">' + _wlN(R.length) + '</td><td class="n">' +
-    _wlN(_wlSum(tP)) + '</td><td class="n">' + _wlF2(_wlMed(tP), 0) + '</td><td class="n">' +
+  return _wlCard('wlCmp', 'leaderboard',
+    'Teaching periods branch by branch · click any figure for the teachers behind it',
+    'Factual columns only: what the sheet records, with no verdict column. Ordered by total periods purely so the ' +
+    'table reads in order — <b>this is not a ranking of branches</b>. Subjects counts the distinct subject names ' +
+    'recorded at that branch, not subjects per teacher. The median is the middle teacher at that branch, not a ' +
+    'target anyone has set, and none of this says anything about responsibilities.',
+    '<div class="wl-scroll"><table class="wl-t"><thead><tr><th>Branch</th><th class="n">Periods</th>' +
+    '<th class="n">Teachers</th><th class="n">Subjects</th><th class="n">Median</th><th class="n">Mean</th>' +
+    '<th class="n">Range</th><th class="n">Median sections</th>' +
+    '<th class="n">Periods not recorded</th></tr></thead><tbody>' + body +
+    '</tbody><tfoot><tr><td>All branches</td><td class="n">' + _wlN(_wlSum(tP)) + '</td><td class="n">' +
+    _wlN(R.length) + '</td><td class="n">' + _wlN(_wlSubs(R).length) + '</td><td class="n">' +
+    _wlF2(_wlMed(tP), 0) + '</td><td class="n">' +
     _wlF2(_wlMean(tP), 1) + '</td><td class="n">' + _wlF2(tP[0], 0) + '–' + _wlF2(tP[tP.length - 1], 0) +
     '</td><td class="n">—</td><td class="n">' + R.filter(function (r) { return r.p === null; }).length +
     '</td></tr></tfoot></table></div>');
@@ -54010,9 +54036,9 @@ function wlMostSec(b) {
   var R = rs.filter(function (r) { return r.ns === mx; });
   _wlOpen('🧩 ' + b + ' · most sections (' + mx + ')', _wlN(R.length) +
     (R.length === 1 ? ' teacher' : ' teachers'), R);
-}
+}   
 
-</script>
+</script>  
 
 
 </body>
