@@ -90,6 +90,28 @@
   place-items:center;color:var(--wl-brand)}
 #pane-wl .wl-ch .ttl .ic .msym{font-size:19px}
 #pane-wl .wl-ch h4{font-family:'Manrope';font-weight:700;font-size:15px;letter-spacing:-.2px;color:var(--wl-ink);margin:0}
+/* ── VISUALS WITHOUT THE PROSE (17 Dec 2026) ───────────────────────────
+   Every card carried a paragraph under its title explaining what the figure
+   means and what it does not. On a tab of thirteen cards that is a wall of
+   small text nobody reads at a glance, and Prashant asked for the pictures
+   without it. The words stay in the source and are switched off in ONE place
+   rather than cut out of thirteen template literals, so turning them back on
+   is a single line. What survives is anything that changes how a number is
+   READ: the empty states, and the data-quality record at the foot. */
+#pane-wl .wl-csub{display:none!important}
+#pane-wl .wl-csub-keep{display:block!important;font-size:12px;color:var(--wl-ink-3);
+  margin:-2px 0 14px 43px;font-weight:500;line-height:1.55;max-width:96ch}
+#pane-wl details.wl-fold{border:1px solid var(--wl-card-brd);border-radius:14px;background:var(--wl-card);
+  box-shadow:var(--wl-shadow);padding:0;overflow:hidden}
+#pane-wl details.wl-fold>summary{padding:14px 18px;cursor:pointer;font-family:'Manrope';font-weight:700;
+  font-size:13.5px;color:var(--wl-ink);list-style:none;display:flex;align-items:center;gap:9px}
+#pane-wl details.wl-fold>summary::-webkit-details-marker{display:none}
+#pane-wl details.wl-fold>summary::before{content:"";width:0;height:0;border-left:6px solid var(--wl-ink-3);
+  border-top:5px solid transparent;border-bottom:5px solid transparent;transition:transform .17s;flex:none}
+#pane-wl details.wl-fold[open]>summary::before{transform:rotate(90deg);border-left-color:var(--wl-brand)}
+#pane-wl details.wl-fold .wl-foldbd{padding:0 18px 16px}
+#pane-wl .wl-legend .li{cursor:pointer;border-radius:7px;padding:2px 6px;margin:-2px -6px;transition:background .15s}
+#pane-wl .wl-legend .li:hover{background:var(--wl-grad-soft)}
 #pane-wl .wl-csub{font-size:12px;color:var(--wl-ink-3);margin:-2px 0 14px 43px;font-weight:500;line-height:1.55;max-width:96ch}
 #pane-wl .viewhint{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;letter-spacing:.3px;
   text-transform:uppercase;color:var(--wl-brand);background:var(--wl-grad-soft);border:1px solid var(--wl-chip-brd);
@@ -53196,6 +53218,28 @@ function _wlEsc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
 }
+/* ══ WHY onclick ARGUMENTS GO THROUGH THIS AND NOT JSON.stringify ══════════
+   _wlQ('Boduppal') is "Boduppal" WITH DOUBLE QUOTES, and every
+   handler here is written into a double-quoted HTML attribute:
+
+       onclick="wlBand(' + _wlQ(b) + ', ...)"
+       renders  onclick="wlBand("Boduppal",            ← the attribute ENDS
+                                                         at that second quote
+
+   so the browser kept `onclick="wlBand("` and threw the rest away as stray
+   attributes. Every table cell on this tab looked clickable and did nothing.
+   It was invisible to testing that called the drill-downs directly rather
+   than clicking the cells, which is how it survived two rebuilds.
+
+   This writes a SINGLE-quoted JS literal and escapes the few characters that
+   would break either layer: a backslash or apostrophe for JavaScript, and
+   &, " and < for the attribute. Department and teacher names are free text
+   from the sheet, so apostrophes do turn up. */
+function _wlQ(v) {
+  return "'" + String(v == null ? '' : v)
+    .replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+    .replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;') + "'";
+}
 function _wlN(n) { return (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('en-IN'); }
 function _wlF2(n, d) { return (n == null || isNaN(n)) ? '—' : Number(n).toFixed(d == null ? 1 : d); }
 function _wlPct(n, t) { return t ? Math.round(100 * n / t) + '%' : '0%'; }
@@ -53345,7 +53389,7 @@ function _wlFilters(ALL, R) {
   };
   var sel = function (id, lab, vals, cur, labf) {
     return '<div class="wl-field"><label>' + lab + '</label><select onchange="wlSetF(' +
-      JSON.stringify(id) + ',this.value)">' +
+      _wlQ(id) + ',this.value)">' +
       '<option value="">All</option>' + vals.map(function (v) {
         return '<option value="' + _wlEsc(v) + '"' + (cur === v ? ' selected' : '') + '>' +
           _wlEsc(labf ? labf(v) : v) + '</option>'; }).join('') + '</select></div>';
@@ -53431,15 +53475,18 @@ function _wlDoc(R, BR) {
     var n = rs.filter(c.f).length, pc = rs.length ? 100 * n / rs.length : 0;
     var col = pc >= 95 ? 'var(--wl-ok)' : pc >= 50 ? 'var(--wl-warn)' : 'var(--wl-hot)';
     var bg  = pc >= 95 ? 'rgba(22,163,74,.12)' : pc >= 50 ? 'rgba(245,158,11,.14)' : 'rgba(239,68,68,.14)';
-    return '<td class="n wl-hit" style="background:' + bg + '" onclick="wlBlank(' +
-      JSON.stringify(b || '') + ',' + JSON.stringify(c.k) + ')" title="' + (rs.length - n) +
-      ' blank">' + '<b style="color:' + col + '">' + Math.round(pc) + '%</b></td>';
+    /* A cell with nothing blank has no records to open. Left clickable it
+       looks live and does nothing, which reads as a broken dashboard. */
+    var miss = rs.length - n;
+    return '<td class="n' + (miss ? ' wl-hit' : '') + '" style="background:' + bg + '"' +
+      (miss ? ' onclick="wlBlank(' + _wlQ(b || '') + ',' + _wlQ(c.k) + ')"' : '') +
+      ' title="' + miss + ' blank">' + '<b style="color:' + col + '">' + Math.round(pc) + '%</b></td>';
   };
   var body = cols.map(function (c) {
-    return '<tr><td class="name">' + c.lab + '</td>' +
+    return '<tr><td class="name wl-hit" onclick="wlBlank(\'\',' + _wlQ(c.k) + ')">' + c.lab + '</td>' +
       BR.map(function (b) { return cell(b, c); }).join('') + cell(null, c) + '</tr>';
   }).join('');
-  return _wlCard('wlDoc', 'fact_check', 'How completely each branch filled the workbook',
+  return _wlCard('wlDoc', 'fact_check', 'Workbook completeness \u00b7 which columns each branch filled in',
     'The share of teachers at each branch with that column filled in. <b>A blank column is not a finding about a ' +
     'teacher — it is a gap in the data</b>, and everything in Dimension 2 below is limited by it. Red cells are ' +
     'where a branch has not recorded the information, so its teachers appear to have fewer responsibilities than ' +
@@ -53451,14 +53498,14 @@ function _wlDoc(R, BR) {
 
 /* ── 2. Dimension 1 cards ────────────────────────────────────────────────── */
 function _wlCardBands() {
-  return _wlCard('wlBand', 'donut_large', 'Teaching period distribution',
+  return _wlCard('wlBand', 'donut_large', 'Teaching periods \u00b7 teachers in each band, whole group',
     'Every teacher placed in a band by the periods the sheet records. The bands are numeric ranges and nothing ' +
     'more — none of them says a teacher is under-used or overloaded, because the period count on its own cannot ' +
     'say that.',
     '<div class="wl-box h-260"><canvas id="wlBandC"></canvas></div><div class="wl-legend" id="wlBandL"></div>');
 }
 function _wlCardCombo() {
-  return _wlCard('wlCombo', 'bar_chart', 'Teachers and periods by branch',
+  return _wlCard('wlCombo', 'bar_chart', 'Teacher count and median periods \u00b7 by branch',
     'Bars are headcount, the line is the median periods a teacher is allocated at that branch. Shown together ' +
     'because neither number means much alone.',
     '<div class="wl-box h-260"><canvas id="wlComboC"></canvas></div>');
@@ -53478,7 +53525,8 @@ function _wlDrawBands(R) {
         var t = x.dataset.data.reduce(function (a, b) { return a + b; }, 0);
         return ' ' + x.label + ': ' + x.raw + ' teachers (' + (t ? Math.round(100 * x.raw / t) : 0) + '%)'; }) } }
   });
-  _wlLegend('wlBandL', all.map(function (b, i) { return { t: b.lab + ' · ' + data[i], c: b.c }; }));
+  _wlLegend('wlBandL', all.map(function (b, i) {
+    return { t: b.lab + ' · ' + data[i], c: b.c, go: 'wlBandAll(' + _wlQ(b.k) + ')' }; }));
 }
 function _wlDrawCombo(R, BR) {
   var c = document.getElementById('wlComboC'); if (!c || typeof Chart === 'undefined') return;
@@ -53517,15 +53565,18 @@ function _wlPeriodTable(R, BR) {
     }).join('');
     var cells = all.map(function (bd) {
       var n = rs.filter(function (r) { return wlBandOf(r.p).k === bd.k; }).length;
-      return '<td class="n wl-hit" onclick="wlBand(' + JSON.stringify(b) + ',' + JSON.stringify(bd.k) + ')">' +
+      return '<td class="n' + (n ? ' wl-hit' : '') + '"' +
+        (n ? ' onclick="wlBand(' + _wlQ(b) + ',' + _wlQ(bd.k) + ')"' : '') + '>' +
         (n ? '<b style="color:' + bd.c + '">' + n + '</b> <span style="color:var(--wl-ink-3);font-size:11px">' +
           _wlPct(n, rs.length) + '</span>' : '<span style="color:var(--wl-ink-3)">·</span>') + '</td>';
     }).join('');
-    return '<tr><td class="name"><span class="tag camp"><span class="msym">apartment</span>' + _wlEsc(b) +
-      '</span></td><td style="min-width:200px"><div style="display:flex;height:22px;border-radius:7px;' +
-      'overflow:hidden;border:1px solid var(--wl-line)">' + segs + '</div></td>' + cells + '</tr>';
+    return '<tr><td class="name wl-hit" onclick="wlBranch(' + _wlQ(b) + ')">' +
+      '<span class="tag camp"><span class="msym">apartment</span>' + _wlEsc(b) + '</span></td>' +
+      '<td class="wl-hit" style="min-width:200px" onclick="wlBranch(' + _wlQ(b) + ')">' +
+      '<div style="display:flex;height:22px;border-radius:7px;overflow:hidden;' +
+      'border:1px solid var(--wl-line)">' + segs + '</div></td>' + cells + '</tr>';
   }).join('');
-  return _wlCard('wlPer', 'equalizer', 'Teaching periods, branch by branch',
+  return _wlCard('wlPer', 'equalizer', 'Teaching period bands \u00b7 branch by branch',
     'The same bands, per branch. Hatched is "not recorded". Branches record periods on their own timetable ' +
     'conventions, so a difference between columns may be a difference in how the week is counted rather than in ' +
     'how much anyone teaches — which is why no verdict is attached to any band.',
@@ -53541,16 +53592,26 @@ function _wlCompare(R, BR) {
              sec: _wlMed(rs.map(function (r) { return r.ns; }).filter(function (x) { return x; }).sort(function (a, c) { return a - c; })) };
   }).sort(function (a, b) { return (b.med || 0) - (a.med || 0); });
   var body = rows.map(function (o) {
-    return '<tr class="clk" onclick="wlBranch(' + JSON.stringify(o.b) + ')">' +
-      '<td class="name"><span class="tag camp"><span class="msym">apartment</span>' + _wlEsc(o.b) + '</span></td>' +
-      '<td class="n">' + _wlN(o.n) + '</td><td class="n">' + _wlN(o.tot) + '</td>' +
-      '<td class="n"><b>' + _wlF2(o.med, 0) + '</b></td><td class="n">' + _wlF2(o.mean, 1) + '</td>' +
-      '<td class="n">' + _wlF2(o.min, 0) + '–' + _wlF2(o.max, 0) + '</td>' +
-      '<td class="n">' + (o.sec === null ? '—' : _wlF2(o.sec, 0)) + '</td>' +
-      '<td class="n">' + (o.nr ? '<b style="color:var(--wl-hot)">' + o.nr + '</b>' : '·') + '</td></tr>';
+    /* Every cell opens the records behind it. The aggregates (periods,
+       median, mean, range, median sections) all open the same branch list,
+       because that IS the set they are worked out from; the two counts open
+       narrower sets of their own. */
+    var go = 'wlBranch(' + _wlQ(o.b) + ')';
+    return '<tr>' +
+      '<td class="name wl-hit" onclick="' + go + '"><span class="tag camp"><span class="msym">apartment</span>' +
+        _wlEsc(o.b) + '</span></td>' +
+      '<td class="n wl-hit" onclick="' + go + '">' + _wlN(o.n) + '</td>' +
+      '<td class="n wl-hit" onclick="' + go + '">' + _wlN(o.tot) + '</td>' +
+      '<td class="n wl-hit" onclick="' + go + '"><b>' + _wlF2(o.med, 0) + '</b></td>' +
+      '<td class="n wl-hit" onclick="' + go + '">' + _wlF2(o.mean, 1) + '</td>' +
+      '<td class="n wl-hit" onclick="' + go + '">' + _wlF2(o.min, 0) + '–' + _wlF2(o.max, 0) + '</td>' +
+      '<td class="n wl-hit" onclick="' + go + '">' + (o.sec === null ? '—' : _wlF2(o.sec, 0)) + '</td>' +
+      '<td class="n' + (o.nr ? ' wl-hit' : '') + '"' +
+        (o.nr ? ' onclick="wlBand(' + _wlQ(o.b) + ',\'b0\')"' : '') + '>' +
+        (o.nr ? '<b style="color:var(--wl-hot)">' + o.nr + '</b>' : '·') + '</td></tr>';
   }).join('');
   var tP = _wlP(R);
-  return _wlCard('wlCmp', 'leaderboard', 'Branch against branch · teaching allocation only',
+  return _wlCard('wlCmp', 'leaderboard', 'Branch comparison · teaching allocation only, no verdict',
     'Factual columns only: what the sheet records, with no verdict column. The median is the middle teacher at ' +
     'that branch, not a target anyone has set. Sorted by median purely so the table reads in order — <b>this is ' +
     'not a ranking of branches</b>, and it says nothing about responsibilities, which are the section below.',
@@ -53571,15 +53632,16 @@ function _wlProfTable(R, BR) {
     var cells = BR.map(function (b) {
       var rs = R.filter(function (r) { return r.b === b; });
       var n = rs.filter(function (r) { return r.pf === p.k; }).length;
-      return '<td class="n wl-hit" onclick="wlProf(' + JSON.stringify(b) + ',' + JSON.stringify(p.k) + ')">' +
+      return '<td class="n' + (n ? ' wl-hit' : '') + '"' +
+        (n ? ' onclick="wlProf(' + _wlQ(b) + ',' + _wlQ(p.k) + ')"' : '') + '>' +
         (n ? '<b>' + n + '</b> <span style="color:var(--wl-ink-3);font-size:11px">' + _wlPct(n, rs.length) + '</span>'
            : '<span style="color:var(--wl-ink-3)">·</span>') + '</td>';
     }).join('');
-    return '<tr><td class="name"><span class="wl-dot" style="background:' + p.c + '"></span>' +
-      _wlEsc(p.k) + '</td>' + cells + '<td class="n wl-hit" onclick="wlProf(\'\',' + JSON.stringify(p.k) +
-      ')"><b>' + tot + '</b></td></tr>';
+    return '<tr><td class="name wl-hit" onclick="wlProf(\'\',' + _wlQ(p.k) + ')">' +
+      '<span class="wl-dot" style="background:' + p.c + '"></span>' + _wlEsc(p.k) + '</td>' + cells +
+      '<td class="n wl-hit" onclick="wlProf(\'\',' + _wlQ(p.k) + ')"><b>' + tot + '</b></td></tr>';
   }).join('');
-  return _wlCard('wlProf', 'category', 'Teacher workload profiles',
+  return _wlCard('wlProf', 'category', 'Workload profiles \u00b7 teachers in each, branch by branch',
     'Each teacher falls in exactly one profile, built from their teaching allocation together with the ' +
     'responsibilities the workbook records. <b>"Responsibilities Not Fully Documented" is a statement about the ' +
     'data, not about the teacher</b> — their Other Works and Additional Information columns are empty, so nothing ' +
@@ -53589,7 +53651,7 @@ function _wlProfTable(R, BR) {
     '<th class="n">All</th></tr></thead><tbody>' + body + '</tbody></table></div>');
 }
 function _wlCardProf() {
-  return _wlCard('wlPf', 'pie_chart', 'Profiles across the group',
+  return _wlCard('wlPf', 'pie_chart', 'Workload profiles \u00b7 share of the whole group',
     'The same six profiles as a whole. The grey slice is the part of the staff whose responsibilities the ' +
     'workbook does not record.',
     '<div class="wl-box h-300"><canvas id="wlProfC"></canvas></div><div class="wl-legend" id="wlProfL"></div>');
@@ -53608,7 +53670,8 @@ function _wlDrawProf(R) {
         var t = x.dataset.data.reduce(function (a, b) { return a + b; }, 0);
         return ' ' + x.raw + ' teachers (' + (t ? Math.round(100 * x.raw / t) : 0) + '%)'; }) } }
   });
-  _wlLegend('wlProfL', WL_PROFILES.map(function (p, i) { return { t: p.k + ' · ' + data[i], c: p.c }; }));
+  _wlLegend('wlProfL', WL_PROFILES.map(function (p, i) {
+    return { t: p.k + ' · ' + data[i], c: p.c, go: 'wlProf(\'\',' + _wlQ(p.k) + ')' }; }));
 }
 function _wlCatTable(R, BR) {
   var cats = wlCatList();
@@ -53616,23 +53679,25 @@ function _wlCatTable(R, BR) {
     var tot = R.filter(function (r) { return (r.ct || []).indexOf(c.k) !== -1; }).length;
     var cells = BR.map(function (b) {
       var n = R.filter(function (r) { return r.b === b && (r.ct || []).indexOf(c.k) !== -1; }).length;
-      return '<td class="n wl-hit" onclick="wlCat(' + JSON.stringify(b) + ',' + JSON.stringify(c.k) + ')">' +
+      return '<td class="n' + (n ? ' wl-hit' : '') + '"' +
+        (n ? ' onclick="wlCat(' + _wlQ(b) + ',' + _wlQ(c.k) + ')"' : '') + '>' +
         (n ? '<b style="color:' + (WL_CAT_C[c.k] || 'var(--wl-ink)') + '">' + n + '</b>'
            : '<span style="color:var(--wl-ink-3)">·</span>') + '</td>';
     }).join('');
-    return '<tr><td class="name"><span class="msym" style="color:' + (WL_CAT_C[c.k] || '') +
+    return '<tr><td class="name wl-hit" onclick="wlCat(\'\',' + _wlQ(c.k) + ')">' +
+      '<span class="msym" style="color:' + (WL_CAT_C[c.k] || '') +
       ';margin-right:7px">' + (WL_CAT_IC[c.k] || 'label') + '</span>' + _wlEsc(c.lab) + '</td>' + cells +
-      '<td class="n wl-hit" onclick="wlCat(\'\',' + JSON.stringify(c.k) + ')"><b>' + tot + '</b></td></tr>';
+      '<td class="n wl-hit" onclick="wlCat(\'\',' + _wlQ(c.k) + ')"><b>' + tot + '</b></td></tr>';
   }).join('');
   var none = R.filter(function (r) { return !(r.ct || []).length; }).length;
   body += '<tr><td class="name"><span class="msym" style="color:var(--wl-ink-3);margin-right:7px">help</span>' +
     '<i>Not Documented</i></td>' + BR.map(function (b) {
       var rs = R.filter(function (r) { return r.b === b; });
       var n = rs.filter(function (r) { return !(r.ct || []).length; }).length;
-      return '<td class="n wl-hit" onclick="wlCat(' + JSON.stringify(b) + ',\'none\')"><b style="color:var(--wl-ink-3)">' +
+      return '<td class="n wl-hit" onclick="wlCat(' + _wlQ(b) + ',\'none\')"><b style="color:var(--wl-ink-3)">' +
         n + '</b> <span style="color:var(--wl-ink-3);font-size:11px">' + _wlPct(n, rs.length) + '</span></td>';
     }).join('') + '<td class="n wl-hit" onclick="wlCat(\'\',\'none\')"><b style="color:var(--wl-ink-3)">' + none + '</b></td></tr>';
-  return _wlCard('wlCat', 'checklist', 'Additional responsibility categories',
+  return _wlCard('wlCat', 'checklist', 'Additional responsibilities \u00b7 teachers in each category, by branch',
     'A teacher appears under every category their record mentions, so the column does not add to the headcount. ' +
     'Matched against Other Works, Additional Information, Designation and Role together, because the branches put ' +
     'the same fact in different columns. The word "Teaching" is ignored — teaching is the job, not an extra duty.',
@@ -53647,17 +53712,23 @@ function _wlMulti(R, BR) {
     var gr  = rs.filter(function (r) { return r.ng >= 2; }).length;
     var six = rs.filter(function (r) { return r.ns >= 6; }).length;
     var cell = function (n, fn) {
-      return '<td class="n wl-hit" onclick="' + fn + '">' + (n ? '<b>' + n + '</b> <span style="color:var(--wl-ink-3);font-size:11px">' +
-        _wlPct(n, rs.length) + '</span>' : '<span style="color:var(--wl-ink-3)">·</span>') + '</td>'; };
+      return '<td class="n' + (n ? ' wl-hit' : '') + '"' + (n ? ' onclick="' + fn + '"' : '') + '>' +
+        (n ? '<b>' + n + '</b> <span style="color:var(--wl-ink-3);font-size:11px">' + _wlPct(n, rs.length) +
+          '</span>' : '<span style="color:var(--wl-ink-3)">·</span>') + '</td>'; };
     var secs = rs.map(function (r) { return r.ns; }).filter(function (x) { return x; }).sort(function (a, c) { return a - c; });
-    return '<tr><td class="name"><span class="tag camp"><span class="msym">apartment</span>' + _wlEsc(b) + '</span></td>' +
-      cell(sub, "wlMultiB(" + JSON.stringify(b) + ",'sub')") +
-      cell(gr,  "wlMultiB(" + JSON.stringify(b) + ",'grade')") +
-      cell(six, "wlMultiB(" + JSON.stringify(b) + ",'sec')") +
-      '<td class="n">' + (secs.length ? _wlF2(_wlMed(secs), 0) : '—') + '</td>' +
-      '<td class="n">' + (secs.length ? secs[secs.length - 1] : '—') + '</td></tr>';
+    var go = 'wlBranch(' + _wlQ(b) + ')';
+    return '<tr><td class="name wl-hit" onclick="' + go + '">' +
+      '<span class="tag camp"><span class="msym">apartment</span>' + _wlEsc(b) + '</span></td>' +
+      cell(sub, "wlMultiB(" + _wlQ(b) + ",'sub')") +
+      cell(gr,  "wlMultiB(" + _wlQ(b) + ",'grade')") +
+      cell(six, "wlMultiB(" + _wlQ(b) + ",'sec')") +
+      '<td class="n wl-hit" onclick="' + go + '">' + (secs.length ? _wlF2(_wlMed(secs), 0) : '—') + '</td>' +
+      /* Gowdavalli records no sections at all, so there is no "most" to open */
+      '<td class="n' + (secs.length ? ' wl-hit' : '') + '"' +
+        (secs.length ? ' onclick="wlMostSec(' + _wlQ(b) + ')"' : '') + '>' +
+        (secs.length ? secs[secs.length - 1] : '—') + '</td></tr>';
   }).join('');
-  return _wlCard('wlMul', 'layers', 'Multi-section and multi-subject teaching',
+  return _wlCard('wlMul', 'layers', 'Teaching complexity \u00b7 subjects, grades and sections per teacher',
     'Teaching complexity the period count cannot show: the same 26 periods across two subjects and five grades is ' +
     'not the same week as 26 periods of one subject to one grade. Taken from Subjects Taught, Class and Sections, ' +
     'which the branches do fill in. Branches record sections differently — Gowdavalli names one per teacher — so ' +
@@ -53678,13 +53749,15 @@ function _wlMatrix(R, BR) {
       var pc = 100 * n / R.length;
       var bg = pc >= 12 ? 'rgba(37,99,235,.22)' : pc >= 6 ? 'rgba(37,99,235,.14)' :
                pc >= 2 ? 'rgba(37,99,235,.07)' : 'transparent';
-      return '<td class="heat" style="background:' + bg + '" onclick="wlCell(' + JSON.stringify(p.k) + ',' +
-        JSON.stringify(bd.k) + ')">' + n + '</td>';
+      return '<td class="heat" style="background:' + bg + '" onclick="wlCell(' + _wlQ(p.k) + ',' +
+        _wlQ(bd.k) + ')">' + n + '</td>';
     }).join('');
-    return '<tr><td class="name"><span class="wl-dot" style="background:' + p.c + '"></span>' + _wlEsc(p.k) +
-      '</td>' + cells + '<td class="n"><b>' + R.filter(function (r) { return r.pf === p.k; }).length + '</b></td></tr>';
+    return '<tr><td class="name wl-hit" onclick="wlProf(\'\',' + _wlQ(p.k) + ')">' +
+      '<span class="wl-dot" style="background:' + p.c + '"></span>' + _wlEsc(p.k) + '</td>' + cells +
+      '<td class="n wl-hit" onclick="wlProf(\'\',' + _wlQ(p.k) + ')"><b>' +
+      R.filter(function (r) { return r.pf === p.k; }).length + '</b></td></tr>';
   }).join('');
-  return _wlCard('wlMx', 'grid_view', 'Teaching allocation against responsibilities',
+  return _wlCard('wlMx', 'grid_view', 'Periods against workload profile \u00b7 the two dimensions crossed',
     'Periods across the top, workload profile down the side. This is the view the tab exists for: a teacher low ' +
     'on the period scale but high on responsibilities is not spare capacity, and a teacher high on periods with ' +
     'nothing recorded beside them may simply have an empty Other Works column. Read a cell as a question to ask, ' +
@@ -53711,13 +53784,14 @@ function _wlDeptCard(R, BR) {
       var bg = g >= 6 ? 'rgba(124,58,237,.20)' : g >= 3 ? 'rgba(79,70,229,.14)' :
                g <= -6 ? 'rgba(56,189,248,.20)' : g <= -3 ? 'rgba(56,189,248,.11)' : 'transparent';
       return '<td class="heat" style="background:' + bg + '" title="' + rs.length + ' teachers" ' +
-        'onclick="wlDept(' + JSON.stringify(b) + ',' + JSON.stringify(d) + ')">' + _wlF2(m, 0) + '</td>';
+        'onclick="wlDept(' + _wlQ(b) + ',' + _wlQ(d) + ')">' + _wlF2(m, 0) + '</td>';
     }).join('');
-    return '<tr><td class="name">' + _wlEsc(d) + ' <span style="color:var(--wl-ink-3);font-weight:500;font-size:11px">' +
-      deps[d] + '</span></td>' + cells + '<td class="n"><b>' +
+    return '<tr><td class="name wl-hit" onclick="wlDeptAll(' + _wlQ(d) + ')">' + _wlEsc(d) +
+      ' <span style="color:var(--wl-ink-3);font-weight:500;font-size:11px">' + deps[d] + '</span></td>' + cells +
+      '<td class="n wl-hit" onclick="wlDeptAll(' + _wlQ(d) + ')"><b>' +
       _wlF2(_wlMed(_wlP(R.filter(function (r) { return r.d === d; }))), 0) + '</b></td></tr>';
   }).join('');
-  return _wlCard('wlDep', 'library_books', 'Median periods by department',
+  return _wlCard('wlDep', 'library_books', 'Median teaching periods \u00b7 by department and branch',
     'Context for Dimension 1 only. Darker is further from the group median of ' + _wlF2(gmed, 0) +
     ' in either direction — purple above, blue below. Neither shade is a verdict: a low median usually means the ' +
     'department teaches fewer sections, not that its teachers do less. Department names are folded for comparison ' +
@@ -53742,7 +53816,7 @@ function _wlRegister(R) {
   var body = slice.map(function (r) {
     var bd = wlBandOf(r.p), pf = wlProfOf(r.pf);
     var cats = (r.ct || []);
-    return '<tr class="clk" onclick="wlOne(' + JSON.stringify(r.b) + ',' + JSON.stringify(r.n) + ')">' +
+    return '<tr class="clk" onclick="wlOne(' + _wlQ(r.b) + ',' + _wlQ(r.n) + ')">' +
       '<td class="name">' + _wlEsc(r.n) + '</td>' +
       '<td><span class="tag camp"><span class="msym">apartment</span>' + _wlEsc(r.b) + '</span></td>' +
       '<td>' + (_wlTxt(r.dg) ? _wlEsc(r.dg) : '<i style="color:var(--wl-ink-3)">Not recorded</i>') + '</td>' +
@@ -53769,7 +53843,7 @@ function _wlRegister(R) {
         : '<button class="' + (n === _wlPage ? 'on' : '') + '" onclick="wlPage(' + n + ')">' + n + '</button>'; }).join('') +
       '<button ' + (_wlPage === pages ? 'disabled' : '') + ' onclick="wlPage(' + (_wlPage + 1) + ')">›</button></div>';
   }
-  return _wlCard('wlReg', 'table_rows', 'Teacher register',
+  return _wlCard('wlReg', 'table_rows', 'Teacher register \u00b7 click any row for the full record',
     'Every teacher in the current filter. The last column is <b>subjects / grades / sections</b>. The coloured ' +
     'chips are the responsibility categories their record mentions — hover one for its name. <b>Click any row to ' +
     'open that teacher\'s full record</b>, every column the workbook holds, including Other Works and Additional ' +
@@ -53805,12 +53879,17 @@ function _wlNotes(ALL, R) {
     'not a conclusion about the teacher.');
   n.push('Nothing on this tab is scored, weighted or ranked, and no teacher or branch is labelled under-used or ' +
     'overloaded. Every classification is an indicator for management review.');
+  /* Folded shut. It is the data-quality record rather than a visual, and
+     Prashant asked for the tab without the prose — but it is the thing that
+     says what the figures above cannot support, so it stays one click away
+     rather than being deleted. */
   return '<div class="wl-sh"><span class="bar"></span><h3>What this data can and cannot tell you</h3>' +
-    '<span>· read before quoting any figure</span></div><div class="wl-card">' +
-    '<ul class="wl-note" style="margin:0;padding-left:20px">' +
+    '<span>· read before quoting any figure</span></div>' +
+    '<details class="wl-fold"><summary>' + n.length + ' things to know about this data</summary>' +
+    '<div class="wl-foldbd"><ul class="wl-note" style="margin:0;padding-left:20px">' +
     n.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
     ((_WL && _WL.asOf) ? '<div class="wl-stamp">Read from the Consolidated tab at ' + _wlEsc(_WL.asOf) +
-      ' · ' + _wlN(R.length) + ' teachers in view.</div>' : '') + '</div>';
+      ' · ' + _wlN(R.length) + ' teachers in view.</div>' : '') + '</div></details>';
 }
 
 /* ── chart plumbing ──────────────────────────────────────────────────────── */
@@ -53834,10 +53913,14 @@ function _wlGrad(id, c1, c2) {
   var g = ctx.createLinearGradient(0, 0, 0, ctx.canvas.height);
   g.addColorStop(0, c1); g.addColorStop(1, c2); return g;
 }
+/* A legend entry carries a count, so it has to open the same records its
+   slice does. Without this the only clickable copy of the figure was the
+   slice itself, which is a small target and not obviously clickable. */
 function _wlLegend(id, items) {
   var el = document.getElementById(id); if (!el) return;
   el.innerHTML = items.map(function (i) {
-    return '<span class="li"><span class="sw" style="background:' + i.c + '"></span>' + _wlEsc(i.t) + '</span>'; }).join('');
+    return '<span class="li"' + (i.go ? ' onclick="' + i.go + '" title="Click for these teachers"' : '') +
+      '><span class="sw" style="background:' + i.c + '"></span>' + _wlEsc(i.t) + '</span>'; }).join('');
 }
 
 /* ── drill-downs · every one opens the full record ───────────────────────── */
@@ -53913,6 +53996,20 @@ function wlDept(b, d) {
 function wlOne(b, n) {
   var R = _wlRows().filter(function (r) { return r.b === b && r.n === n; });
   _wlOpen('🧑‍🏫 ' + n, b + ' · full record', R);
+}
+/* two drill-downs the new clickable cells need */
+function wlDeptAll(d) {
+  var R = _wlSort(_wlRows().filter(function (r) { return r.d === d; }));
+  _wlOpen('📚 ' + d + ' · every branch', _wlN(R.length) + ' teachers · median ' +
+    _wlF2(_wlMed(_wlP(R)), 0) + ' periods', R);
+}
+function wlMostSec(b) {
+  var rs = _wlRows().filter(function (r) { return r.b === b && r.ns; });
+  if (!rs.length) return;
+  var mx = Math.max.apply(null, rs.map(function (r) { return r.ns; }));
+  var R = rs.filter(function (r) { return r.ns === mx; });
+  _wlOpen('🧩 ' + b + ' · most sections (' + mx + ')', _wlN(R.length) +
+    (R.length === 1 ? ' teacher' : ' teachers'), R);
 }
 
 </script>
