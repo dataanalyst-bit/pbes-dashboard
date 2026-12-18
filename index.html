@@ -8554,7 +8554,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
         <button class="ex-sw" id="exsw-cmp" role="tab" aria-selected="false"
                 onclick="exSetSitting('cmp')">PT-1 &rarr; Half Yearly</button>
         <button class="ex-sw" id="exsw-cmp3" role="tab" aria-selected="false"
-                onclick="exSetSitting('cmp3')">PT-1 &rarr; PT-3</button>
+                onclick="exSetSitting('cmp3')">PT-1 &rarr; Half Yearly &rarr; PT-3</button>
       </div>
       <span id="exm-status" class="exm-status"></span>
     </div>
@@ -21678,11 +21678,11 @@ function _pt1HideLoader(hide){
    start-up, and re-running it over a live document would leave the old ones
    behind. A remount costs a second and cannot half-apply. */
 var EX_SITTINGS = {
-  pt1: { key: 'students',    label: 'PT-1 / IA-1',
+  pt1: { key: 'students',    label: 'PT-1 / IA-1', month: 'August',
          eyebrow: 'PT-1 &amp; IA-1', footer: 'PT-1 (CBSE) and IA-1 (CAIE)',
          title: 'PT-1 / IA-1 Academic Review 2026–27',
          headline: 'Where we are against our stage-wise targets — and what we do next' },
-  hy:  { key: 'students_hy', label: 'Half Yearly / Mid Term',
+  hy:  { key: 'students_hy', label: 'Half Yearly / Mid Term', month: 'October',
          eyebrow: 'Half Yearly &amp; Mid Term', footer: 'Half Yearly (CBSE) and Mid Term (CAIE)',
          title: 'Half Yearly / Mid Term Result 2026–27',
          headline: 'Where we stand at the half year — and what we do next' },
@@ -21696,7 +21696,7 @@ var EX_SITTINGS = {
          headline: 'The term mark that goes on the report card — and what we do next' },
   /* The third periodic test, added 14 December 2026. Read exactly like PT-1:
      one tab holding both boards, CBSE's PT-3 and CAIE's IA-3. */
-  pt3: { key: 'students_pt3', label: 'PT-3 / IA-3',
+  pt3: { key: 'students_pt3', label: 'PT-3 / IA-3', month: 'December',
          eyebrow: 'PT-3 &amp; IA-3', footer: 'PT-3 (CBSE) and IA-3 (CAIE)',
          title: 'PT-3 / IA-3 Academic Review 2026–27',
          headline: 'Where we are against our stage-wise targets — and what we do next' }
@@ -21709,8 +21709,42 @@ var EX_SITTINGS = {
    hundred lines. _exCmpB() is the label every table prints for that side. */
 var EX_COMPARES = {
   cmp:  { b: 'hy',  lab: 'Half Yearly / Mid Term', short: 'Half Yearly', low: 'half-yearly' },
-  cmp3: { b: 'pt3', lab: 'PT-3 / IA-3',            short: 'PT-3',        low: 'PT-3' }
+  /* Asked for 18 December 2026. This is no longer PT-1 against PT-3: it is the
+     whole term read end to end, PT-1 in August, the Half Yearly / Mid Term in
+     October and PT-3 in December, because the question management asks of the
+     December paper is which way a class has been moving, not only where it
+     finished. `mid` is what makes it a three-sitting view; `cmp` has none and
+     is untouched. The A-to-B figures stay exactly what they were — the middle
+     sitting is added beside them, never folded into them. */
+  cmp3: { b: 'pt3', lab: 'PT-3 / IA-3',            short: 'PT-3',        low: 'PT-3',
+          mid: 'hy', midLab: 'Half Yearly / Mid Term', midShort: 'Half Yearly' }
 };
+function _exCmpMid()   { return _exCmpB().mid || ''; }
+function _exIs3()      { return !!_exCmpB().mid; }
+function _exMidLab()   { return _exCmpB().midLab || 'Half Yearly / Mid Term'; }
+function _exMidShort() { return _exCmpB().midShort || 'Half Yearly'; }
+/* "PT-1 (August)" — the month is on the sitting, so one place sets it. */
+function _exWithMonth(which, useShort) {
+  var S = EX_SITTINGS[which] || {};
+  var lab = useShort ? (which === 'pt1' ? 'PT-1' : (EX_COMPARES[_exCmpKey] || {}).short || S.label) : S.label;
+  return (lab || '') + (S.month ? ' (' + S.month + ')' : '');
+}
+/* The headline for whichever comparison is open. */
+function _exMo3(which) {
+  var m = (EX_SITTINGS[which] || {}).month || '';
+  return m ? m.slice(0, 3) : '';
+}
+/* "Aug → Oct", built from the months on the sittings rather than typed in,
+   so moving a paper means editing one line above and nothing else. */
+function _exStep(w1, w2) {
+  var a = _exMo3(w1), b = _exMo3(w2);
+  return (a && b) ? a + ' → ' + b : 'Change';
+}
+function _exCmpHead() {
+  if (!_exIs3()) return 'PT-1 compared with ' + _exCmpLab();
+  return _exWithMonth('pt1') + ' → ' + _exMidLab() + ' (' +
+         ((EX_SITTINGS[_exCmpMid()] || {}).month || '') + ') → ' + _exWithMonth(_exCmpB().b);
+}
 function _exIsCmp(w) { return !!EX_COMPARES[w]; }
 function _exCmpB() { return EX_COMPARES[_exCmpKey] || EX_COMPARES.cmp; }
 function _exCmpLab() { return _exCmpB().lab; }
@@ -21846,7 +21880,11 @@ function exSyncSwitch(){
   var tag=document.getElementById('exm-tag');
   if(tag){
     if(_exIsCmp(_exSitting)){
-      tag.innerHTML='CBSE &amp; CAIE · PT-1 compared with '+EX_COMPARES[_exSitting].lab;
+      /* _exCmpKey is what the comparison engine reads, and the tag has to
+         agree with it or the heading describes a different view. */
+      var hold=_exCmpKey; _exCmpKey=_exSitting;
+      tag.innerHTML='CBSE &amp; CAIE · '+_exCmpHead();
+      _exCmpKey=hold;
     } else {
       var S=EX_SITTINGS[_exSitting]||EX_SITTINGS.pt1;
       var t=_exPayload(); var n=(t&&t.students&&t.students.rows)?t.students.rows.length:0;
@@ -22077,6 +22115,13 @@ function _exBuildCompare() {
       var o = {}; t.hdr.forEach(function (h, i) { o[h] = r[i]; }); return o; });
   };
   var A = obj(tA), B = obj(tB);
+  /* The middle sitting, when this comparison has one. It is optional: if the
+     tab is missing or empty the view falls back to two columns rather than
+     refusing to draw, because PT-1 against PT-3 is still a true answer. */
+  var midK = _exCmpMid() ? (EX_SITTINGS[_exCmpMid()] || {}).key : '';
+  var tM = midK ? _pt1Raw[midK] : null;
+  if (tM && !(tM.rows && tM.rows.length)) tM = null;
+  var Mo = tM ? obj(tM) : [];
 
   /* ── THE TWO SHEETS DO NOT SPELL A SUBJECT THE SAME WAY ──
      Found 6 November 2026. The PT-1 sheet heads one column "Humanities /
@@ -22116,6 +22161,17 @@ function _exBuildCompare() {
   Object.keys(colB).forEach(function (k) {
     if (!colA[k]) subOnly.b.push(colB[k].replace(/ %$/, ''));
   });
+  /* The subject list is still the one PT-1 and the last sitting share, so
+     every A-to-B figure on this page is the number it has always been. The
+     middle sitting is matched onto that list where it carries the column and
+     left blank where it does not — it never adds or removes a subject. */
+  var colM = tM ? subCols(tM) : {};
+  var midMissing = [];
+  SUBJ.forEach(function (lab) {
+    var k = subKey(lab + ' %');
+    if (colM[k]) SUB_COL[lab].m = colM[k];
+    else if (tM) midMissing.push(lab);
+  });
 
   var S = function (v) { return String(v == null ? '' : v).trim(); };
   var mean = function (a) {
@@ -22148,6 +22204,9 @@ function _exBuildCompare() {
   };
 
   var RA = read(A, 'a'), RB = read(B, 'b');
+  /* read() skips any subject whose column this sheet does not carry, so a
+     middle row simply holds fewer marks rather than a wrong average. */
+  var RM = tM ? read(Mo, 'm') : [];
 
   /* a grade with exactly one room on each side IS one room, whatever the two
      sheets happen to call it */
@@ -22162,6 +22221,11 @@ function _exBuildCompare() {
     o.sec = (lone(rA, o.cls) && lone(rB, o.cls)) ? o.cls + '|*' : o.cls + '|' + o.s;
   };
   RA.forEach(setSec); RB.forEach(setSec);
+  /* The middle is placed on the SAME room keys, but it is deliberately kept
+     out of the lone-room test above: letting it vote there could re-key a
+     section and silently move a PT-1-to-PT-3 figure that is not being asked
+     about. The middle is added beside the comparison, never inside it. */
+  RM.forEach(setSec);
 
   /* the roster key for each child's room, and a class teacher from the roster
      wherever the mark sheet left the column empty */
@@ -22176,7 +22240,7 @@ function _exBuildCompare() {
     if (p) o.tch = p;
     else if (!o.tch) { var c = TIX.ct[o.tk]; if (c && c.length) o.tch = c.join(' & '); }
   };
-  RA.forEach(stamp); RB.forEach(stamp);
+  RA.forEach(stamp); RB.forEach(stamp); RM.forEach(stamp);
 
   /* How many ids are shared by two or more children on each side. The note
      under the report says pairing children would be wrong and cites this; it
@@ -22189,8 +22253,10 @@ function _exBuildCompare() {
     return n;
   };
 
-  return { A: RA, B: RB, subjects: SUBJ, mean: mean, subOnly: subOnly, tix: TIX,
-           dupA: dupIds(RA), dupB: dupIds(RB),
+  return { A: RA, B: RB, M: RM, midMissing: midMissing,
+           subjects: SUBJ, mean: mean, subOnly: subOnly, tix: TIX,
+           dupA: dupIds(RA), dupB: dupIds(RB), dupM: dupIds(RM),
+           hdrM: tM ? (tM.hdr || []).slice() : [], nM: Mo.length, placedM: RM.length,
            /* kept so an empty comparison can say WHICH columns it was given */
            hdrA: (tA.hdr || []).slice(), hdrB: (tB.hdr || []).slice(),
            nA: A.length, nB: B.length, placedA: RA.length, placedB: RB.length };
@@ -22399,13 +22465,18 @@ function exExportPDF() {
       {key:'section',label:'Section'},
       {key:'teacher',label:'Class teacher'}
     ];
+    var has3 = !!cmp.has3;
+    var mdCols = has3 ? ptCols.slice() : [];
     var headTop = '<tr>' + fixed.map(function (c) {
       return '<th rowspan="2" class="fixed">' + esc(c.label) + '</th>';
     }).join('') +
-      '<th colspan="' + ptCols.length + '" class="ptgroup">PT-1</th>' +
-      '<th colspan="' + hyCols.length + '" class="hygroup">' + _exCmpLab() + '</th></tr>';
+      '<th colspan="' + ptCols.length + '" class="ptgroup">' + esc(_exWithMonth('pt1')) + '</th>' +
+      (has3 ? '<th colspan="' + mdCols.length + '" class="mdgroup">' + esc(_exMidLab()) +
+              ' (' + esc((EX_SITTINGS[_exCmpMid()] || {}).month || '') + ')</th>' : '') +
+      '<th colspan="' + hyCols.length + '" class="hygroup">' + esc(_exWithMonth(_exCmpB().b)) + '</th></tr>';
     var headBottom = '<tr>' +
       ptCols.map(function (c) { return '<th class="ptsub">' + esc(c) + '</th>'; }).join('') +
+      mdCols.map(function (c) { return '<th class="mdsub">' + esc(c) + '</th>'; }).join('') +
       hyCols.map(function (c) { return '<th class="hysub">' + esc(c) + '</th>'; }).join('') +
       '</tr>';
     var pctNumber = function (r, key) {
@@ -22428,6 +22499,17 @@ function exExportPDF() {
       ptCols.forEach(function (c) {
         cells.push('<td class="ptval">' + esc(pct(r.pt1, c)) + '</td>');
       });
+      /* Both later sittings are coloured against PT-1, so the colour on this
+         report means the same thing in every column: better or worse than
+         where the child started the term. */
+      mdCols.forEach(function (c) {
+        var before = pctNumber(r.pt1, c), after = pctNumber(r.mid, c);
+        var trend = before == null || after == null ? 'no-compare'
+          : after > before ? 'improved' : after < before ? 'declined' : 'unchanged';
+        var delta = before == null || after == null ? ''
+          : ' title="Change from PT-1: ' + (after - before > 0 ? '+' : '') + (after - before).toFixed(1) + ' percentage points"';
+        cells.push('<td class="mdval ' + trend + '"' + delta + '>' + esc(pct(r.mid, c)) + '</td>');
+      });
       hyCols.forEach(function (c) {
         var before = pctNumber(r.pt1, c);
         var after = pctNumber(r.half, c);
@@ -22440,12 +22522,27 @@ function exExportPDF() {
       });
       return '<tr>' + cells.join('') + '</tr>';
     }).join('');
-    var pctColCount = ptCols.length + hyCols.length;
+    var pctColCount = ptCols.length + mdCols.length + hyCols.length;
     var pctColWidth = (58 / pctColCount).toFixed(3);
     var colgroup = '<colgroup><col style="width:17%"><col style="width:7%"><col style="width:5%"><col style="width:5%"><col style="width:8%">' +
       Array(pctColCount).fill('<col style="width:' + pctColWidth + '%">').join('') + '</colgroup>';
     table = '<table class="paired">' + colgroup + '<thead>' + headTop + headBottom + '</thead><tbody>' + bodyRows + '</tbody></table>';
-    reportNote = '<div class="legend"><strong>' + _exCmpLab() + ' compared with PT-1:</strong><span><i class="green"></i> Higher score</span><span><i class="red"></i> Lower score</span><span><i class="grey"></i> Same / not comparable</span></div><div class="method">Green means the Half Yearly / Mid Term percentage is higher than the same student\'s PT-1 percentage for that measure. Red means it is lower. This comparison is shown for the average and each subject. Unmatched or missing marks are not colour-rated.</div><div class="method">Paired by admission number where available. Where an admission number is missing in one sitting, a unique child-name + grade + section match is used. Ambiguous or unmatched records are shown separately; no marks are inferred.</div>';
+    /* This sentence used to name the Half Yearly whatever sitting was on
+       screen, so the PT-3 report said green meant a higher Half Yearly mark
+       when no Half Yearly column was printed. It is built from the open
+       comparison now. */
+    reportNote = '<div class="legend"><strong>' +
+      (has3 ? esc(_exCmpHead()) : esc(_exCmpLab()) + ' compared with PT-1') + ':</strong>' +
+      '<span><i class="green"></i> Higher than PT-1</span><span><i class="red"></i> Lower than PT-1</span>' +
+      '<span><i class="grey"></i> Same / not comparable</span></div>' +
+      '<div class="method">Every later sitting is coloured against <b>PT-1</b>, so a colour means the ' +
+      'same thing in each column: green is above where the child started the term, red is below. ' +
+      'This is shown for the average and for each subject. Unmatched or missing marks are not ' +
+      'colour-rated' + (has3 ? ' \u2014 a child who missed the ' + esc(_exMidLab()) +
+      ' keeps their row and reads blank in its columns' : '') + '.</div>' +
+      '<div class="method">Paired by admission number where available. Where an admission number is ' +
+      'missing in one sitting, a unique child-name + grade + section match is used. Ambiguous or ' +
+      'unmatched records are shown separately; no marks are inferred.</div>';
   } else {
     table = '<table><thead><tr>' + s.columns.map(function (c) {
       return '<th>' + esc(c.label) + '</th>';
@@ -22455,11 +22552,16 @@ function exExportPDF() {
   }
 
   var countLine = cmp
-    ? 'PT-1: ' + cmp.ptCount + ' · ' + _exCmpB().short + ': ' + cmp.halfCount + ' · Matched students: ' + cmp.matchedCount + ' · Comparison rows: ' + cmp.rows.length
+    ? 'PT-1: ' + cmp.ptCount +
+      (cmp.has3 ? ' \u00b7 ' + _exMidShort() + ': ' + cmp.midCount : '') +
+      ' \u00b7 ' + _exCmpB().short + ': ' + cmp.halfCount +
+      ' \u00b7 Matched students: ' + cmp.matchedCount +
+      (cmp.has3 ? ' \u00b7 In all three: ' + cmp.matched3 : '') +
+      ' \u00b7 Comparison rows: ' + cmp.rows.length
     : s.rows.length.toLocaleString('en-IN') + ' records';
   w.document.open();
   w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + esc(s.title) +
-    '</title><style>@page{size:A3 landscape;margin:9mm}*{box-sizing:border-box}body{font:8px Arial,sans-serif;color:#172033}h1{font-size:17px;margin:0 0 4px}p{font-size:9px;color:#526176;margin:0 0 10px}.method{font-size:7px;color:#526176;margin:8px 0 0;line-height:1.35}table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#EAF0FB;color:#173A75;font-weight:700;text-align:center}th,td{border:1px solid #D5DCE8;padding:3px 3px;vertical-align:middle;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}tbody tr:nth-child(even){background:#F7F9FC}.paired{font-size:7px}.paired th{font-size:7px}.paired td{text-align:center;white-space:nowrap}.paired td.student{text-align:left;font-weight:700;white-space:normal}.paired th.fixed{text-align:left}.paired .ptgroup,.paired .ptsub{background:#E8F1FF;color:#16458B}.paired .hygroup,.paired .hysub{background:#E8F5EE;color:#176344}.paired td.ptval{background:#F7FAFF;color:#334155}\n.paired td.hyval{background:#F5FBF7;font-weight:800}\n.paired td.hyval.improved{color:#047857;background:#DCFCE7}\n.paired td.hyval.declined{color:#B91C1C;background:#FEE2E2}\n.paired td.hyval.unchanged{color:#475569;background:#F1F5F9}\n.paired td.hyval.no-compare{color:#64748B;background:#F8FAFC}\n.legend{display:flex;gap:14px;align-items:center;font-size:8px;margin:0 0 8px;color:#475569}\n.legend span{display:inline-flex;align-items:center;gap:4px}\n.legend i{display:inline-block;width:9px;height:9px;border-radius:2px}\n.legend .green{background:#16A34A}.legend .red{background:#DC2626}.legend .grey{background:#94A3B8}\n@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>' +
+    '</title><style>@page{size:A3 landscape;margin:9mm}*{box-sizing:border-box}body{font:8px Arial,sans-serif;color:#172033}h1{font-size:17px;margin:0 0 4px}p{font-size:9px;color:#526176;margin:0 0 10px}.method{font-size:7px;color:#526176;margin:8px 0 0;line-height:1.35}table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#EAF0FB;color:#173A75;font-weight:700;text-align:center}th,td{border:1px solid #D5DCE8;padding:3px 3px;vertical-align:middle;overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}tbody tr:nth-child(even){background:#F7F9FC}.paired{font-size:7px}.paired th{font-size:7px}.paired td{text-align:center;white-space:nowrap}.paired td.student{text-align:left;font-weight:700;white-space:normal}.paired th.fixed{text-align:left}.paired .ptgroup,.paired .ptsub{background:#E8F1FF;color:#16458B}.paired .mdgroup,.paired .mdsub{background:#FFF4E5;color:#8A4B08}.paired .hygroup,.paired .hysub{background:#E8F5EE;color:#176344}.paired td.ptval{background:#F7FAFF;color:#334155}\n.paired td.mdval{background:#FFFBF4;font-weight:700}\n.paired td.mdval.improved{color:#047857;background:#DCFCE7}\n.paired td.mdval.declined{color:#B91C1C;background:#FEE2E2}\n.paired td.mdval.unchanged{color:#475569;background:#F1F5F9}\n.paired td.mdval.no-compare{color:#64748B;background:#F8FAFC}\n.paired td.hyval{background:#F5FBF7;font-weight:800}\n.paired td.hyval.improved{color:#047857;background:#DCFCE7}\n.paired td.hyval.declined{color:#B91C1C;background:#FEE2E2}\n.paired td.hyval.unchanged{color:#475569;background:#F1F5F9}\n.paired td.hyval.no-compare{color:#64748B;background:#F8FAFC}\n.legend{display:flex;gap:14px;align-items:center;font-size:8px;margin:0 0 8px;color:#475569}\n.legend span{display:inline-flex;align-items:center;gap:4px}\n.legend i{display:inline-block;width:9px;height:9px;border-radius:2px}\n.legend .green{background:#16A34A}.legend .red{background:#DC2626}.legend .grey{background:#94A3B8}\n@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h1>' +
     esc(s.title) + '</h1><p>' + esc(s.sub) + ' · Generated ' + new Date().toLocaleString() +
     ' · ' + esc(countLine) + '</p>' + table + reportNote +
     '<script>window.onload=function(){window.focus();window.print();};<\/script></body></html>');
@@ -22541,17 +22643,31 @@ function _exUnitList(units) {
      sitting than the other, so the names are the union across both. */
   var who = _exWho;
   var anySj = units.some(function (x) { return x.sj; });
-  return '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:760px"><thead><tr>' +
+  /* three columns only if these very groups carry a middle sitting */
+  var any3 = units.some(function (x) { return x.pm != null; });
+  var num = function (v) { return v == null ? '\u2013' : v.toFixed(1); };
+  return '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:' +
+    (any3 ? 940 : 760) + 'px"><thead><tr>' +
     '<th>Where</th><th>Class teacher</th>' +
     (anySj ? '<th>Subject teacher</th>' : '') +
     '<th class="n">PT-1 %</th>' +
-    '<th class="n">' + _exCmpB().short + ' %</th><th class="n">Change</th></tr></thead><tbody>' +
+    (any3 ? '<th class="n">' + e(_exMidShort()) + ' %</th>' : '') +
+    '<th class="n">' + _exCmpB().short + ' %</th>' +
+    (any3 ? '<th class="n">' + _exStep('pt1', _exCmpMid()) + '</th>' +
+            '<th class="n">' + _exStep(_exCmpMid(), _exCmpB().b) + '</th>' : '') +
+    '<th class="n">' + (any3 ? _exStep('pt1', _exCmpB().b) : 'Change') + '</th></tr></thead><tbody>' +
     units.map(function (x) {
+      var leg = function (v) {
+        return '<td class="n" style="color:' + (v == null ? 'var(--txm)' :
+          (v >= 0 ? '#047857' : '#DC2626')) + (v == null ? '' : ';font-weight:700') + '">' +
+          (v == null ? '\u2013' : sg(v)) + '</td>'; };
       return '<tr><td style="font-weight:700">' + e(x.full || x.k) + '</td>' +
         '<td style="color:var(--txm)">' + who(x, '') + '</td>' +
         (anySj ? '<td style="color:var(--txm)">' + who(x, x.sj) + '</td>' : '') +
-        '<td class="n" style="color:var(--txm)">' + x.pa.toFixed(1) + '</td>' +
-        '<td class="n" style="color:var(--txm)">' + x.pb.toFixed(1) + '</td>' +
+        '<td class="n" style="color:var(--txm)">' + num(x.pa) + '</td>' +
+        (any3 ? '<td class="n" style="color:var(--txm)">' + num(x.pm) + '</td>' : '') +
+        '<td class="n" style="color:var(--txm)">' + num(x.pb) + '</td>' +
+        (any3 ? leg(x.ch1) + leg(x.ch2) : '') +
         '<td class="n" style="font-weight:800;color:' + (x.ch >= 0 ? '#047857' : '#DC2626') + '">' +
           sg(x.ch) + '</td></tr>';
     }).join('') + '</tbody></table></div>' +
@@ -22575,12 +22691,15 @@ function exView(id) {
         'Subject teacher': x.sj ? String(_exWho(x, x.sj) || '').replace(/<[^>]*>/g, '').trim() : '',
         'PT-1 children': x.na,
         'PT-1 average %': x.pa == null ? '' : x.pa.toFixed(1),
+        'Middle sitting children': x.nm == null ? '' : x.nm,
+        'Middle sitting average %': x.pm == null ? '' : x.pm.toFixed(1),
         'Second sitting children': x.nb,
         'Second sitting average %': x.pb == null ? '' : x.pb.toFixed(1),
         'Change (points)': x.ch == null ? '' : (x.ch > 0 ? '+' : '') + x.ch.toFixed(1)
       };
     });
     var unitCols = ['Group','Class teacher','Subject teacher','PT-1 children','PT-1 average %',
+      'Middle sitting children','Middle sitting average %',
       'Second sitting children','Second sitting average %','Change (points)'].map(function (k) { return {key:k,label:k}; });
     openHTMLModal(P.title, P.units.length + ' ' + (P.noun || 'groups'), _exUnitList(P.units));
     exEnableExports(P.title, P.units.length + ' ' + (P.noun || 'groups'), unitRows, unitCols);
@@ -22612,9 +22731,9 @@ function exView(id) {
       ' <span style="font-weight:600;color:var(--txm)">· ' + n.toLocaleString('en-IN') +
       ' children · average ' + (p == null ? '–' : p.toFixed(1) + '%') + '</span></h4>';
   };
-  var a = P.a || [], b = P.b || [];
+  var a = P.a || [], b = P.b || [], m = (P.has3 && P.m) ? P.m : [];
   var subjects = [];
-  a.concat(b).forEach(function (r) {
+  a.concat(m).concat(b).forEach(function (r) {
     Object.keys(r.per || {}).forEach(function (sj) { if (subjects.indexOf(sj) < 0) subjects.push(sj); });
   });
   var studentRows = [];
@@ -22630,15 +22749,21 @@ function exView(id) {
       studentRows.push(x);
     });
   }
-  addSittingRows(a, 'PT-1');
-  addSittingRows(b, _exCmpLab());
+  addSittingRows(a, _exWithMonth('pt1'));
+  if (m.length) addSittingRows(m, _exMidLab() + ' (' + ((EX_SITTINGS[_exCmpMid()] || {}).month || '') + ')');
+  addSittingRows(b, _exWithMonth(_exCmpB().b));
   var studentKeys = ['Sitting','Branch','Curriculum','Student','Admission no.','Grade','Section',
     'Class teacher','Subject teacher(s)','Subjects','Average %'].concat(subjects.map(function (sj) { return sj + ' %'; }));
   var studentCols = studentKeys.map(function (k) { return {key:k,label:k}; });
-  openHTMLModal(P.title, (P.sub ? P.sub + ' · ' : '') + 'both sittings',
-    hd('PT-1', a.length, P.pa) + _exRollTable(a, P.sj) +
-    hd(_exCmpLab(), b.length, P.pb) + _exRollTable(b, P.sj));
-  exEnableExports(P.title, (P.sub ? P.sub + ' · ' : '') + 'both sittings', studentRows, studentCols);
+  var howMany = m.length ? 'all three sittings' : 'both sittings';
+  openHTMLModal(P.title, (P.sub ? P.sub + ' · ' : '') + howMany,
+    hd(_exWithMonth('pt1'), a.length, P.pa) + _exRollTable(a, P.sj) +
+    (m.length
+      ? hd(_exMidLab() + ' (' + ((EX_SITTINGS[_exCmpMid()] || {}).month || '') + ')',
+           m.length, P.pm) + _exRollTable(m, P.sj)
+      : '') +
+    hd(_exWithMonth(_exCmpB().b), b.length, P.pb) + _exRollTable(b, P.sj));
+  exEnableExports(P.title, (P.sub ? P.sub + ' · ' : '') + howMany, studentRows, studentCols);
 
   /* PDF-only paired comparison: one child per row, with PT-1 and Half-yearly
      subject percentages in adjacent columns. Pair by admission number where
@@ -22660,56 +22785,73 @@ function exView(id) {
   function studentMatchKey(r) {
     return [normStudentPart(r.nm), normStudentPart(r.gr), normalizedSection(r)].join('|');
   }
-  var halfById = {}, halfByName = {};
-  b.forEach(function (r, ix) {
-    var id = String(r.id == null ? '' : r.id).trim();
-    if (id) (halfById[id] || (halfById[id] = [])).push(ix);
-    var nk = studentMatchKey(r);
-    if (nk.replace(/\|/g, '')) (halfByName[nk] || (halfByName[nk] = [])).push(ix);
-  });
-  var usedHalf = {};
+  /* One index per sitting, so the middle is matched by exactly the rules the
+     last sitting is matched by — admission number first, then a unique
+     name + grade + section. A child who sat PT-1 and PT-3 but missed the
+     Half Yearly keeps their row and reads blank in the middle columns; they
+     are never dropped and nothing is inferred for them. */
+  function buildIx(rows) {
+    var byId = {}, byName = {};
+    rows.forEach(function (r, ix) {
+      var id = String(r.id == null ? '' : r.id).trim();
+      if (id) (byId[id] || (byId[id] = [])).push(ix);
+      var nk = studentMatchKey(r);
+      if (nk.replace(/\|/g, '')) (byName[nk] || (byName[nk] = [])).push(ix);
+    });
+    return { byId: byId, byName: byName, used: {} };
+  }
+  function matchOne(left, rows, ix) {
+    if (!rows.length) return null;
+    var hit = -1;
+    var id = String(left.id == null ? '' : left.id).trim();
+    if (id && ix.byId[id]) {
+      var idChoices = ix.byId[id].filter(function (j) { return !ix.used[j]; });
+      if (idChoices.length === 1) hit = idChoices[0];
+    }
+    if (hit < 0) {
+      var nameChoices = (ix.byName[studentMatchKey(left)] || [])
+        .filter(function (j) {
+          if (ix.used[j]) return false;
+          var rid = String(rows[j].id == null ? '' : rows[j].id).trim();
+          return !id || !rid;
+        });
+      if (nameChoices.length === 1) hit = nameChoices[0];
+    }
+    if (hit < 0) return null;
+    ix.used[hit] = true;
+    return rows[hit];
+  }
+  var ixB = buildIx(b), ixM = buildIx(m);
   var pairedRows = [];
-  function makePairRow(left, right) {
-    var row = {
-      student: (left && left.nm) || (right && right.nm) || '(no name)',
-      admission: (left && left.id) || (right && right.id) || '',
-      grade: (left && left.gr) || (right && right.gr) || '',
-      section: (left && left.sec0) || (right && right.sec0) || '',
-      teacher: (left && left.tch) || (right && right.tch) || '',
+  function makePairRow(left, right, middle) {
+    var any = left || middle || right;
+    return {
+      student: (any && any.nm) || '(no name)',
+      admission: (left && left.id) || (middle && middle.id) || (right && right.id) || '',
+      grade: (left && left.gr) || (middle && middle.gr) || (right && right.gr) || '',
+      section: (left && left.sec0) || (middle && middle.sec0) || (right && right.sec0) || '',
+      teacher: (left && left.tch) || (middle && middle.tch) || (right && right.tch) || '',
       pt1: left || null,
+      mid: middle || null,
       half: right || null
     };
-    return row;
   }
   a.forEach(function (left) {
-    var matchIx = -1;
-    var id = String(left.id == null ? '' : left.id).trim();
-    if (id && halfById[id]) {
-      var idChoices = halfById[id].filter(function (ix) { return !usedHalf[ix]; });
-      if (idChoices.length === 1) matchIx = idChoices[0];
-    }
-    if (matchIx < 0) {
-      var nameChoices = (halfByName[studentMatchKey(left)] || [])
-        .filter(function (ix) {
-          if (usedHalf[ix]) return false;
-          var rightId = String(b[ix].id == null ? '' : b[ix].id).trim();
-          return !id || !rightId;
-        });
-      if (nameChoices.length === 1) matchIx = nameChoices[0];
-    }
-    var right = matchIx >= 0 ? b[matchIx] : null;
-    if (matchIx >= 0) usedHalf[matchIx] = true;
-    pairedRows.push(makePairRow(left, right));
+    pairedRows.push(makePairRow(left, matchOne(left, b, ixB), matchOne(left, m, ixM)));
   });
-  b.forEach(function (right, ix) {
-    if (!usedHalf[ix]) pairedRows.push(makePairRow(null, right));
-  });
+  /* whoever the first sitting never saw, so no child is missing from the report */
+  m.forEach(function (r, j) { if (!ixM.used[j]) pairedRows.push(makePairRow(null, matchOne(r, b, ixB), r)); });
+  b.forEach(function (r, j) { if (!ixB.used[j]) pairedRows.push(makePairRow(null, r, null)); });
   window.__exExportState.pdfComparison = {
     rows: pairedRows,
     subjects: subjects.slice(),
+    has3: m.length > 0,
+    midLabel: m.length ? _exMidLab() : '',
     ptCount: a.length,
+    midCount: m.length,
     halfCount: b.length,
-    matchedCount: pairedRows.filter(function (r) { return r.pt1 && r.half; }).length
+    matchedCount: pairedRows.filter(function (r) { return r.pt1 && r.half; }).length,
+    matched3: pairedRows.filter(function (r) { return r.pt1 && r.mid && r.half; }).length
   };
 }
 
@@ -22819,6 +22961,12 @@ function _exRenderCompare() {
   var scope = _exBranch();
   var A = scope ? C.A.filter(function (r) { return r.br === scope; }) : C.A;
   var B = scope ? C.B.filter(function (r) { return r.br === scope; }) : C.B;
+  var M = (C.M && C.M.length) ? (scope ? C.M.filter(function (r) { return r.br === scope; }) : C.M) : [];
+  /* Three columns only where there is a middle sitting to put in them. If the
+     Half Yearly tab is missing, or this branch sat no Half Yearly paper, the
+     page draws the two-column comparison it always drew and says so, rather
+     than printing a heading that promises a trend it cannot show. */
+  var has3 = _exIs3() && M.length > 0;
 
   /* which strands this scope actually holds, so the switch never offers a
      button that would empty the page */
@@ -22830,7 +22978,9 @@ function _exRenderCompare() {
   if (_exCur) {
     A = A.filter(function (r) { return r.cu === _exCur; });
     B = B.filter(function (r) { return r.cu === _exCur; });
+    M = M.filter(function (r) { return r.cu === _exCur; });
   }
+  has3 = has3 && M.length > 0;
 
   if (!A.length || !B.length) {
     el.innerHTML = _exCurBar(curList) +
@@ -22857,11 +23007,20 @@ function _exRenderCompare() {
     return rows.filter(function (r) { return get(r, sj) != null; }).length; };
 
   /* A ROW IS A PLACE, NOT A PERSON: two averages and the difference. */
-  var unit = function (label, key, ra, rb, sj, kids, full) {
-    var pa = avg(ra, sj), pb = avg(rb, sj);
-    return { k: label, full: full || label, key: key || '', a: ra, b: rb, sj: sj || '',
-      kids: kids || null, na: count(ra, sj), nb: count(rb, sj),
-      pa: pa, pb: pb, ch: (pa != null && pb != null) ? pb - pa : null };
+  /* `ch` is still the whole-term change, PT-1 to the last sitting, so every
+     sort, tile, filter and insight on this page keeps the figure it had. The
+     middle sitting adds two more: ch1 is August to October, ch2 October to
+     December. A group with nobody in the middle sitting keeps pm null and
+     prints a dash rather than a zero. */
+  var unit = function (label, key, ra, rb, rm, sj, kids, full) {
+    rm = rm || [];
+    var pa = avg(ra, sj), pb = avg(rb, sj), pm = has3 ? avg(rm, sj) : null;
+    return { k: label, full: full || label, key: key || '', a: ra, b: rb, m: rm, sj: sj || '',
+      kids: kids || null, na: count(ra, sj), nb: count(rb, sj), nm: has3 ? count(rm, sj) : 0,
+      pa: pa, pb: pb, pm: pm,
+      ch:  (pa != null && pb != null) ? pb - pa : null,
+      ch1: (pa != null && pm != null) ? pm - pa : null,
+      ch2: (pm != null && pb != null) ? pb - pm : null };
   };
   var grp = function (rows, kf) {
     var m = {};
@@ -22873,16 +23032,20 @@ function _exRenderCompare() {
 
   var sectionsOf = function (x) {
     var ga = grp(x.a, function (r) { return r.sec; }), gb = grp(x.b, function (r) { return r.sec; });
+    var gm = grp(x.m || [], function (r) { return r.sec; });
+    /* membership is still decided by PT-1 and the last sitting alone, so no
+       row appears or disappears because of the middle */
     return both(ga, gb).map(function (k) {
-        return unit(_exSecLab(k), '', ga[k], gb[k], x.sj, null,
+        return unit(_exSecLab(k), '', ga[k], gb[k], gm[k] || [], x.sj, null,
           k.split('|')[0] + ' · ' + _exGLab(k.split('|')[1]) + ' · ' + _exSecLab(k)); })
       .filter(function (y) { return y.na >= MINROOM && y.nb >= MINROOM && y.ch != null; })
       .sort(function (p, q) { return q.ch - p.ch; });
   };
   var classesOf = function (x) {
     var ga = grp(x.a, function (r) { return r.cls; }), gb = grp(x.b, function (r) { return r.cls; });
+    var gm = grp(x.m || [], function (r) { return r.cls; });
     return both(ga, gb).map(function (k) {
-        return unit(_exGLab(k.split('|')[1]), (x.key || 'c') + '|' + k, ga[k], gb[k], x.sj,
+        return unit(_exGLab(k.split('|')[1]), (x.key || 'c') + '|' + k, ga[k], gb[k], gm[k] || [], x.sj,
           sectionsOf, k.split('|')[0] + ' · ' + _exGLab(k.split('|')[1])); })
       .filter(function (y) { return y.ch != null; })
       .sort(function (p, q) { return q.ch - p.ch; });
@@ -22907,35 +23070,38 @@ function _exRenderCompare() {
       (curs[k] = curs[k] || {})[c] = 1;
       ((m[k] = m[k] || {})[c] = m[k][c] || []).push(r);
     };
+    var bm = {};
     x.a.forEach(function (r) { put(ba, r); });
     x.b.forEach(function (r) { put(bb, r); });
+    (x.m || []).forEach(function (r) { put(bm, r); });
     var out = [];
     EX_BANDS.forEach(function (bd) {
-      var A1 = ba[bd.k], B1 = bb[bd.k];
+      var A1 = ba[bd.k], B1 = bb[bd.k], M1 = bm[bd.k] || {};
       if (!A1 || !B1) return;
       var list = Object.keys(curs[bd.k]).sort();
       var many = list.filter(function (c) { return A1[c] && B1[c]; }).length > 1;
       list.forEach(function (c) {
         if (!A1[c] || !B1[c]) return;
         var lab = many ? bd.lab + ' · ' + c : bd.lab;
-        out.push(unit(lab, (x.key || 'b') + '|' + bd.k + '|' + c, A1[c], B1[c], x.sj, classesOf,
-                      (x.full || x.k) + ' · ' + lab));
+        out.push(unit(lab, (x.key || 'b') + '|' + bd.k + '|' + c, A1[c], B1[c], M1[c] || [],
+                      x.sj, classesOf, (x.full || x.k) + ' · ' + lab));
       });
     });
     return out.filter(function (y) { return y.ch != null; });
   };
   var branchesOf = function (x) {
     var ga = grp(x.a, function (r) { return r.br; }), gb = grp(x.b, function (r) { return r.br; });
+    var gm = grp(x.m || [], function (r) { return r.br; });
     return both(ga, gb).map(function (k) {
-        return unit(k, (x.key || 'r') + '|' + k, ga[k], gb[k], x.sj, classesOf); })
+        return unit(k, (x.key || 'r') + '|' + k, ga[k], gb[k], gm[k] || [], x.sj, classesOf); })
       .filter(function (y) { return y.ch != null && y.na >= 20 && y.nb >= 20; })
       .sort(function (p, q) { return q.ch - p.ch; });
   };
 
   var pick = function (x, sub) {
     var id = 'p' + (++pid);
-    _exPick[id] = { title: x.full || x.k, sub: sub || '', a: x.a, b: x.b, sj: x.sj || '',
-                    pa: x.pa, pb: x.pb };
+    _exPick[id] = { title: x.full || x.k, sub: sub || '', a: x.a, b: x.b, m: x.m || [],
+                    sj: x.sj || '', pa: x.pa, pb: x.pb, pm: x.pm, has3: has3 };
     return id;
   };
   var pickUnits = function (title, units, noun) {
@@ -22947,18 +23113,19 @@ function _exRenderCompare() {
   /* ══════════ THE ANSWER, IN FOUR NUMBERS ══════════ */
   var allSec = (function () {
     var ga = grp(A, function (r) { return r.sec; }), gb = grp(B, function (r) { return r.sec; });
+    var gm = grp(M, function (r) { return r.sec; });
     return both(ga, gb).map(function (k) {
-        return unit(_exSecLab(k), '', ga[k], gb[k], '', null,
+        return unit(_exSecLab(k), '', ga[k], gb[k], gm[k] || [], '', null,
           k.split('|')[0] + ' · ' + _exGLab(k.split('|')[1]) + ' · ' + _exSecLab(k)); })
       .filter(function (y) { return y.na >= MINROOM && y.nb >= MINROOM && y.ch != null; })
       .sort(function (p, q) { return q.ch - p.ch; });
   })();
-  var allCls = classesOf({ a: A, b: B, key: '', sj: '' });
+  var allCls = classesOf({ a: A, b: B, m: M, key: '', sj: '' });
   var secUp = allSec.filter(function (x) { return x.ch > 0; });
   var secDn = allSec.filter(function (x) { return x.ch < 0; });
   var clsUp = allCls.filter(function (x) { return x.ch > 0; });
   var clsDn = allCls.filter(function (x) { return x.ch < 0; });
-  var ovA = avg(A, ''), ovB = avg(B, '');
+  var ovA = avg(A, ''), ovB = avg(B, ''), ovM = has3 ? avg(M, '') : null;
 
   var tile = function (v, lab, sub, c, id) {
     return '<button class="au-kpi" style="text-align:left;cursor:' + (id ? 'pointer' : 'default') + '"' +
@@ -22992,11 +23159,32 @@ function _exRenderCompare() {
   h += '<div style="margin:14px 0;border-radius:12px;padding:14px 18px;background:#F1F5F9;' +
     'border:1px solid #CBD5E1;font-size:13.5px;line-height:1.65;color:#0F172A">' +
     '<b style="font-size:15px">' + (scope ? e(scope) : 'The group') + ' went from ' +
-    ovA.toFixed(1) + '% at PT-1 to ' + ovB.toFixed(1) + '% at ' + _exCmpLow() + ', ' +
+    ovA.toFixed(1) + '% at ' + e(_exWithMonth('pt1')) +
+    ((has3 && ovM != null)
+      ? ' to ' + ovM.toFixed(1) + '% at ' + e(_exMidLab()) + ' (' +
+        e((EX_SITTINGS[_exCmpMid()] || {}).month || '') + ')'
+      : '') +
+    ' to ' + ovB.toFixed(1) + '% at ' + e(_exWithMonth(_exCmpB().b)) + ', ' +
     '<span style="color:' + (ovB >= ovA ? up : dn) + '">' + sg(ovB - ovA) +
-    ' points</span>.</b>' +
+    ' points</span>' + (has3 ? ' across the term' : '') +
+    ((has3 && ovM != null)
+      ? ' \u2014 <span style="color:' + (ovM >= ovA ? up : dn) + '">' + sg(ovM - ovA) +
+        '</span> in the first half, <span style="color:' + (ovB >= ovM ? up : dn) + '">' +
+        sg(ovB - ovM) + '</span> in the second'
+      : '') + '.</b>' +
     '<br>Each percentage is the plain average of the marks on that sitting’s mark sheet — ' +
-    'nothing is weighted or adjusted. The change is simply the second minus the first.' +
+    'nothing is weighted or adjusted. Each change is simply one sitting minus the one before it.' +
+    (has3
+      ? '<br><br><b>The middle column is the Half Yearly / Mid Term, sat in ' +
+        e((EX_SITTINGS[_exCmpMid()] || {}).month || '') + '.</b> It is shown beside the ' +
+        'comparison, not folded into it: the ' + _exStep('pt1', _exCmpB().b) + ' figure is ' +
+        'exactly what it was before this column existed. A group with no Half Yearly marks ' +
+        'reads \u2013 in that column and in the two legs, and still carries its whole-term change.' +
+        '<br><br><b>The two legs will not always add up to the whole-term change, and that is not ' +
+        'an error.</b> Each sitting is averaged over whoever sat that paper, so the three averages ' +
+        'can rest on three slightly different groups of children. Where the legs and the total ' +
+        'disagree, the child counts beside them are the thing to read first.'
+      : '') +
     '<br><br><b>Classes and sections are compared, not children.</b> No row on one mark sheet is ' +
     'tied to a row on the other: ' + _admNum(C.dupA || 0) + ' ids in the PT-1 sheet and ' +
     _admNum(C.dupB || 0) + ' in ' + _exCmpLow() + ' belong to two ' +
@@ -23031,6 +23219,13 @@ function _exRenderCompare() {
         (v >= 0 ? up : dn) + ';' +
         (v >= 0 ? 'left:50%;width:' + w + '%' : 'right:50%;width:' + w + '%') + '"></div></div>';
   };
+  /* one leg of the term. A group with nobody in the middle sitting has no leg
+     to print, so it gets a dash — never a zero, which would read as "no
+     movement" when what happened is "no paper". */
+  var step = function (v) {
+    if (v == null) return '<td class="n" style="color:var(--txm)">\u2013</td>';
+    return '<td class="n" style="font-weight:700;color:' + (v >= 0 ? up : dn) + '">' + sg(v) + '</td>';
+  };
   var tbl = function (title, data, note, nameCol, opt) {
     opt = opt || {};
     data = data.slice().filter(function (x) { return x && x.ch != null; })
@@ -23059,31 +23254,43 @@ function _exRenderCompare() {
         '<td style="color:var(--txm)">' +
           (x.sj ? _exWho(x, x.sj) : '<span style="color:var(--txm)">\u2013</span>') + '</td>' +
         '<td class="n" style="color:var(--txm)">' + x.pa.toFixed(1) + '</td>' +
+        (has3 ? '<td class="n" style="color:var(--txm)">' +
+                  (x.pm == null ? '<span style="color:var(--txm)">\u2013</span>' : x.pm.toFixed(1)) +
+                '</td>' : '') +
         '<td class="n" style="font-weight:700">' + x.pb.toFixed(1) + '</td>' +
+        (has3 ? step(x.ch1) + step(x.ch2) : '') +
         '<td class="n" style="font-weight:800;color:' + (x.ch >= 0 ? up : dn) + '">' + sg(x.ch) + '</td>' +
         '<td style="min-width:150px">' + bar(x.ch) + '</td>' +
         '<td class="n"><button class="na-secbtn" onclick="exView(\'' + vid + '\')" ' +
           'style="color:var(--p);font-weight:700;white-space:nowrap">view ›</button></td></tr>';
       if (open) kids.forEach(function (y) { emit(y, depth + 1); });
       if (open && !kids.length)
-        body += '<tr style="background:var(--pl)"><td colspan="8" style="padding-left:' + (31 + pad) +
+        body += '<tr style="background:var(--pl)"><td colspan="' + (has3 ? 11 : 8) +
+          '" style="padding-left:' + (31 + pad) +
           'px;color:var(--txm)">Nothing inside this group sat both papers.</td></tr>';
     };
     data.forEach(function (x) { emit(x, 0); });
     if (!body) return '';
     return '<div class="au-sec"><h3>' + e(title) + '</h3>' +
       (note ? '<div class="sub">' + note + '</div>' : '') +
-      '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:860px"><thead><tr>' +
+      '<div style="overflow-x:auto"><table class="au-tbl" style="min-width:' +
+        (has3 ? 1080 : 860) + 'px"><thead><tr>' +
       '<th>' + e(nameCol) + '</th><th>Class teacher</th><th>Subject teacher</th>' +
-      '<th class="n">PT-1 %</th><th class="n">' + _exCmpB().short + ' %</th>' +
-      '<th class="n">Change</th><th>Up or down</th><th class="n">&nbsp;</th>' +
+      '<th class="n">PT-1 %</th>' +
+      (has3 ? '<th class="n">' + e(_exMidShort()) + ' %</th>' : '') +
+      '<th class="n">' + _exCmpB().short + ' %</th>' +
+      (has3 ? '<th class="n">' + _exStep('pt1', _exCmpMid()) + '</th>' +
+              '<th class="n">' + _exStep(_exCmpMid(), _exCmpB().b) + '</th>' : '') +
+      '<th class="n">' + (has3 ? _exStep('pt1', _exCmpB().b) : 'Change') + '</th>' +
+      '<th>Up or down</th><th class="n">&nbsp;</th>' +
       '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
   };
 
   /* 1 · BRANCH */
   var brA = grp(A, function (r) { return r.br; }), brB = grp(B, function (r) { return r.br; });
+  var brM = grp(M, function (r) { return r.br; });
   h += tbl('Branch', both(brA, brB).map(function (k) {
-      return unit(k, 'branch|' + k, brA[k], brB[k], '', bandsOf); }),
+      return unit(k, 'branch|' + k, brA[k], brB[k], brM[k] || [], '', bandsOf); }),
     'Tap a branch for its five stages — Prep, 1 &amp; 2, 3 to 5, 6 to 8, 9 &amp; 10 — then a ' +
     'stage for its classes, and a class for its sections.', 'Branch', { what: 'Branch' });
 
@@ -23126,7 +23333,7 @@ function _exRenderCompare() {
           ? LL.slice(0, 4).join(', ') + ' and ' + (LL.length - 4) + ' more'
           : LL.join(' or '));
       }
-      var x = unit(lab, 'subject|' + sj, A, B, sj, scope ? classesOf : branchesOf, sj);
+      var x = unit(lab, 'subject|' + sj, A, B, M, sj, scope ? classesOf : branchesOf, sj);
       if (x.na < 20 || x.nb < 20) return null;
       if (Math.min(x.na, x.nb) / Math.max(x.na, x.nb) < 0.5) { subThin.push(x); return null; }
       return x;
@@ -23162,14 +23369,14 @@ function _exRenderCompare() {
     if (subList.indexOf(_exSubj) < 0) _exSubj = subList[0];
     var lvl = _exSubLvl === 'section' ? 'section' : 'class';
     var keyf = lvl === 'section' ? function (r) { return r.sec; } : function (r) { return r.cls; };
-    var ga = grp(A, keyf), gb = grp(B, keyf);
+    var ga = grp(A, keyf), gb = grp(B, keyf), gm = grp(M, keyf);
     var floor = lvl === 'section' ? MINROOM : 1;
     var data = both(ga, gb).map(function (k) {
         var pr = k.split('|');
         return unit(lvl === 'section'
             ? pr[0] + ' · ' + _exGLab(pr[1]) + ' · ' + _exSecLab(k)
             : pr[0] + ' · ' + _exGLab(pr[1]),
-          '', ga[k], gb[k], _exSubj); })
+          '', ga[k], gb[k], gm[k] || [], _exSubj); })
       .filter(function (y) { return y.ch != null && y.na >= floor && y.nb >= floor; })
       .sort(function (x, y) { return y.ch - x.ch; });
 
@@ -23191,12 +23398,13 @@ function _exRenderCompare() {
       chart = '<div style="margin-top:4px">' + data.map(function (x) {
         var w = Math.min(Math.abs(x.ch) / span, 1) * 50;
         var vid = pick(x, 'Subject');
-        return '<div style="display:grid;grid-template-columns:210px 68px 1fr 74px 52px;gap:10px;' +
+        return '<div style="display:grid;grid-template-columns:210px 68px 1fr ' +
+          (has3 ? '132px' : '74px') + ' 52px;gap:10px;' +
           'align-items:center;padding:4px 0;border-bottom:1px solid var(--bor)">' +
           '<div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;' +
             'white-space:nowrap" title="' + e(x.k) + '">' + e(x.k) + '</div>' +
           '<div class="n" style="font-size:11.5px;color:var(--txm);text-align:right">' +
-            x.na + ' → ' + x.nb + '</div>' +
+            x.na + (has3 ? ' → ' + (x.nm || 0) : '') + ' → ' + x.nb + '</div>' +
           '<div style="position:relative;height:17px;background:var(--pl);border-radius:4px">' +
             '<div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--bor)"></div>' +
             '<div style="position:absolute;top:2px;bottom:2px;border-radius:3px;background:' +
@@ -23204,7 +23412,9 @@ function _exRenderCompare() {
               (x.ch >= 0 ? 'left:50%;width:' + w + '%' : 'right:50%;width:' + w + '%') + '"></div>' +
           '</div>' +
           '<div class="n" style="font-size:12px;color:var(--txm);text-align:right">' +
-            x.pa.toFixed(1) + ' → ' + x.pb.toFixed(1) + '</div>' +
+            x.pa.toFixed(1) +
+            (has3 ? ' → ' + (x.pm == null ? '\u2013' : x.pm.toFixed(1)) : '') +
+            ' → ' + x.pb.toFixed(1) + '</div>' +
           '<div class="n" style="font-weight:800;font-size:13px;color:' + (x.ch >= 0 ? up : dn) +
             ';text-align:right"><button class="na-secbtn" onclick="exView(\'' + vid +
             '\')" style="font-weight:800;color:inherit">' + sg(x.ch) + '</button></div>' +
@@ -54036,9 +54246,9 @@ function wlMostSec(b) {
   var R = rs.filter(function (r) { return r.ns === mx; });
   _wlOpen('🧩 ' + b + ' · most sections (' + mx + ')', _wlN(R.length) +
     (R.length === 1 ? ' teacher' : ' teachers'), R);
-}   
+}
 
-</script>  
+</script>
 
 
 </body>
