@@ -31909,9 +31909,18 @@ function _admVisitData() {
    together: a branch with 9 admin staff and 124 teachers would otherwise
    read as one number that means nothing.
 
-   BODUPPAL IS ABSENT ON PURPOSE. It has no responses on either form, and a
-   branch that has not started is not the same as a branch where nobody wants
-   to stay. It appears the moment its first response lands. */
+   A BRANCH WITH NO RESPONSES IS LEFT OUT, not shown as a zero: a branch that
+   has not started is not the same as a branch where nobody wants to stay, and
+   the two must not look alike. It appears the moment its first response
+   lands.
+
+   The line under the tables used to name Boduppal as that branch, in fixed
+   text. It went stale twice over — Boduppal's admin staff were already in
+   the table the line said they were missing from, and its teachers arrived on
+   16 December. A sentence that contradicts the table printed directly above
+   it is worse than no sentence, so the line is worked out from the data now
+   and names nobody when all five branches are in. */
+var CONT_BRANCHES = ['Bachupally', 'Boduppal', 'Pocharam', 'Gowdavalli', 'Keesara'];
 function _contIsMgmt() {
   var role = String(window._ROLE || '').toLowerCase().trim();
   if (role === 'management') return true;
@@ -32084,10 +32093,19 @@ function _contRender() {
       (ks.length > 1 ? row(tot, true) : '') + '</tbody></table></div>';
   };
 
+  /* whichever of the five has sent nothing at all — read from the rows, so
+     this cannot drift out of step with the tables again */
+  var seen = {};
+  T.concat(A).forEach(function (r) { if (r.branch) seen[r.branch] = 1; });
+  var waiting = CONT_BRANCHES.filter(function (b) { return !seen[b]; });
+  var note = waiting.length
+    ? ' \u00b7 ' + waiting.map(e).join(' and ') + (waiting.length > 1 ? ' have' : ' has') +
+      ' no responses on either form yet' + (waiting.length > 1 ? '; they join' : ' and joins') +
+      ' this report automatically when the first one arrives.'
+    : '';
   el.innerHTML =
     '<div class="ct-asof">' + (C.asOf ? 'Imported from the live forms ' + e(C.asOf) : '') +
-      ' · Boduppal has no responses on either form yet and joins this report automatically ' +
-      'when its first one arrives.</div>' +
+      note + '</div>' +
     group(T, 'Teachers') + group(A, 'Admin staff');
 }
 
