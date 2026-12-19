@@ -437,25 +437,38 @@ export async function onRequestGet({ request, env }) {
     return withCookie(json(filterBioByBranch(bioData, userBranch)));
   }
 
-  // Auravya feedback belongs only to Bachupally. Group-wide users retain
-  // access; a branch-scoped user from another campus receives an empty feed.
-  // The Apps Script payload contains anonymised rows and no parent identifiers.
+  // Annual Day feedback belongs to the branch that held the event. This used
+  // to be Bachupally alone; since 19 December 2026 the same section carries
+  // Keesara and Gowdavalli too, so the rule is applied PER EVENT rather than
+  // to the whole feed. A branch-scoped user keeps their own branch's event
+  // and gets the others emptied, instead of being handed nothing at all.
+  // Group-wide roles are unaffected and still see every event.
   const AURAVYA_ALL_BRANCH = { management: 1, admin_manager: 1, hr: 1 };
-  if (section === "auravya" && userBranch &&
-      !sameBranch(userBranch, "Bachupally") && !AURAVYA_ALL_BRANCH[role]) {
+  if (section === "auravya" && userBranch && !AURAVYA_ALL_BRANCH[role]) {
     let auravyaData;
     try {
       auravyaData = await upstream.json();
     } catch (err) {
-      return json({ error: true, message: "Cached Auravya payload unreadable: " + err.message }, 502);
+      return json({ error: true, message: "Cached Annual Day payload unreadable: " + err.message }, 502);
     }
-    if (auravyaData && auravyaData.AURAVYA_RAW) {
-      auravyaData.AURAVYA_RAW = {
-        ...auravyaData.AURAVYA_RAW,
-        rows: [],
-        totalRows: 0,
-        accessNote: "Auravya feedback is available only to Bachupally branch users."
+    const strip = (ev) => {
+      if (!ev) return ev;
+      if (sameBranch(userBranch, ev.branch || "")) return ev;
+      return {
+        ...ev, rows: [], totalRows: 0,
+        accessNote: (ev.branch || "This branch") +
+          " Annual Day feedback is available only to " + (ev.branch || "that branch") + " users."
       };
+    };
+    if (auravyaData && auravyaData.ANNUAL_ALL && Array.isArray(auravyaData.ANNUAL_ALL.events)) {
+      auravyaData.ANNUAL_ALL = {
+        ...auravyaData.ANNUAL_ALL,
+        events: auravyaData.ANNUAL_ALL.events.map(strip)
+      };
+    }
+    // kept in step for any older client still reading the single-event shape
+    if (auravyaData && auravyaData.AURAVYA_RAW) {
+      auravyaData.AURAVYA_RAW = strip(auravyaData.AURAVYA_RAW);
     }
     return withCookie(json(auravyaData || { AURAVYA_RAW: { rows: [], totalRows: 0 } }));
   }
