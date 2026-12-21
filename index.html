@@ -602,6 +602,28 @@ body.nav-min .sn-grp{padding:12px 0 5px;text-align:center;font-size:8px;letter-s
   background:#F2C230;border-radius:0 3px 3px 0}
 .sidenav .tb .ic{font-size:15.5px;width:22px;text-align:center;flex-shrink:0;line-height:1}
 .sidenav .tb .lb{overflow:hidden;text-overflow:ellipsis}
+/* A grouped entry (Parentz Feedback, Admissions) opens its own reports in the
+   sidebar beneath it, so the whole group is reachable from the left without
+   first landing on one of its tabs to find the row of pills at the top. The
+   list is built from that group's own switcher at run time, so it cannot drift
+   out of step with it. */
+.sidenav .tb .caret{margin-left:auto;font-size:9px;opacity:.6;transition:transform .16s}
+.sidenav .tb.open .caret{transform:rotate(90deg);opacity:1}
+.sidenav .submenu{overflow:hidden;max-height:0;transition:max-height .22s ease}
+.sidenav .submenu.open{max-height:460px}
+.sidenav .submenu button{width:100%;background:none;border:0;cursor:pointer;
+  font-family:'Inter',sans-serif;font-size:12px;font-weight:500;color:rgba(255,255,255,.62);
+  display:flex;align-items:center;gap:9px;white-space:nowrap;text-align:left;
+  padding:7px 18px 7px 46px;position:relative;transition:background .15s,color .15s}
+.sidenav .submenu button::before{content:'';position:absolute;left:28px;top:0;bottom:0;
+  width:1.5px;background:rgba(255,255,255,.16)}
+.sidenav .submenu button:hover{background:rgba(255,255,255,.07);color:#fff}
+.sidenav .submenu button.on{color:#fff;font-weight:700;background:rgba(255,255,255,.10)}
+.sidenav .submenu button.on::before{background:#F2C230;width:2.5px}
+.sidenav .submenu button .sic{font-size:13px;width:17px;text-align:center;flex-shrink:0}
+/* collapsed rail: the icons alone carry no meaning without their names */
+body.nav-min .sidenav .submenu{display:none}
+body.nav-min .sidenav .tb .caret{display:none}
 body.nav-min .sidenav .tb{padding:10px 0;justify-content:center;gap:0}
 body.nav-min .sidenav .tb .lb{display:none}
 /* collapsed: show the name on hover so the icons stay usable */
@@ -2919,6 +2941,7 @@ async function paintFromCache(){
     _liveDataLoaded=true; window._mainGenAt=c.data.generatedAt||'';
     if(typeof renderAll==='function') renderAll();
     try{ applyRoleAccess(); }catch(e){}
+    try{ buildSideMenus(); }catch(e){}   /* role decides which lines appear */
     _banner('⚡ Opened instantly from saved data · refreshing in background…','#EFF6FF','#1E4FD8',4000);
     /* Draw Syllabus & Notebook from its own saved copy too, while the browser is
        idle, so the tab is already built when it is clicked. No network here —
@@ -3012,6 +3035,7 @@ async function loadLiveData(isRefresh) {
     idbSet('pbes_role', { role: window._REAL_ROLE||'', branch: window._REAL_BRANCH||null });
     if (typeof renderAll === 'function') renderAll();
     applyRoleAccess();
+    try{ buildSideMenus(); }catch(e){}   /* role decides which lines appear */
 
   } catch (err) {
     if (err && err.name === 'AbortError')
@@ -3528,6 +3552,7 @@ function _viewAsSet(v){
   /* the rows that role is sent — or, on the way out, the account's own again */
   if(window._MAIN_DATA){ try{ applyLiveData(_viewAsData(window._MAIN_DATA)); }catch(e){} }
   try{ applyRoleAccess(); }catch(e){}
+  try{ buildSideMenus(); }catch(e){}   /* role decides which lines appear */
   /* the dropdown's own handler: every tab hangs its redraw on it */
   try{ window.applyFilters(); }catch(e){ try{ renderAll(); }catch(_){} }
   _viewAsSync();
@@ -6472,10 +6497,10 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
     <button class="tb" onclick="showTab('syl',this)" title="Syllabus &amp; Notebook"><span class="ic">📓</span><span class="lb">Syllabus &amp; Notebook</span></button>
     <button class="tb" id="tb-wl" onclick="showTab('wl',this)" title="Teachers Workload · AY 2026-27"><span class="ic">⚖️</span><span class="lb">Teachers Workload</span></button>
     <div class="sn-grp">Parents & Students</div>
-    <button class="tb" data-tabs="term1,ptm,kptm,auravya,ptm4,iit" onclick="showTab('term1',this)" title="Parentz Feedback · Term 1, PTM, K-Innovative, PTM 4 and IIT Foundation"><span class="ic">💬</span><span class="lb">Parentz Feedback</span></button>
+    <button class="tb" data-tabs="auravya,ptm4,term1,kptm,ptm,iit" onclick="toggleSideGroup(this,'auravya')" title="Parentz Feedback · Annual Day, PTM 4, Term 1, K-Innovative, PTM and IIT Foundation"><span class="ic">💬</span><span class="lb">Parentz Feedback</span></button>
     <button class="tb" onclick="showTab('care',this)" title="Care Calls"><span class="ic">📞</span><span class="lb">Care Calls</span></button>
     <button class="tb" onclick="showTab('grievance',this)" title="Grievance"><span class="ic">📣</span><span class="lb">Grievance</span></button>
-    <button class="tb" data-tabs="adm27,admissions" onclick="showTab('adm27',this)" title="Admissions · 2027-28 enquiry tracker, with 2026-27 beside it"><span class="ic">🗳️</span><span class="lb">Admissions 2027-28</span></button>
+    <button class="tb" data-tabs="adm27,admissions" onclick="toggleSideGroup(this,'adm27')" title="Admissions · 2027-28 enquiry tracker, with 2026-27 beside it"><span class="ic">🗳️</span><span class="lb">Admissions 2027-28</span></button>
     <button class="tb" onclick="showTab('dm',this)" title="Digital Marketing"><span class="ic">📣</span><span class="lb">Digital Marketing</span></button>
     <div class="sn-grp">Operations</div>
     <button class="tb" onclick="showTab('naa',this)" title="Non Academic Audit"><span class="ic">🧯</span><span class="lb">Non Academic Audit</span></button>
@@ -7644,7 +7669,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 <!-- ═══ PTM PARENT FEEDBACK ═══ -->
 <div id="pane-ptm" class="pane">
   <div class="au-wrap">
-    <div class="grpsw"><button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button><button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button><button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button><button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button><button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button><button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button></div>
+    <div class="grpsw"><button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button><button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button><button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button><button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button><button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button><button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button></div>
 
     <div class="au-head">
       <div>
@@ -7898,7 +7923,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 <!-- ═══ TERM 1 PARENT FEEDBACK & NPS ═══ -->
 <div id="pane-term1" class="pane">
   <div class="au-wrap">
-    <div class="grpsw"><button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button><button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button><button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button><button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button><button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button><button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button></div>
+    <div class="grpsw"><button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button><button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button><button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button><button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button><button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button><button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button></div>
 
     <div class="au-head">
       <div>
@@ -7999,7 +8024,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 <!-- ═══ K-INNOVATIVE PTM FEEDBACK ═══ -->
 <div id="pane-kptm" class="pane">
   <div class="au-wrap">
-    <div class="grpsw"><button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button><button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button><button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button><button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button><button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button><button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button></div>
+    <div class="grpsw"><button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button><button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button><button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button><button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button><button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button><button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button></div>
     <div class="au-head">
       <div><h2 style="margin:0;font-size:20px;font-weight:800">⭐ K-Innovative PTM Feedback</h2>
         <div style="font-size:12.5px;color:var(--txm);margin-top:3px" id="kp-meta">Loading…</div></div>
@@ -8015,14 +8040,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 <!-- ═══ BACHUPALLY AURAVYA 2026 PARENT FEEDBACK ═══ -->
 <div id="pane-auravya" class="pane">
   <div class="au-wrap">
-    <div class="grpsw">
-      <button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button>
-      <button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button>
-      <button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button>
-      <button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button>
-      <button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button>
-      <button data-tab="auravya" class="active" onclick="showTab('auravya')">🎭 Annual Day</button>
-    </div>
+    <div class="grpsw"><button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button><button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button><button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button><button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button><button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button><button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button></div>
     <div class="av-hero">
       <div class="av-hero-l">
         <div class="av-hero-ic">📊</div>
@@ -8105,14 +8123,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 <!-- ═══ PTM 4 PARENT FEEDBACK ═══ -->
 <div id="pane-ptm4" class="pane">
   <div class="au-wrap p4-wrap">
-    <div class="grpsw">
-      <button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button>
-      <button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button>
-      <button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button>
-      <button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button>
-      <button data-tab="ptm4" class="active" onclick="showTab('ptm4')">📋 PTM 4</button>
-      <button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button>
-    </div>
+    <div class="grpsw"><button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button><button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button><button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button><button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button><button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button><button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button></div>
 
     <!-- banner -->
     <div class="p4-banner">
@@ -8203,14 +8214,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 <!-- ═══ IIT (AAKASH) FOUNDATION STUDENT FEEDBACK ═══ -->
 <div id="pane-iit" class="pane">
   <div class="au-wrap">
-    <div class="grpsw">
-      <button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button>
-      <button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button>
-      <button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button>
-      <button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button>
-      <button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button>
-      <button data-tab="iit" class="active" onclick="showTab('iit')">🧪 IIT Foundation</button>
-    </div>
+    <div class="grpsw"><button data-tab="auravya" onclick="showTab('auravya')">🎭 Annual Day</button><button data-tab="ptm4" onclick="showTab('ptm4')">📋 PTM 4</button><button data-tab="term1" onclick="showTab('term1')">📝 Term 1 Feedback</button><button data-tab="kptm" onclick="showTab('kptm')">⭐ K-Innovative PTM</button><button data-tab="ptm" onclick="showTab('ptm')">💬 PTM Feedback</button><button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button></div>
     <div class="au-head">
       <div>
         <h2 style="margin:0;font-size:20px;font-weight:800">🧪 IIT (Aakash) Foundation &mdash; Student Feedback</h2>
@@ -13954,12 +13958,100 @@ function showTab(id,btn){
     if(_tabIdsOf(b).indexOf(id)!==-1) b.classList.add('active');
   });
   try{ syncGroupSwitch(); }catch(e){}
+  try{ syncSideMenus(); }catch(e){}
   /* Switching a tab used to call renderAll(), which redrew all fourteen panels
      — so opening Care Calls cost five seconds, and opening it again cost five
      more. Only the panel being opened is drawn, and only if a filter change has
      left it stale. */
   if(typeof renderTabIfStale==='function') renderTabIfStale(id); else renderAll();
 }
+/* ── SIDEBAR SUBMENUS ────────────────────────────────────────────────────
+   Asked for 21 December 2026: the reports inside a grouped menu entry should
+   be listed in the left panel under it, not only as pills at the top of the
+   pane once you are already inside the group.
+
+   The list is read from that group's own .grpsw switcher rather than written
+   out a second time here, so adding a report to the group puts it in both
+   places at once. A role that may not open a tab never sees its line, because
+   tabAllowed() is applied to each one. */
+function buildSideMenus(){
+  document.querySelectorAll('.sidenav .tb[data-tabs]').forEach(function(btn){
+    if(btn.nextElementSibling && btn.nextElementSibling.classList.contains('submenu'))
+      btn.nextElementSibling.remove();
+    var ids=_tabIdsOf(btn).filter(tabAllowed);
+    if(ids.length<2) return;            /* nothing to expand into */
+    /* Read them in the order the group's own switcher shows them, so the list
+       on the left and the pills on top are in the same order. data-tabs is an
+       access list, not a running order, and the two had drifted apart. */
+    var sw=null;
+    document.querySelectorAll('.grpsw').forEach(function(w){
+      if(!sw && w.querySelector('button[data-tab="'+ids[0]+'"]')) sw=w;
+    });
+    if(sw){
+      var order=Array.prototype.map.call(sw.querySelectorAll('button[data-tab]'),
+        function(b){return b.getAttribute('data-tab');});
+      ids.sort(function(a,b){
+        var ia=order.indexOf(a), ib=order.indexOf(b);
+        if(ia<0)ia=99; if(ib<0)ib=99;
+        return ia-ib;
+      });
+    }
+    if(!btn.querySelector('.caret')){
+      var c=document.createElement('span'); c.className='caret'; c.textContent='\u25b8';
+      btn.appendChild(c);
+    }
+    var wrap=document.createElement('div');
+    wrap.className='submenu';
+    wrap.innerHTML=ids.map(function(id){
+      /* The label and icon the group's own switcher uses for this tab. If that
+         switcher is missing one — a pane still being built, say — fall back to
+         the sidebar entry's own name, and only then to the raw id, so a line
+         never reads as "•term1" to somebody using the menu. */
+      var src=document.querySelector('.grpsw button[data-tab="'+id+'"]');
+      var txt=src?src.textContent.replace(/\s+/g,' ').trim():'';
+      if(!txt){
+        var own=document.querySelector('.tb[onclick*="\''+id+'\'"] .lb');
+        txt=own?own.textContent.trim():id;
+      }
+      /* Split on the first space, NOT on one character: an emoji like \uD83D\uDCDD is two
+         UTF-16 units, so taking a single character tears it in half and the
+         broken pair renders twice — once in the icon slot and once at the
+         front of the label. */
+      var m=txt.match(/^(\S+)\s+([\s\S]+)$/);
+      var ic=m?m[1]:'\u203a', lab=m?m[2]:txt;
+      return '<button type="button" data-tab="'+id+'" onclick="showTab(\''+id+'\')">'+
+        '<span class="sic">'+ic+'</span><span class="lb">'+lab+'</span></button>';
+    }).join('');
+    btn.parentNode.insertBefore(wrap, btn.nextSibling);
+  });
+  syncSideMenus();
+}
+/* Open the group that holds the active tab, mark the active line, and leave
+   any group the reader opened by hand open. */
+function syncSideMenus(){
+  var cur='';
+  var pane=document.querySelector('.pane.active');
+  if(pane) cur=(pane.id||'').replace(/^pane-/,'');
+  document.querySelectorAll('.sidenav .submenu').forEach(function(w){
+    var btn=w.previousElementSibling;
+    var mine=_tabIdsOf(btn).indexOf(cur)!==-1;
+    if(mine){ w.classList.add('open'); btn.classList.add('open'); }
+    w.querySelectorAll('button').forEach(function(b){
+      b.classList.toggle('on', mine && b.getAttribute('data-tab')===cur);
+    });
+  });
+}
+/* Clicking the parent opens its first report AND reveals the list; clicking it
+   again while already inside the group just folds the list away, so it works
+   as a toggle without ever navigating somewhere unexpected. */
+window.toggleSideGroup=function(btn,id){
+  var w=btn.nextElementSibling;
+  var inGroup=btn.classList.contains('active');
+  if(w && w.classList.contains('submenu') && inGroup && w.classList.contains('open')){
+    w.classList.remove('open'); btn.classList.remove('open'); return;
+  }
+  showTab(id,btn);
+};
 // Helper for KPI-card clicks: jump to a tab by id, find its button automatically
 function switchTab(id){
   var pane=document.getElementById('pane-'+id);
@@ -51041,9 +51133,12 @@ window.T1 = (function () {
       /* keep whichever event the reader had open across a refresh */
       var keep=raw&&raw.key, pick=-1;
       if(keep)EVENTS.forEach(function(e,i){if(e&&e.key===keep)pick=i;});
-      if(pick<0)pick=_firstWithRows();
       _paintSwitch();
-      _pick(pick,true);
+      /* Open on All branches unless the reader was already inside a branch and
+         the page is refreshing under them — then keep where they were. */
+      if(keep&&pick>=0){ _pick(pick,true); }
+      else if(EVENTS.length>1){ ALLMODE=true; _renderAll(); }
+      else { _pick(pick<0?_firstWithRows():pick,true); }
       loaded=true;$('av-loader').style.display='none';$('av-body').style.display='flex';
     }catch(e){
       $('av-loader').innerHTML='<div style="color:var(--r);font-weight:700">Could not load Annual Day feedback.</div><div style="font-size:11px;margin-top:6px">'+esc(e.message||e)+'</div><button class="tb" style="margin-top:10px" onclick="window.loadAuravya(true)">Retry</button>';
@@ -51066,16 +51161,19 @@ window.T1 = (function () {
        so it carries index -1 and the report below is swapped for the
        comparison table rather than pointed at different rows. */
     var tot=EVENTS.reduce(function(n,e){return n+((e&&e.rows&&e.rows.length)||0);},0);
-    el.innerHTML=EVENTS.map(function(e,i){
+    /* All branches leads the row, asked for 21 December 2026: the group view is
+       the one to read first, and the branches follow it. */
+    el.innerHTML=
+      '<button type="button" data-i="-1" class="av-allbtn" onclick="window.avPickEvent(-1)" '+
+      'title="Every branch side by side">\uD83C\uDF10 All branches<span class="n">'+tot+'</span></button>'+
+      EVENTS.map(function(e,i){
       var n=(e&&e.rows&&e.rows.length)||0;
       var nm=(e&&e.branch)||'Branch';
       var ev=String((e&&e.event)||'').split('\u2014')[0].replace(/\s*20\d\d\s*$/,'').trim();
       return '<button type="button" data-i="'+i+'"'+(n?'':' class="empty"')+
         ' onclick="window.avPickEvent('+i+')" title="'+esc((e&&e.event)||'')+'">'+
         esc(nm)+(ev?' \u00b7 '+esc(ev):'')+'<span class="n">'+n+'</span></button>';
-    }).join('')+
-      '<button type="button" data-i="-1" class="av-allbtn" onclick="window.avPickEvent(-1)" '+
-      'title="Every branch side by side">\uD83C\uDF10 All branches<span class="n">'+tot+'</span></button>';
+    }).join('');
     _markSwitch();
   }
   function _markSwitch(){
