@@ -6447,8 +6447,8 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 <style id="cs-cont-css">
 /* ══ STAFF CONTINUATION · built to the supplied design, 21 December 2026 ══ */
 #pane-cont .cs-wrap{display:flex;flex-direction:column;gap:16px}
-#pane-cont .cs-k{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
-@media(max-width:1180px){#pane-cont .cs-k{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#pane-cont .cs-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:1180px){#pane-cont .cs-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:720px){#pane-cont .cs-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #pane-cont .cs-kc{display:flex;align-items:center;gap:14px;background:var(--sur);
   border:2px solid var(--kb);border-radius:18px;padding:15px 17px;cursor:pointer;
@@ -6594,10 +6594,6 @@ table.cs-obt td{padding:6px 8px;font-size:11.5px;font-weight:600;color:var(--tx)
 table.cs-obt tbody tr:last-child td{border-bottom:0}
 table.cs-obt td em{display:block;font-style:normal;font-size:9.5px;color:var(--txl);font-weight:700}
 table.cs-obt td.rm{font-weight:500;color:var(--txm);line-height:1.5;min-width:220px}
-.cs-obw{overflow-x:auto}
-table.cs-obt{min-width:720px}
-table.cs-obt th,table.cs-obt td{text-align:left}
-table.cs-obt td.rm{white-space:normal;overflow-wrap:anywhere;min-width:280px;max-width:560px}
 .cs-mut{color:var(--txl);font-style:italic}
 .cs-pct{font-size:11.5px;font-weight:800;border-radius:7px;padding:2px 8px;display:inline-block}
 .cs-pct.g{background:#dcfce7;color:#15803d} .cs-pct.a{background:#fef3c7;color:#b45309}
@@ -6605,6 +6601,18 @@ table.cs-obt td.rm{white-space:normal;overflow-wrap:anywhere;min-width:280px;max
 :root[data-theme="dark"] .cs-pct.g{background:rgba(22,163,74,.22);color:#86efac}
 :root[data-theme="dark"] .cs-pct.a{background:rgba(245,158,11,.2);color:#fcd34d}
 :root[data-theme="dark"] .cs-pct.r{background:rgba(220,38,38,.2);color:#fca5a5}
+.cs-obw{overflow-x:auto}
+table.cs-obt{min-width:720px}
+table.cs-obt th,table.cs-obt td{text-align:left}
+table.cs-obt td.rm{white-space:normal;overflow-wrap:anywhere;min-width:280px;max-width:560px}
+#pane-cont .cs-bsw{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg);
+  border:1px solid var(--bor);border-radius:12px;padding:9px 13px}
+#pane-cont .cs-bsw>span{font-size:10px;font-weight:800;letter-spacing:.09em;color:var(--txl);margin-right:3px}
+#pane-cont .cs-bsw button{border:1px solid var(--bor);background:var(--sur);cursor:pointer;
+  border-radius:999px;padding:6px 15px;font:inherit;font-size:11.5px;font-weight:700;color:var(--txm);
+  transition:all .15s}
+#pane-cont .cs-bsw button:hover{border-color:#7c3aed;color:#7c3aed}
+#pane-cont .cs-bsw button.on{background:#7c3aed;border-color:#7c3aed;color:#fff}
 </style>
 </head>
 <body>
@@ -51669,7 +51677,7 @@ function csIsAcademic(desig){
 }
 
 /* ---- the join ----------------------------------------------------------- */
-var CS_OBS=null, CS_BY={}, CS_OPICK='leave', CS_OMORE=false;
+var CS_OBS=null, CS_BY={}, CS_OPICK='leave', CS_OMORE=false, CS_OBR='';
 function csKeyOf(r){ return String(r.branch||'').toLowerCase()+'|'+String(r.name||'').toLowerCase(); }
 function csIndex(){
   var OBS=(typeof OBS_DATA!=='undefined'&&Array.isArray(OBS_DATA))?OBS_DATA:[];
@@ -51784,15 +51792,14 @@ function csKpi(T, A){
   var n = all.length || 1;
   var pct = function (x) { return Math.round(100 * x / n) + '%'; };
   var K = [
-    ['Total Teachers', all.length, '#2563eb', '#dbeafe', '\uD83D\uDC65', 'Everyone who has answered either form', all],
+    ['Total Staff', all.length, '#2563eb', '#dbeafe', '\uD83D\uDC65',
+      'Everyone who has answered either form', all],
     ['Overall Staying', pct(cnt(all, 'stay')), '#16a34a', '#dcfce7', '\u2714',
       'Willing to continue in AY 2027\u201328', all.filter(function (r) { return r.answer === 'stay'; })],
     ['Overall Leaving', pct(cnt(all, 'leave')), '#f59e0b', '#fef3c7', '\u21AA',
       'Not willing to continue', all.filter(function (r) { return r.answer === 'leave'; })],
     ['Want to Discuss', cnt(all, 'discuss'), '#a855f7', '#f3e8ff', '\uD83D\uDCAC',
-      'Asked to speak to the Management first', all.filter(function (r) { return r.answer === 'discuss'; })],
-    ['Overall Leaving %', pct(cnt(all, 'leave')), '#14b8a6', '#ccfbf1', '\uD83C\uDFDD',
-      'Share of all responses that are leaving', all.filter(function (r) { return r.answer === 'leave'; })]
+      'Asked to speak to the Management first', all.filter(function (r) { return r.answer === 'discuss'; })]
   ];
   return '<div class="cs-k">' + K.map(function (k) {
     var id = csPick(k[0], k[5], k[6]);
@@ -51903,6 +51910,7 @@ var CS_SUB = { leave:'said they will not continue in AY 2027\u201328',
                discuss:'asked to speak to the Management before deciding',
                stay:'said they will continue' };
 window.csObsPick=function(k){ CS_OPICK=k; CS_OMORE=false; csPaintObs(); };
+window.csObsBranch=function(b){ CS_OBR=b; CS_OMORE=false; csPaintObs(); };
 window.csObsMore=function(){ CS_OMORE=!CS_OMORE; csPaintObs(); };
 
 function csObsCard(){
@@ -51911,67 +51919,83 @@ function csObsCard(){
     '<span class="sub">Teacher Observation tracker, joined by name</span></div>' +
     '<div class="cs-obs" id="cs-obs"></div></div>';
 }
+function csObsBranches(){
+  var seen = {}, out = [];
+  ['leave','discuss','stay'].forEach(function (k) {
+    (CS_OBS[k] || []).forEach(function (t) {
+      if (t.branch && !seen[t.branch]) { seen[t.branch] = 1; out.push(t.branch); } }); });
+  var order = ['Bachupally','Boduppal','Keesara','Pocharam','Gowdavalli'];
+  return order.filter(function (b) { return seen[b]; })
+    .concat(out.filter(function (b) { return order.indexOf(b) < 0; }));
+}
+function csGroup(k){
+  return (CS_OBS[k] || []).filter(function (t) { return !CS_OBR || t.branch === CS_OBR; });
+}
 function csPaintObs(){
-  var host=document.getElementById('cs-obs'); if (!host || !CS_OBS) return;
-  var sch=CS_OBS.school;
+  var host = document.getElementById('cs-obs'); if (!host || !CS_OBS) return;
+  var sch = CS_OBS.school;
+
+  var sw = '<div class="cs-bsw"><span>BRANCH</span>' +
+    '<button class="' + (CS_OBR ? '' : 'on') + '" onclick="window.csObsBranch(\'\')">All branches</button>' +
+    csObsBranches().map(function (b) {
+      return '<button class="' + (CS_OBR === b ? 'on' : '') + '" onclick="window.csObsBranch(' +
+        JSON.stringify(b).replace(/"/g, '&quot;') + ')">' + csEsc(b) + '</button>'; }).join('') +
+    '</div>';
 
   /* the three groups side by side, so the comparison is the first thing read */
-  var cmp='<div class="cs-cmp">' + ['leave','discuss','stay'].map(function(k){
-    var S=csStats(CS_OBS[k]||[]);
-    var d=(S.avg!=null && sch!=null) ? S.avg-sch : null;
-    var dist=[['Below 3.00',S.low,'#dc2626'],['3.00 to 3.99',S.mid,'#f59e0b'],['4.00 and above',S.high,'#16a34a']];
-    var tot=S.withObs.length||1;
-    return '<button class="cs-cmpc' + (k===CS_OPICK?' on':'') + '" onclick="window.csObsPick(\'' + k + '\')">' +
+  var cmp = '<div class="cs-cmp">' + ['leave','discuss','stay'].map(function (k) {
+    var S = csStats(csGroup(k));
+    var d = (S.avg != null && sch != null) ? S.avg - sch : null;
+    var dist = [['Below 3.00', S.low, '#dc2626'], ['3.00 to 3.99', S.mid, '#f59e0b'],
+                ['4.00 and above', S.high, '#16a34a']];
+    var tot = S.withObs.length || 1;
+    return '<button class="cs-cmpc' + (k === CS_OPICK ? ' on' : '') +
+      '" onclick="window.csObsPick(\'' + k + '\')">' +
       '<span class="t">' + CS_LBL[k] + '</span>' +
-      '<span class="v">' + (S.avg==null?'\u2013':S.avg.toFixed(2)) + '<em>average mark out of 5</em></span>' +
-      '<span class="m">' + S.withObs.length + ' of ' + S.total + ' staff have observations \u00b7 ' +
-        S.rows.length + ' lessons seen</span>' +
-      '<span class="bar2">' + dist.map(function(x){
-        return '<i style="width:' + (x[1]/tot*100) + '%;background:' + x[2] + '" title="' + x[0] + ': ' + x[1] + '"></i>'; }).join('') +
+      '<span class="v">' + (S.avg == null ? '\u2013' : S.avg.toFixed(2)) +
+        '<em>average mark out of 5</em></span>' +
+      '<span class="m">' + S.withObs.length + ' of ' + S.total +
+        ' staff have observations \u00b7 ' + S.rows.length + ' lessons seen</span>' +
+      '<span class="bar2">' + dist.map(function (x) {
+        return '<i style="width:' + (x[1] / tot * 100) + '%;background:' + x[2] + '"></i>'; }).join('') +
       '</span>' +
-      '<span class="lg">' + dist.map(function(x){
-        return '<u><i style="background:' + x[2] + '"></i>' + x[0] + ' \u00b7 <b>' + x[1] + '</b></u>'; }).join('') + '</span>' +
-      '<span class="d">' + (d==null?'' : (d>=0?'+':'') + d.toFixed(2) + ' against the school average of ' + sch.toFixed(2)) + '</span>' +
+      '<span class="lg">' + dist.map(function (x) {
+        return '<u><i style="background:' + x[2] + '"></i>' + x[0] + ' \u00b7 <b>' + x[1] + '</b></u>'; }).join('') +
+      '</span>' +
+      '<span class="d">' + (d == null ? '' : (d >= 0 ? '+' : '') + d.toFixed(2) +
+        ' against the school average of ' + sch.toFixed(2)) + '</span>' +
       '</button>'; }).join('') + '</div>';
 
-  var S=csStats(CS_OBS[CS_OPICK]||[]);
+  var S = csStats(csGroup(CS_OPICK));
   if (!S.withObs.length)
-    return void (host.innerHTML = cmp + '<div class="cs-none">Nobody in this group has a record in the observation tracker.</div>');
+    return void (host.innerHTML = sw + cmp +
+      '<div class="cs-none">Nobody in this group has a record in the observation tracker' +
+      (CS_OBR ? ' at ' + csEsc(CS_OBR) : '') + '.</div>');
 
-  var band=function(v){ return v>=4?'g':v>=3.25?'a':'r'; };
-  var mini=function(title, obj, firstCol, staffWord){
-    var ks=Object.keys(obj).sort(function(a,b){ return obj[b].s.length-obj[a].s.length; });
-    if (!ks.length) return '';
-    return '<div class="cs-mini"><h5>' + title + '</h5>' +
-      '<table class="cs-t2"><thead><tr><th>' + firstCol + '</th><th class="n">' + staffWord +
-      '</th><th class="n">Lessons seen</th><th class="n">Average mark</th></tr></thead><tbody>' +
-      ks.map(function(k){
-        var a=csAvg(obj[k].s);
-        var staff = (typeof obj[k].staff==='number') ? obj[k].staff : Object.keys(obj[k].staff).length;
-        return '<tr><td>' + csEsc(k) + '</td><td class="n">' + staff + '</td>' +
-          '<td class="n">' + obj[k].s.length + '</td>' +
-          '<td class="n"><span class="cs-pct ' + band(a) + '">' + a.toFixed(2) + '</span></td></tr>'; }).join('') +
-      '</tbody></table></div>'; };
-
-  var list=CS_OMORE ? S.per : S.per.slice(0,12);
-  var who='<div class="cs-mini wide"><h5>Every ' + CS_LBL[CS_OPICK].toLowerCase() +
-    ' member of staff who has been observed \u2014 weakest mark first. Tap a name for their full record.</h5>' +
+  var band = function (v) { return v >= 4 ? 'g' : v >= 3.25 ? 'a' : 'r'; };
+  var list = CS_OMORE ? S.per : S.per.slice(0, 12);
+  var who = '<div class="cs-mini wide"><h5>Every ' + CS_LBL[CS_OPICK].toLowerCase() +
+    ' member of staff who has been observed' + (CS_OBR ? ' at ' + csEsc(CS_OBR) : '') +
+    ' \u2014 weakest mark first. Tap a name for their full record.</h5>' +
     '<table class="cs-t2 cs-people"><thead><tr><th>Name</th><th>Branch</th><th>Role</th>' +
     '<th class="n">Lessons seen</th><th class="n">Average mark</th></tr></thead><tbody>' +
-    list.map(function(p){
-      var id=csPick(p.t.name, p.t.branch + ' \u00b7 ' + CS_SUB[CS_OPICK] + ' \u00b7 ' +
+    list.map(function (p) {
+      var id = csPick(p.t.name, p.t.branch + ' \u00b7 ' + CS_SUB[CS_OPICK] + ' \u00b7 ' +
         p.n + ' lessons seen \u00b7 average ' + p.avg.toFixed(2), [p.t.row]);
-      return '<tr><td><span class="cs-dot" style="background:' + (CS_COL[p.t.branch]||'#94a3b8') + '"></span>' +
-        '<button class="cs-n plain" onclick="contOpen(\'' + id + '\')">' + csEsc(p.t.name) + '</button></td>' +
-        '<td>' + csEsc(p.t.branch) + '</td><td class="rl">' + csEsc(p.t.role||'\u2013') + '</td>' +
+      return '<tr><td><span class="cs-dot" style="background:' + (CS_COL[p.t.branch] || '#94a3b8') +
+        '"></span><button class="cs-n plain" onclick="contOpen(\'' + id + '\')">' +
+        csEsc(p.t.name) + '</button></td>' +
+        '<td>' + csEsc(p.t.branch) + '</td><td class="rl">' + csEsc(p.t.role || '\u2013') + '</td>' +
         '<td class="n">' + p.n + '</td>' +
-        '<td class="n"><span class="cs-pct ' + band(p.avg) + '">' + p.avg.toFixed(2) + '</span></td></tr>'; }).join('') +
+        '<td class="n"><span class="cs-pct ' + band(p.avg) + '">' + p.avg.toFixed(2) +
+        '</span></td></tr>'; }).join('') +
     '</tbody></table>' +
-    (S.per.length>12 ? '<button class="cs-more" onclick="window.csObsMore()">' +
-      (CS_OMORE?'Show the weakest 12':'Show all ' + S.per.length) + '</button>' : '') + '</div>';
+    (S.per.length > 12 ? '<button class="cs-more" onclick="window.csObsMore()">' +
+      (CS_OMORE ? 'Show the weakest 12' : 'Show all ' + S.per.length) + '</button>' : '') + '</div>';
 
-  var miss=S.total-S.withObs.length;
-  var foot='<div class="cs-foot">Showing <b>' + CS_LBL[CS_OPICK].toLowerCase() + '</b> staff \u00b7 ' +
+  var miss = S.total - S.withObs.length;
+  var foot = '<div class="cs-foot">Showing <b>' + CS_LBL[CS_OPICK].toLowerCase() + '</b> staff' +
+    (CS_OBR ? ' at <b>' + csEsc(CS_OBR) + '</b>' : ' across all branches') + ' \u00b7 ' +
     CS_SUB[CS_OPICK] + '. ' + (miss ? miss + ' of the ' + S.total +
     ' have no record in the observation tracker and are left out of every figure above. ' : '') +
     'Names are joined between the continuation form and the tracker allowing for titles, ' +
@@ -51979,11 +52003,9 @@ function csPaintObs(){
     (CS_OBS.admin && CS_OBS.admin.total ? ' Admin staff are included where the role teaches \u2014 ' +
       CS_OBS.admin.matched + ' of ' + CS_OBS.admin.total + ' are observed.' : '') + '</div>';
 
-  host.innerHTML = cmp + '<div class="cs-grid">' +
-    mini('Average mark by branch', S.byB, 'Branch', 'Staff') +
-    mini('Average mark by subject', S.byS, 'Subject', 'Teachers') +
-    who + '</div>' + foot;
+  host.innerHTML = sw + cmp + who + foot;
 }
+
 
 /* ---- entry point --------------------------------------------------------- */
 function csRender(C, note){
