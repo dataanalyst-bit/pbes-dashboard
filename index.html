@@ -3706,21 +3706,143 @@ document.addEventListener('DOMContentLoaded', async () => {
 .av-action strong{display:block;margin-bottom:4px}
 @media(max-width:760px){.av-chart-grid{grid-template-columns:1fr}.av-chart-card{min-height:260px}}
 
+/* ══ ANNUAL DAY — "Insights at a Glance" layout, 19 December 2026 ══
+   Built to the design Prashant sent: a gradient hero, round colour-coded KPI
+   icons, a tinted grade table and a bar chart beside it. The figures are not
+   from that image — they are computed from the live sheet, so what is matched
+   here is the layout, never the numbers. */
+#pane-auravya .av-hero{background:linear-gradient(118deg,#1e3a8a 0%,#1d4ed8 52%,#2563eb 100%);
+  border-radius:18px;padding:17px 22px;display:flex;align-items:center;gap:16px;
+  justify-content:space-between;flex-wrap:wrap;box-shadow:0 10px 26px rgba(29,78,216,.26);margin-bottom:14px}
+#pane-auravya .av-hero-l{display:flex;align-items:center;gap:14px;min-width:0}
+#pane-auravya .av-hero-ic{width:46px;height:46px;border-radius:12px;flex:0 0 auto;
+  background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:25px}
+#pane-auravya .av-hero h2{margin:0;font-size:25px;font-weight:800;color:#fff;letter-spacing:-.5px;line-height:1.15}
+#pane-auravya .av-hero .av-hsub{margin-top:1px;font-size:14.5px;font-style:italic;color:#bfdbfe;font-weight:600}
+#pane-auravya .av-hero-r{display:flex;align-items:center;gap:11px;background:#dbeafe;
+  border-radius:13px;padding:9px 15px;color:#1e3a8a}
+#pane-auravya .av-hero-r .ic{width:31px;height:31px;border-radius:9px;background:#2563eb;
+  display:grid;place-items:center;font-size:16px;flex:0 0 auto}
+#pane-auravya .av-hero-r b{display:block;font-size:12.5px;font-weight:800;white-space:nowrap}
+#pane-auravya .av-hero-r span{display:block;font-size:11.5px;font-weight:600;opacity:.82;white-space:nowrap}
+
+/* KPI cards: five across, then four. Each is a tinted panel with a round
+   coloured icon, exactly as in the design. */
+#pane-auravya .av-kpis{display:grid;gap:11px;margin-bottom:14px;
+  grid-template-columns:repeat(auto-fit,minmax(188px,1fr))}
+#pane-auravya .av-kpis.row2{grid-template-columns:repeat(auto-fit,minmax(224px,1fr))}
+#pane-auravya .av-k{display:flex;align-items:center;gap:13px;border-radius:15px;padding:13px 15px;
+  border:1.5px solid transparent;cursor:pointer;text-align:left;font:inherit;width:100%;
+  transition:transform .14s,box-shadow .14s}
+#pane-auravya .av-k:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(30,58,138,.15)}
+#pane-auravya .av-k .ic{width:48px;height:48px;border-radius:50%;flex:0 0 auto;
+  display:grid;place-items:center;font-size:23px;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.14)}
+#pane-auravya .av-k .tx{min-width:0;display:block}
+#pane-auravya .av-k .v,#pane-auravya .av-k .l,#pane-auravya .av-k .d{display:block}
+#pane-auravya .av-k .v{font-size:25px;font-weight:800;letter-spacing:-.7px;line-height:1.1;color:#0f2a52}
+#pane-auravya .av-k .l{font-size:14px;font-weight:800;color:#1e3a5f;margin-top:1px}
+#pane-auravya .av-k .d{font-size:11.5px;color:#64748b;font-weight:600;margin-top:1px;line-height:1.3}
+
+/* Section heading tabs — the dark rounded label sitting on the panel. */
+#pane-auravya .av-panel{background:#fff;border:1.5px solid #e3ecf7;border-radius:16px;
+  overflow:hidden;box-shadow:0 3px 12px rgba(30,58,138,.07)}
+#pane-auravya .av-ptab{display:inline-flex;align-items:center;gap:9px;
+  background:linear-gradient(118deg,#1e3a8a,#2563eb);color:#fff;font-weight:800;font-size:15px;
+  padding:11px 24px 11px 17px;border-radius:0 16px 16px 0;margin:0 0 2px -1px}
+#pane-auravya .av-pbody{padding:6px 14px 14px}
+#pane-auravya .av-duo{display:grid;grid-template-columns:minmax(420px,1.25fr) minmax(320px,1fr);
+  gap:14px;align-items:start}
+@media (max-width:1050px){#pane-auravya .av-duo{grid-template-columns:1fr}}
+
+/* The grade table, with a tint per row and a green badge on the last column. */
+#pane-auravya .av-gt{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
+#pane-auravya .av-gt th{background:#eef4fc;color:#1e3a5f;font-weight:800;font-size:12.5px;
+  padding:10px 11px;text-align:center;border-bottom:2px solid #d7e5f7;white-space:nowrap}
+#pane-auravya .av-gt th:first-child{text-align:left;border-radius:9px 0 0 0}
+#pane-auravya .av-gt th:last-child{border-radius:0 9px 0 0}
+#pane-auravya .av-gt td{padding:11px;text-align:center;border-bottom:1px solid #eef3f9;
+  font-weight:700;color:#1e3a5f;font-variant-numeric:tabular-nums}
+#pane-auravya .av-gt td:first-child{text-align:left;font-weight:800}
+#pane-auravya .av-gt tr{cursor:pointer}
+#pane-auravya .av-gt tr:hover td{background:#f4f9ff}
+#pane-auravya .av-gt tr.g0 td:first-child{background:#eff6ff}
+#pane-auravya .av-gt tr.g1 td:first-child{background:#f0fdf4}
+#pane-auravya .av-gt tr.g2 td:first-child{background:#fff7ed}
+#pane-auravya .av-gt tr.g3 td:first-child{background:#faf5ff}
+#pane-auravya .av-gt .bdg{display:inline-block;background:#dcfce7;color:#15803d;font-weight:800;
+  border-radius:999px;padding:3px 13px;font-size:12.5px}
+#pane-auravya .av-gt .bdg.mid{background:#fef3c7;color:#92400e}
+#pane-auravya .av-gt .bdg.low{background:#fee2e2;color:#b91c1c}
+#pane-auravya .av-gchart{height:290px;padding:10px 6px 2px}
+
+/* The lower half, to the second design: rating donut with a written legend,
+   two horizontal bar charts and the takeaways list, two across. */
+#pane-auravya .av-quad{display:grid;grid-template-columns:repeat(2,minmax(380px,1fr));
+  gap:14px;margin-top:14px;align-items:start}
+@media (max-width:1050px){#pane-auravya .av-quad{grid-template-columns:1fr}}
+#pane-auravya .av-dist-row{display:grid;grid-template-columns:minmax(190px,1fr) minmax(190px,1.05fr);
+  gap:14px;align-items:center}
+#pane-auravya .av-dist-c{height:250px;position:relative}
+#pane-auravya .av-hbar{height:272px;padding:4px 2px 0}
+/* The legend is a written list, not chips: each line names the band and its
+   count, so the chart can be read without hovering anything. */
+#pane-auravya .av-leg{display:flex;flex-direction:column;gap:11px}
+#pane-auravya .av-leg button{display:flex;align-items:center;gap:10px;background:none;border:0;
+  padding:3px 5px;border-radius:9px;font:inherit;font-size:14px;font-weight:700;color:#1e3a5f;
+  cursor:pointer;text-align:left;width:100%;transition:.13s}
+#pane-auravya .av-leg button:hover{background:#f1f7ff;transform:translateX(2px)}
+#pane-auravya .av-leg i{width:14px;height:14px;border-radius:50%;flex:0 0 auto}
+#pane-auravya .av-take{display:flex;flex-direction:column;gap:9px;padding-top:4px}
+#pane-auravya .av-take .t{display:flex;align-items:center;gap:12px;border-radius:12px;
+  padding:11px 14px;font-size:13.5px;font-weight:700;color:#1e3a5f;line-height:1.4}
+#pane-auravya .av-take .t .ic{width:27px;height:27px;border-radius:50%;flex:0 0 auto;
+  display:grid;place-items:center;color:#fff;font-size:15px;font-weight:800}
+#pane-auravya .av-take .t b{font-weight:800}
+html[data-theme="dark"] #pane-auravya .av-leg button{color:var(--tx)}
+html[data-theme="dark"] #pane-auravya .av-leg button:hover{background:rgba(255,255,255,.06)}
+html[data-theme="dark"] #pane-auravya .av-take .t{color:var(--tx)}
+
+html[data-theme="dark"] #pane-auravya .av-panel{background:var(--cd);border-color:var(--bd)}
+html[data-theme="dark"] #pane-auravya .av-gt th{background:rgba(255,255,255,.05);color:var(--tx);border-bottom-color:var(--bd)}
+html[data-theme="dark"] #pane-auravya .av-gt td{color:var(--tx);border-bottom-color:var(--bd)}
+html[data-theme="dark"] #pane-auravya .av-gt tr.g0 td:first-child,
+html[data-theme="dark"] #pane-auravya .av-gt tr.g1 td:first-child,
+html[data-theme="dark"] #pane-auravya .av-gt tr.g2 td:first-child,
+html[data-theme="dark"] #pane-auravya .av-gt tr.g3 td:first-child{background:rgba(255,255,255,.04)}
+html[data-theme="dark"] #pane-auravya .av-k .v,
+html[data-theme="dark"] #pane-auravya .av-k .l{color:var(--tx)}
+html[data-theme="dark"] #pane-auravya .av-k .d{color:var(--txm)}
+
 /* The Annual Day event switcher. One row of pills, one per branch event; the
    count rides along so an event with no responses yet is obvious before it is
    opened rather than after. */
-#pane-auravya .av-evsw{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px}
-#pane-auravya .av-evsw button{display:inline-flex;align-items:center;gap:7px;
-  background:var(--cd);border:1px solid var(--bd);border-radius:999px;
-  padding:7px 15px;font:inherit;font-size:12.5px;font-weight:700;color:var(--tx);
-  cursor:pointer;transition:.14s}
-#pane-auravya .av-evsw button:hover{border-color:var(--ac);transform:translateY(-1px)}
-#pane-auravya .av-evsw button.on{background:linear-gradient(135deg,var(--ac),#0f2f4f);
-  color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(18,58,99,.22)}
-#pane-auravya .av-evsw button .n{font-size:11px;font-weight:800;opacity:.72;
-  background:rgba(0,0,0,.07);border-radius:999px;padding:1px 7px}
-#pane-auravya .av-evsw button.on .n{background:rgba(255,255,255,.22);opacity:1}
-#pane-auravya .av-evsw button.empty{opacity:.55}
+/* The branch switcher sits on a near-white page, so a white pill with a hairline
+   border all but disappears there — which is what Prashant reported. Each pill
+   now carries its own filled background, a 2px border and a shadow, so an
+   unselected branch is plainly a button, and the selected one is unmistakable. */
+#pane-auravya .av-evsw{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 13px;
+  padding:11px 13px;background:#eef4fc;border:1.5px solid #d7e5f7;border-radius:14px;
+  align-items:center}
+#pane-auravya .av-evsw::before{content:'Branch';font-size:11px;font-weight:800;
+  letter-spacing:.09em;text-transform:uppercase;color:#64748b;margin-right:2px}
+#pane-auravya .av-evsw button{display:inline-flex;align-items:center;gap:9px;
+  background:#fff;border:2px solid #c7d9ef;border-radius:999px;
+  padding:9px 18px;font:inherit;font-size:13.5px;font-weight:800;color:#1e3a5f;
+  cursor:pointer;transition:.14s;box-shadow:0 2px 5px rgba(30,58,138,.09)}
+#pane-auravya .av-evsw button:hover{border-color:#2563eb;color:#1d4ed8;
+  transform:translateY(-2px);box-shadow:0 6px 14px rgba(37,99,235,.2)}
+#pane-auravya .av-evsw button.on{background:linear-gradient(118deg,#1e3a8a,#2563eb);
+  color:#fff;border-color:#1e3a8a;box-shadow:0 6px 16px rgba(30,58,138,.34)}
+#pane-auravya .av-evsw button .n{font-size:12px;font-weight:800;
+  background:#e2ecfa;color:#1d4ed8;border-radius:999px;padding:2px 9px}
+#pane-auravya .av-evsw button.on .n{background:rgba(255,255,255,.26);color:#fff}
+#pane-auravya .av-evsw button.empty{opacity:.62}
+#pane-auravya .av-evsw button.empty .n{background:#e9eef4;color:#64748b}
+html[data-theme="dark"] #pane-auravya .av-evsw{background:rgba(255,255,255,.04);border-color:var(--bd)}
+html[data-theme="dark"] #pane-auravya .av-evsw button{background:var(--cd);border-color:var(--bd);color:var(--tx)}
+html[data-theme="dark"] #pane-auravya .av-evsw button .n{background:rgba(255,255,255,.1);color:var(--tx)}
+html[data-theme="dark"] #pane-auravya .av-evsw button.on{background:linear-gradient(118deg,#1e3a8a,#2563eb);
+  color:#fff;border-color:#2563eb}
 /* Auravya dashboard alignment with the Parentz Feedback report */
 .av-nlp-grid .av-chart-card{border-radius:14px;padding:16px 18px}
 .av-nlp-grid .av-chart-head h4{font-family:Inter,sans-serif;font-size:13px;font-weight:800;letter-spacing:0;color:var(--tx)}
@@ -7871,15 +7993,22 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
       <button data-tab="iit" onclick="showTab('iit')">🧪 IIT Foundation</button>
       <button data-tab="auravya" class="active" onclick="showTab('auravya')">🎭 Annual Day</button>
     </div>
-    <div class="au-head">
-      <div>
-        <h2 id="av-title" style="margin:0;font-size:20px;font-weight:800">🎭 Annual Day — Parent Feedback</h2>
-        <div id="av-meta" style="font-size:12.5px;color:var(--txm);margin-top:3px">Loading parent responses…</div>
+    <div class="av-hero">
+      <div class="av-hero-l">
+        <div class="av-hero-ic">📊</div>
+        <div>
+          <h2 id="av-title">Annual Day — Parent Feedback</h2>
+          <div class="av-hsub">Insights at a Glance</div>
+        </div>
       </div>
-      <div class="au-ctl">
-        <span id="av-chip" class="scope-chip"><i></i>Annual Day</span>
-        <span id="av-status" class="exm-status"></span>
+      <div class="av-hero-r">
+        <div class="ic">📅</div>
+        <div><b id="av-period">Survey Period: —</b><span id="av-meta">Loading parent responses…</span></div>
       </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-6px 0 8px">
+      <span id="av-chip" class="scope-chip"><i></i>Annual Day</span>
+      <span id="av-status" class="exm-status"></span>
     </div>
     <!-- One tab for all three Annual Days. Every branch runs the same six
          questions, so the whole report below works unchanged for each; only
@@ -7887,25 +8016,46 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
     <div id="av-events" class="av-evsw"></div>
     <div id="av-loader" class="exm-loader"><div class="sp"></div><div>Analysing Auravya parent feedback…<br><span>Class groups · ratings · parent comments</span></div></div>
     <div id="av-body" style="display:none;flex-direction:column;gap:16px">
-      <div id="av-kpis" class="au-kpis"></div>
-      <div class="au-sec">
-        <h3>Grade-group analysis</h3>
-        <div class="sub">Prep (EY classes), Grades 1–3, Grades 4–6 and Grades 7–9. Groups are derived from each student’s Grade and Section response. Averages are calculated from the four rating questions, each scored out of five.</div>
-        <div id="av-groups"></div>
-      </div>
-      <div class="au-sec">
-        <h3>Parent voice — NLP & sentiment analytics</h3>
-        <div class="sub">Question 5 is used only for grouped enjoyment keywords. Satisfied/not satisfied is calculated using Seating, Performances, Staff support, Overall ratings and the Question 6 remark. Every drill-down shows the matched parent, student, contact, ratings and both written answers.</div>
-        <div id="av-nlp-summary"></div>
-        <div class="av-chart-grid av-nlp-grid">
-          <div class="av-chart-card"><div class="av-chart-head"><h4>Overall rating distribution</h4><button type="button" onclick="window.avExpandChart('av-dist-chart')">Expand ↗</button></div><canvas id="av-dist-chart"></canvas></div>
-          <div class="av-chart-card av-q6-keyword-card"><div class="av-chart-head"><h4>Question 6 · One primary improvement theme per student</h4><button type="button" onclick="window.avExpandChart('av-q6-kw-chart')">Expand ↗</button></div><canvas id="av-q6-kw-chart"></canvas><div class="av-method-note">Each student/class combination is assigned to one best-fit theme only. Multiple parent submissions for the same student stay in that one category. Unmatched students appear under “Other / general feedback”. Click a bar to view all matching parent records.</div></div>
-          <div class="av-chart-card"><div class="av-chart-head"><h4>What parents enjoyed — keyword groups (Question 5)</h4><button type="button" onclick="window.avExpandChart('av-enjoy-kw-chart')">Expand ↗</button></div><canvas id="av-enjoy-kw-chart"></canvas></div>
+      <div id="av-kpis"></div>
+      <div class="av-duo">
+        <div class="av-panel">
+          <div class="av-ptab">📊 Grade-wise Performance</div>
+          <div class="av-pbody"><div id="av-groups"></div></div>
+        </div>
+        <div class="av-panel">
+          <div class="av-ptab">📈 Overall Rating by Grade Group</div>
+          <div class="av-pbody"><div class="av-gchart"><canvas id="av-grade-chart"></canvas></div></div>
         </div>
       </div>
       <div class="au-sec">
-        <h3>Management insights and recommended actions</h3>
-        <div id="av-actions"></div>
+        <div class="sub">Prep (EY classes), Grades 1–3, Grades 4–6 and Grades 7–9. Groups are derived from each student’s Grade and Section response. Averages are calculated from the four rating questions, each scored out of five.</div>
+      </div>
+      <div class="av-quad">
+        <div class="av-panel">
+          <div class="av-ptab">🥧 Overall rating distribution</div>
+          <div class="av-pbody">
+            <div class="av-dist-row">
+              <div class="av-dist-c"><canvas id="av-dist-chart"></canvas></div>
+              <div id="av-dist-legend" class="av-leg"></div>
+            </div>
+          </div>
+        </div>
+        <div class="av-panel">
+          <div class="av-ptab">📊 Question 6 – One primary improvement theme per student</div>
+          <div class="av-pbody"><div class="av-hbar"><canvas id="av-q6-kw-chart"></canvas></div></div>
+        </div>
+        <div class="av-panel">
+          <div class="av-ptab">⭐ What parents enjoyed – Question 5 keyword groups</div>
+          <div class="av-pbody"><div class="av-hbar"><canvas id="av-enjoy-kw-chart"></canvas></div></div>
+        </div>
+        <div class="av-panel">
+          <div class="av-ptab">💡 Leadership takeaways</div>
+          <div class="av-pbody"><div id="av-actions" class="av-take"></div></div>
+        </div>
+      </div>
+      <div class="au-sec">
+        <div class="sub">Question 5 is used only for grouped enjoyment keywords. Satisfied/not satisfied is calculated using Seating, Performances, Staff support, Overall ratings and the Question 6 remark. Each student/class combination is assigned to one Question 6 theme only; unmatched students appear under “Other / general feedback”. Every drill-down shows the matched parent, student, contact, ratings and both written answers.</div>
+        <div id="av-nlp-summary"></div>
       </div>
       <div id="av-src" style="font-size:11px;color:var(--txm);padding:4px 2px"></div>
     </div>
@@ -50551,8 +50701,9 @@ window.T1 = (function () {
     var enjoyKw=extractEnjoyKeywords(enjoyed),improveThemes=themeCounts(suggestions,SUGGEST_THEMES),enjoyThemes=themeCounts(enjoyed,ENJOY_THEMES);
     /* the branch comes from the event now, not from a constant: this line read
        "Bachupally" under every event when the tab took all three */
-    $('av-meta').textContent=n+' live parent responses · '+(raw.source||'PBES-All Reports 2026-27')+
-      ' · '+(raw.branch||'')+(raw.held?' · '+raw.held:'');
+    /* this line sits inside the hero panel now, so it stays short */
+    $('av-meta').textContent=n+' responses · read '+
+      new Date(raw.generatedAt||Date.now()).toLocaleString();
     var dimensionMeans=[
       mean(a.map(function(r){return score(r[2]);})), // Seating
       mean(a.map(function(r){return score(r[4]);})), // Staff support
@@ -50566,18 +50717,42 @@ window.T1 = (function () {
     var staffRows=a.filter(function(r){return Number.isFinite(score(r[4]));});
     var performanceRows=a.filter(function(r){return Number.isFinite(score(r[3]));});
     var overallRows=a.filter(function(r){return Number.isFinite(score(r[5]));});
-    $('av-kpis').innerHTML=[
-      [n,'RESPONSES','All submitted records',a],
-      [dimensionMeans[0]===null?'—':dimensionMeans[0].toFixed(2)+'/5','SEATING','Average seating rating',seatingRows],
-      [dimensionMeans[1]===null?'—':dimensionMeans[1].toFixed(2)+'/5','STAFF SUPPORT','Average staff support rating',staffRows],
-      [dimensionMeans[2]===null?'—':dimensionMeans[2].toFixed(2)+'/5','PERFORMANCE','Average student performance rating',performanceRows],
-      [dimensionMeans[3]===null?'—':dimensionMeans[3].toFixed(2)+'/5','OVERALL','Average overall event rating',overallRows],
-      [averageRatingPct===null?'—':averageRatingPct.toFixed(1)+'%','AVERAGE OF RATING',
-        averageRating===null?'Average across four rating areas':averageRating.toFixed(2)+'/5 across four rating areas',ratedRows],
-      [improvementRows.length+' ('+pctOfTotal(improvementRows.length)+'%)','IMPROVEMENT PRIORITY','Staff support rated 1–3 · % of all responses',improvementRows],
-      [enjoyed.length+' ('+pctOfTotal(enjoyed.length)+'%)','ENJOYMENT COMMENTS','Column 5 · % of all responses',enjoyed],
-      [suggestions.length+' ('+pctOfTotal(suggestions.length)+'%)','SUGGESTION COMMENTS','Column 6 · % of all responses',suggestions]
-    ].map(function(k,i){return '<button class="au-kpi av-click-kpi" type="button" onclick="window.avKpiDrill('+i+')" aria-label="Open '+esc(k[1])+' details"><div class="v">'+esc(k[0])+'</div><div class="k">'+esc(k[1])+'</div><div class="d">'+esc(k[2])+'</div><span class="av-tap-hint">Tap to view data ↗</span></button>';}).join('');
+    /* Icon, ring colour and panel tint per card, in the order the design sets
+       them out: five across, then four. */
+    var KSTYLE=[
+      ['\uD83D\uDC65','#3b82f6','#eff6ff','#dbeafe'],
+      ['\u2705','#22c55e','#f0fdf4','#dcfce7'],
+      ['\u2B50','#a855f7','#faf5ff','#f3e8ff'],
+      ['\uD83E\uDDEA','#fb923c','#fff7ed','#ffedd5'],
+      ['\uD83C\uDFC6','#06b6d4','#ecfeff','#cffafe'],
+      ['\uD83D\uDCC8','#22c55e','#f0fdf4','#dcfce7'],
+      ['\uD83D\uDCC5','#ec4899','#fdf2f8','#fce7f3'],
+      ['\uD83D\uDCAC','#3b82f6','#eff6ff','#dbeafe'],
+      ['\u2B50','#f59e0b','#fffbeb','#fef3c7']
+    ];
+    var KD=[
+      [n,'Responses','All submitted records'],
+      [dimensionMeans[0]===null?'—':dimensionMeans[0].toFixed(2)+'/5','Rating','Average seating rating'],
+      [dimensionMeans[1]===null?'—':dimensionMeans[1].toFixed(2)+'/5','Staff Support','Average staff support rating'],
+      [dimensionMeans[2]===null?'—':dimensionMeans[2].toFixed(2)+'/5','Performance','Average student performance rating'],
+      [dimensionMeans[3]===null?'—':dimensionMeans[3].toFixed(2)+'/5','Overall','Average overall event rating'],
+      [averageRatingPct===null?'—':averageRatingPct.toFixed(1)+'%','Favourable Rating',
+        averageRating===null?'Average across four rating areas':averageRating.toFixed(2)+'/5 across four rating areas'],
+      [improvementRows.length+' ('+pctOfTotal(improvementRows.length)+'%)','Improvement Priority','Staff support rated 1–3'],
+      [enjoyed.length+' ('+pctOfTotal(enjoyed.length)+'%)','Enjoyment Comments','Column 5 - % of all responses'],
+      [suggestions.length+' ('+pctOfTotal(suggestions.length)+'%)','Suggestions','Column 6 - % of all responses']
+    ];
+    var kcard=function(i){
+      var k=KD[i],st=KSTYLE[i];
+      return '<button class="av-k av-click-kpi" type="button" style="background:'+st[2]+
+        ';border-color:'+st[3]+'" onclick="window.avKpiDrill('+i+')" aria-label="Open '+esc(k[1])+' details">'+
+        '<span class="ic" style="background:'+st[1]+'">'+st[0]+'</span>'+
+        '<span class="tx"><span class="v">'+esc(k[0])+'</span>'+
+        '<span class="l">'+esc(k[1])+'</span><span class="d">'+esc(k[2])+'</span></span></button>';
+    };
+    $('av-kpis').innerHTML=
+      '<div class="av-kpis">'+[0,1,2,3,4].map(kcard).join('')+'</div>'+
+      '<div class="av-kpis row2">'+[5,6,7,8].map(kcard).join('')+'</div>';
     window.__avKpiDocs=[a,seatingRows,staffRows,performanceRows,overallRows,ratedRows,improvementRows,enjoyed,suggestions];
     window.avKpiDrill=function(i){
       var ds=window.__avKpiDocs[i]||[];
@@ -50588,12 +50763,78 @@ window.T1 = (function () {
       openDrill(['All responses','Seating ratings','Staff support ratings','Performance ratings','Overall ratings','Average of Rating — source records','Staff support ratings 1–3 — improvement priority','Enjoyment comments','Suggestion comments'][i],
         'Tap a record to inspect the underlying response.',docs);
     };
-    $('av-groups').innerHTML='<div class="av-table-wrap"><table class="av-table"><thead><tr><th>Grade group</th><th>Responses</th><th>Seating</th><th>Performances</th><th>Staff support</th><th>Overall</th><th>Overall 4–5</th></tr></thead><tbody>'+
-      BAND_ORDER.map(function(b){var x=bs[b],pct=x.overall.length?Math.round(x.overall.filter(function(v){return v>=4;}).length/x.overall.length*100):0;return '<tr class="av-tap-row" tabindex="0" onclick="window.avGroupDrill(\''+b+'\')"><td><b>'+b+'</b></td><td>'+x.n+'</td>'+x.means.map(function(v){return '<td>'+v.toFixed(2)+'</td>';}).join('')+'<td><span class="av-pill">'+pct+'%</span></td></tr>';}).join('')+'</tbody></table></div><div class="av-tap-hint">Tap a grade group to view its underlying feedback.</div>';
+    /* Grade-wise Performance, laid out as the design has it: a tint per row on
+       the name cell and the 4-5 share as a badge that colours by its own value
+       rather than always reading green. */
+    var gpct=BAND_ORDER.map(function(b){
+      var x=bs[b];
+      return x.overall.length?Math.round(x.overall.filter(function(v){return v>=4;}).length/x.overall.length*100):0;
+    });
+    $('av-groups').innerHTML='<div class="av-table-wrap"><table class="av-gt"><thead><tr>'+
+      '<th>Grade Group</th><th>Responses</th><th>Seating</th><th>Performances</th>'+
+      '<th>Staff Support</th><th>Overall</th><th>Overall 4–5</th></tr></thead><tbody>'+
+      BAND_ORDER.map(function(b,i){
+        var x=bs[b],pct=gpct[i];
+        var cls=pct>=75?'':pct>=50?' mid':' low';
+        return '<tr class="av-tap-row g'+i+'" tabindex="0" onclick="window.avGroupDrill(\''+b+'\')">'+
+          '<td>'+esc(b)+'</td><td>'+x.n+'</td>'+
+          x.means.map(function(v){return '<td>'+v.toFixed(2)+'</td>';}).join('')+
+          '<td><span class="bdg'+cls+'">'+pct+'%</span></td></tr>';
+      }).join('')+'</tbody></table></div><div class="av-tap-hint">Tap a grade group to view its underlying feedback.</div>';
+
+    /* The bar chart beside the table reads the same numbers the table does, so
+       the two can never disagree. One colour per grade group, matching the
+       row tints to its left. */
+    var GCOL=['#3b82f6','#22c55e','#fb923c','#a855f7'];
+    chart('av-grade-chart','bar',{
+      labels:BAND_ORDER.slice(),
+      datasets:[{data:gpct,backgroundColor:GCOL,borderRadius:7,maxBarThickness:62}]
+    },{
+      layout:{padding:{top:22}},
+      scales:{
+        y:{beginAtZero:true,max:100,ticks:{callback:function(v){return v+'%';},
+           color:'#64748b',font:{weight:'700',size:12}},grid:{color:'rgba(100,116,139,.17)'}},
+        x:{ticks:{color:'#475569',font:{weight:'700',size:11.5},maxRotation:0,autoSkip:false},grid:{display:false}}
+      },
+      plugins:{
+        legend:{display:false},
+        /* clip:false so a bar at or near 100% still shows its figure instead
+           of having it cut off at the top of the canvas */
+        datalabels:{anchor:'end',align:'end',offset:4,clip:false,
+          color:function(ctx){return GCOL[ctx.dataIndex%GCOL.length];},
+          font:{size:15,weight:'800'},formatter:function(v){return v+'%';}}
+      }
+    },function(di,idx){
+      var b=BAND_ORDER[idx];
+      return a.filter(function(r){return gradeBand(r[0])===b;}).map(function(r){
+        var sc=classifySatisfaction(r);
+        return {row:r,grade:r[0],type:b,
+          text:'Overall '+(r[5]==null?'—':r[5])+'/5 · Enjoyed: '+(r[6]||'—')+' · Suggestion: '+(r[7]||'—'),
+          sentiment:sc.label,polarity:sc.polarity};});
+    },'Overall rating by grade group','Share rating the event 4 or 5');
     window.avGroupDrill=function(b){var selected=a.filter(function(r){return gradeBand(r[0])===b;});var ds=selected.map(function(r){var t='Seating: '+(r[2]==null?'—':r[2])+'/5 · Student performances: '+(r[3]==null?'—':r[3])+'/5 · Staff support: '+(r[4]==null?'—':r[4])+'/5 · Overall: '+(r[5]==null?'—':r[5])+'/5\\nEnjoyed: '+(r[6]||'—')+'\\nSuggestion: '+(r[7]||'—');var s=sentiment((r[6]||'')+' '+(r[7]||''));return {row:r,grade:r[0],type:'Grade-group response',text:t,sentiment:classifySatisfaction(r).label,polarity:classifySatisfaction(r).polarity};});openDrill(b+' — feedback detail',selected.length+' source records',ds);};
     var dist=[1,2,3,4,5].map(function(s){return overall.filter(function(v){return v===s;}).length;});
-    chart('av-dist-chart','doughnut',{labels:['1 · Needs improvement','2 · Average','3 · Good','4 · Very good','5 · Outstanding'],datasets:[{data:dist,backgroundColor:['#D94848','#E78A43','#E9C34A','#4C9AD8','#15966D']}]},{plugins:{
-      legend:{position:'bottom',labels:{color:'#263449',padding:18,boxWidth:14,boxHeight:14,font:{family:'Plus Jakarta Sans, Inter, sans-serif',size:13,weight:'700'}}},
+    /* The design puts the key beside the chart as a written list — band name
+       and count on one line — rather than as chips under it, so the figures
+       can be read without hovering a segment. Each line opens its records. */
+    var DISTLAB=['1 – Needs Improvement','2 – Average','3 – Good','4 – Very Good','5 – Outstanding'];
+    var DISTCOL=['#D94848','#E78A43','#E9C34A','#4C9AD8','#15966D'];
+    var dl=$('av-dist-legend');
+    if(dl)dl.innerHTML=DISTLAB.map(function(lab,i){
+      return '<button type="button" onclick="window.avDistDrill('+(i+1)+')">'+
+        '<i style="background:'+DISTCOL[i]+'"></i><span>'+esc(lab)+': '+dist[i]+'</span></button>';
+    }).join('');
+    window.avDistDrill=function(v){
+      var sel=a.filter(function(r){return score(r[5])===v;});
+      openDrill('Overall rating '+v+' — '+DISTLAB[v-1].replace(/^\d+\s*–\s*/,''),
+        'Parents who rated the event '+v+' out of 5',
+        sel.map(function(r){var sc=classifySatisfaction(r);
+          return {row:r,grade:r[0],type:'Overall rating '+v,
+            text:'Enjoyed: '+(r[6]||'—')+' | Suggestion: '+(r[7]||'—'),
+            sentiment:sc.label,polarity:sc.polarity};}));
+    };
+    chart('av-dist-chart','doughnut',{labels:DISTLAB,datasets:[{data:dist,backgroundColor:DISTCOL,borderWidth:0}]},{cutout:'54%',layout:{padding:6},plugins:{
+      legend:{display:false},
       datalabels:{display:function(ctx){return Number(ctx.dataset.data[ctx.dataIndex]||0)>0;},color:'#FFFFFF',anchor:'center',align:'center',font:{family:'Plus Jakarta Sans, Inter, sans-serif',size:14,weight:'800'},textStrokeColor:'rgba(15,23,42,.45)',textStrokeWidth:3,formatter:function(v){return Number(v)>0?String(v):'';}}
     }},function(di,idx){var v=idx+1;return a.filter(function(r){return score(r[5])===v;}).map(function(r){var s=classifySatisfaction(r);return {row:r,grade:r[0],type:'Overall rating '+v,text:'Enjoyed: '+(r[6]||'—')+' | Suggestion: '+(r[7]||'—'),sentiment:s.label,polarity:s.polarity};});},'Overall rating distribution','Overall event ratings',function(di,idx){if(idx===null)return a.map(function(r){return {row:r,grade:r[0],type:'Rating record',text:'Overall rating: '+r[5]+' / 5 · Enjoyed: '+(r[6]||'—')+' · Suggestion: '+(r[7]||'—'),sentiment:'Rating record',polarity:0};});var v=idx+1;return a.filter(function(r){return score(r[5])===v;}).map(function(r){var s=classifySatisfaction(r);return {row:r,grade:r[0],type:'Overall rating '+v,text:'Enjoyed: '+(r[6]||'—')+' | Suggestion: '+(r[7]||'—'),sentiment:s.label,polarity:s.polarity};});});
     // Q6 keyword analysis: group by student + class first, then assign each
@@ -50624,10 +50865,17 @@ window.T1 = (function () {
       q6KeywordGroups[bestIndex].count++;
       Array.prototype.push.apply(q6KeywordGroups[bestIndex].docs,studentGroup.docs);
     });
+    /* Biggest first, and a theme nobody mentioned is left off rather than
+       drawn as an empty row — a labelled gap reads as a chart that failed to
+       render. The drill-down follows this same array, so clicking a bar
+       always opens the theme next to it. */
+    var q6Plot=q6KeywordGroups.filter(function(x){return x.count>0;})
+      .sort(function(x,y){return y.count-x.count;});
+    if(!q6Plot.length)q6Plot=q6KeywordGroups.slice(0,1);
     chart('av-q6-kw-chart','bar',
-      {labels:q6KeywordGroups.map(function(x){return x.label;}),
+      {labels:q6Plot.map(function(x){return x.label;}),
        datasets:[{label:'Unique students assigned to primary theme',
-         data:q6KeywordGroups.map(function(x){return x.count;}),
+         data:q6Plot.map(function(x){return x.count;}),
          backgroundColor:'#1E4FD8',borderColor:'#1E4FD8',
          borderRadius:7,maxBarThickness:32,barPercentage:0.88,categoryPercentage:0.82}]},
       {indexAxis:'y',interaction:{mode:'nearest',intersect:true},
@@ -50644,12 +50892,40 @@ window.T1 = (function () {
            font:{family:'Inter, sans-serif',size:12,weight:'600'},padding:10},
            grid:{display:false},border:{display:false}}
        }},
-      function(di,idx){return q6KeywordGroups[idx]?q6KeywordGroups[idx].docs:[];},
+      function(di,idx){return q6Plot[idx]?q6Plot[idx].docs:[];},
       'Question 6 — one primary improvement theme per student',
       'Each student/class combination is counted once. All parent submissions for that student remain available in the drill-down.',
-      function(di,idx){return idx===null?suggestions:(q6KeywordGroups[idx]?q6KeywordGroups[idx].docs:[]);}
+      function(di,idx){return idx===null?suggestions:(q6Plot[idx]?q6Plot[idx].docs:[]);}
     );
-    chart('av-enjoy-kw-chart','bar',{labels:enjoyKw.map(function(x){return x.label;}),datasets:[{label:'Parent comments mentioning keyword group',data:enjoyKw.map(function(x){return x.count;}),backgroundColor:'#15966D'}]},{indexAxis:'y',scales:{x:{beginAtZero:true,ticks:{precision:0}}}},function(di,idx){return enjoyKw[idx].docs;},'Question 5 — what parents enjoyed','Grouped keyphrases with related expressions; counts are comments, not raw word frequency',function(di,idx){return idx===null?enjoyed:enjoyKw[idx].docs;});
+    /* Same treatment as the Question 6 chart beside it, in green: horizontal
+       bars, the count at the end of each, no legend. */
+    var ejPlot=enjoyKw.filter(function(x){return x.count>0;})
+      .sort(function(x,y){return y.count-x.count;});
+    if(!ejPlot.length)ejPlot=enjoyKw.slice(0,1);
+    chart('av-enjoy-kw-chart','bar',
+      {labels:ejPlot.map(function(x){return x.label;}),
+       datasets:[{label:'Parent comments mentioning keyword group',
+         data:ejPlot.map(function(x){return x.count;}),
+         backgroundColor:'#22a06b',borderColor:'#22a06b',
+         borderRadius:7,maxBarThickness:30,barPercentage:0.88,categoryPercentage:0.82}]},
+      {indexAxis:'y',interaction:{mode:'nearest',intersect:true},
+       layout:{padding:{left:10,right:30,top:8,bottom:6}},
+       plugins:{legend:{display:false},
+         datalabels:{display:function(ctx){return Number(ctx.dataset.data[ctx.dataIndex]||0)>0;},
+           font:{family:'Inter, sans-serif',size:12,weight:'800'},
+           color:'#1E293B',anchor:'end',align:'end',offset:7,clamp:true,clip:false}},
+       scales:{
+         x:{beginAtZero:true,grace:'10%',ticks:{precision:0,color:'#475569',
+           font:{family:'Inter, sans-serif',size:11,weight:'600'},padding:6},
+           grid:{color:'rgba(148,163,184,.20)'},border:{display:false}},
+         y:{ticks:{autoSkip:false,color:'#334155',
+           font:{family:'Inter, sans-serif',size:12,weight:'600'},padding:9},
+           grid:{display:false},border:{display:false}}
+       }},
+      function(di,idx){return ejPlot[idx]?ejPlot[idx].docs:[];},
+      'Question 5 — what parents enjoyed',
+      'Grouped keyphrases with related expressions; counts are comments, not raw word frequency',
+      function(di,idx){return idx===null?enjoyed:(ejPlot[idx]?ejPlot[idx].docs:[]);});
     function q6SentimentCard(label,docs){
       var pct=totalResponses?((docs.length/totalResponses)*100).toFixed(1):'0.0';
       var css=label==='Satisfied'?'av-positive':'av-negative';
@@ -50662,13 +50938,44 @@ window.T1 = (function () {
       '</div>'+
       '';
     window.avQ6SentDrill=function(label){var ds=label==='Satisfied'?positiveParents:negativeParents;openDrill('Overall parent satisfaction — '+label+' records','Classification uses all four rating areas and the Question 6 remark. One record per submitted response.',ds);};
-    var topTheme=improveThemes[0],staffLow=a.filter(function(r){return score(r[4])<=3;}).length;
-    $('av-actions').innerHTML=
-      '<div class="av-action"><strong>1. Preserve the strongest experience — student performances</strong>Performance and dance were the most frequently identified enjoyment topic ('+enjoyThemes.filter(function(x){return x.label==='Student performances & dance';}).reduce(function(s,x){return s+x.count;},0)+' comments matched this theme). Retain student participation and stage opportunities.</div>'+
-      '<div class="av-action"><strong>2. First planning priority — '+(topTheme?topTheme.label:'parent suggestions')+'</strong>'+(topTheme?topTheme.count+' of '+suggestions.length+' substantive suggestions matched this theme. Review it with the event committee and assign an accountable owner.':'Review all suggestions with the event committee.')+'</div>'+
-      '<div class="av-action"><strong>3. Safety and child handover deserve explicit review</strong>'+((improveThemes.find(function(x){return x.label.indexOf('Child safety')===0;})||{count:0}).count)+' suggestions matched child safety, handover or dispersal language. Audit the collection protocol, class-wise holding areas, signage and staff roles.</div>'+
-      '<div class="av-action"><strong>4. Improve parent logistics</strong>Food and refreshments, scheduling, seating and venue access appear repeatedly in the written feedback. Review these as separate operational workstreams rather than one general event-arrangement issue.</div>'+
-      '<div class="av-action"><strong>5. Validate sentiment and themes with human review</strong>Use the clickable comments to check context before taking action. Lexicon sentiment and phrase-based themes can misread sarcasm, mixed comments and short phrases.</div>';
+    /* LEADERSHIP TAKEAWAYS, to the second design. These used to be five fixed
+       sentences with a number dropped into each, which meant they named
+       student performances and child safety whether or not those were what
+       this branch's parents actually wrote about. Each line is now read off
+       the data: the biggest rating band, the leading enjoyment group, the
+       biggest Question 6 theme and the leading specific one. A line whose
+       figure does not exist is left out rather than printed as zero. */
+    var satPct=totalResponses?((positiveParents.length/totalResponses)*100).toFixed(1):null;
+    var topBandI=dist.indexOf(Math.max.apply(null,dist));
+    var topEnjoy=enjoyKw[0];
+    var q6Sorted=q6KeywordGroups.slice().sort(function(x,y){return y.count-x.count;});
+    var q6Top=q6Sorted[0];
+    /* "Other / general feedback" is the catch-all, so it is reported as the
+       largest category when it is, but the leading NAMED theme is given its
+       own line — that is the one anybody can act on. */
+    var q6Named=q6Sorted.filter(function(x){return x.label.indexOf('Other')!==0;})[0];
+    var TAKE=[];
+    if(satPct!==null)TAKE.push(['#16a34a','#f0fdf4','\u2713',
+      'Strong positive response: <b>'+satPct+'%</b> classified as satisfied',
+      function(){window.avQ6SentDrill('Satisfied');}]);
+    if(topBandI>=0&&dist[topBandI]>0)TAKE.push(['#f59e0b','#fffbeb','\u2713',
+      esc(DISTLAB[topBandI].replace(/^\d+\s*–\s*/,''))+' is the largest rating category ('+
+      dist[topBandI]+' responses)', function(){window.avDistDrill(topBandI+1);}]);
+    if(topEnjoy)TAKE.push(['#2563eb','#eff6ff','\u2713',
+      esc(topEnjoy.label)+' lead positive comments ('+topEnjoy.count+' mentions)',
+      function(){openDrill('Question 5 · '+topEnjoy.label,'Leading enjoyment group',topEnjoy.docs);}]);
+    if(q6Top&&q6Top.count>0)TAKE.push(['#dc2626','#fef2f2','\u2713',
+      esc(q6Top.label)+' is the largest improvement category ('+q6Top.count+' responses)',
+      function(){openDrill('Question 6 · '+q6Top.label,'Largest improvement category',q6Top.docs);}]);
+    if(q6Named&&q6Named.count>0&&q6Named!==q6Top)TAKE.push(['#9333ea','#faf5ff','\u2713',
+      esc(q6Named.label)+' is the leading specific improvement theme ('+q6Named.count+' responses)',
+      function(){openDrill('Question 6 · '+q6Named.label,'Leading named improvement theme',q6Named.docs);}]);
+    window.__avTake=TAKE;
+    window.avTakeDrill=function(i){var t=window.__avTake[i];if(t&&t[4])t[4]();};
+    $('av-actions').innerHTML=TAKE.map(function(t,i){
+      return '<div class="t" style="background:'+t[1]+';cursor:pointer" onclick="window.avTakeDrill('+i+')">'+
+        '<span class="ic" style="background:'+t[0]+'">'+t[2]+'</span><span>'+t[3]+'</span></div>';
+    }).join('');
   }
   async function load(force){
     if(loading)return;if(loaded&&!force){render();return;}loading=true;
@@ -50733,8 +51040,12 @@ window.T1 = (function () {
     var e=EVENTS[i];if(!e)return;
     raw=e;
     _markSwitch();
-    var t=$('av-title');if(t)t.textContent='\uD83C\uDFAD '+((e.branch||'')+' ')+
-      String(e.event||'').split('\u2014')[0].trim()+' \u2014 Parent Feedback';
+    var t=$('av-title');if(t)t.textContent=((e.branch||'')+' ')+
+      String(e.event||'').split('\u2014')[0].trim()+' \u2013 Parent Feedback';
+    /* The design's right-hand panel: when the event was held, and when this
+       page last read the sheet. */
+    var pd=$('av-period');
+    if(pd)pd.textContent='Survey Period: '+(e.held||'\u2014');
     var c=$('av-chip');if(c)c.innerHTML='<i></i>'+esc(e.branch||'')+' \u00b7 Annual Day'+
       (e.held?' \u00b7 '+esc(e.held):'');
     var sr=$('av-src');
