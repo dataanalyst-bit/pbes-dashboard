@@ -3792,6 +3792,36 @@ document.addEventListener('DOMContentLoaded', async () => {
   cursor:pointer;text-align:left;width:100%;transition:.13s}
 #pane-auravya .av-leg button:hover{background:#f1f7ff;transform:translateX(2px)}
 #pane-auravya .av-leg i{width:14px;height:14px;border-radius:50%;flex:0 0 auto}
+/* All-branch comparison. One row per branch, each opening into its grade
+   groups — the same four bands the single-branch report uses. */
+#pane-auravya .av-allbtn{border-style:dashed!important}
+#pane-auravya .av-ct{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
+#pane-auravya .av-ct th{background:#eef4fc;color:#1e3a5f;font-weight:800;font-size:12.5px;
+  padding:10px 11px;text-align:center;border-bottom:2px solid #d7e5f7;white-space:nowrap}
+#pane-auravya .av-ct th:first-child{text-align:left}
+#pane-auravya .av-ct td{padding:10px 11px;text-align:center;border-bottom:1px solid #eef3f9;
+  font-weight:700;color:#1e3a5f;font-variant-numeric:tabular-nums}
+#pane-auravya .av-ct td:first-child{text-align:left;font-weight:800}
+#pane-auravya .av-ct tr.br{cursor:pointer}
+#pane-auravya .av-ct tr.br:hover td{background:#f4f9ff}
+#pane-auravya .av-ct tr.kid td{background:#fafcff;font-weight:600}
+#pane-auravya .av-ct tr.kid td:first-child{padding-left:38px;font-weight:700;color:#475569}
+#pane-auravya .av-ct tr.kid:hover td{background:#eff6ff}
+#pane-auravya .av-ct tr.tot td{background:#eef4fa;font-weight:800;border-top:2px solid #2563eb}
+#pane-auravya .av-ct .exp{display:inline-flex;width:20px;height:20px;align-items:center;
+  justify-content:center;border:0;background:#dbeafe;color:#1d4ed8;border-radius:6px;
+  font-size:11px;font-weight:800;margin-right:9px;cursor:pointer}
+#pane-auravya .av-ct .bdg{display:inline-block;background:#dcfce7;color:#15803d;font-weight:800;
+  border-radius:999px;padding:3px 12px;font-size:12.5px}
+#pane-auravya .av-ct .bdg.mid{background:#fef3c7;color:#92400e}
+#pane-auravya .av-ct .bdg.low{background:#fee2e2;color:#b91c1c}
+#pane-auravya .av-ct .lnk{background:none;border:0;font:inherit;color:inherit;cursor:pointer;
+  text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;padding:0}
+#pane-auravya .av-cchart{height:300px;padding:10px 6px 2px}
+html[data-theme="dark"] #pane-auravya .av-ct th{background:rgba(255,255,255,.05);color:var(--tx);border-bottom-color:var(--bd)}
+html[data-theme="dark"] #pane-auravya .av-ct td{color:var(--tx);border-bottom-color:var(--bd)}
+html[data-theme="dark"] #pane-auravya .av-ct tr.kid td{background:rgba(255,255,255,.03);color:var(--txm)}
+html[data-theme="dark"] #pane-auravya .av-ct tr.tot td{background:rgba(255,255,255,.06)}
 #pane-auravya .av-take{display:flex;flex-direction:column;gap:9px;padding-top:4px}
 #pane-auravya .av-take .t{display:flex;align-items:center;gap:12px;border-radius:12px;
   padding:11px 14px;font-size:13.5px;font-weight:700;color:#1e3a5f;line-height:1.4}
@@ -8014,6 +8044,10 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
          questions, so the whole report below works unchanged for each; only
          which event's rows are loaded into it changes. -->
     <div id="av-events" class="av-evsw"></div>
+    <!-- The cross-branch view. It replaces the single-event report rather than
+         sitting beside it, because the two answer different questions and
+         showing both at once invites reading one branch's chart as the group's. -->
+    <div id="av-all" style="display:none"></div>
     <div id="av-loader" class="exm-loader"><div class="sp"></div><div>Analysing Auravya parent feedback…<br><span>Class groups · ratings · parent comments</span></div></div>
     <div id="av-body" style="display:none;flex-direction:column;gap:16px">
       <div id="av-kpis"></div>
@@ -50432,6 +50466,7 @@ window.T1 = (function () {
      the whole report below is written against a single event exactly as it
      always was and does not know there are others. */
   var EVENTS=[];
+  var ALLMODE=false;   /* true while the cross-branch comparison is open */
   var BAND_ORDER=['Prep (EY classes)','Grades 1–3','Grades 4–6','Grades 7–9'];
   /* Derive the group from the actual Grade and Section response, so the
      dashboard does not depend on an older pre-assigned grade-band label. */
@@ -50441,11 +50476,20 @@ window.T1 = (function () {
     if(/(?:^|[^A-Z])(?:EY\s*\d*|NURSERY|PREP|PRE-PRIMARY|PREPRIMARY|PP\s*\d*|LKG|UKG|KG)(?:$|[^A-Z])/.test(g))return BAND_ORDER[0];
     var m=g.match(/(?:GRADE|GR\.?|CLASS|STAGE)\s*[-:]?\s*(\d{1,2})/i);
     if(!m)m=g.match(/^\s*(\d{1,2})\b/);
-    if(!m)return '';
-    var n=parseInt(m[1],10);
+    var n=m?parseInt(m[1],10):null;
+    /* Boduppal writes its grades as roman numerals — I, V, VIII, X — and
+       every one of them fell through to "" before 21 December 2026, which
+       put the whole branch outside every band. */
+    if(n===null){
+      var R={I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10};
+      var rm=g.match(/^\s*(I{1,3}|IV|VI{0,3}|IX|X)(?:$|[^A-Z])/);
+      if(rm&&R[rm[1]])n=R[rm[1]];
+    }
+    if(n===null)return '';
     if(n>=1&&n<=3)return BAND_ORDER[1];
     if(n>=4&&n<=6)return BAND_ORDER[2];
-    if(n>=7&&n<=9)return BAND_ORDER[3];
+    /* grade 10 used to fall off the end and read as no grade at all */
+    if(n>=7&&n<=10)return BAND_ORDER[3];
     return '';
   }
   var DIM_LABELS=['Seating','Student performances','Staff support','Overall event'];
@@ -51018,6 +51062,10 @@ window.T1 = (function () {
   }
   function _paintSwitch(){
     var el=$('av-events');if(!el)return;
+    /* An extra pill at the end for the cross-branch view. It is not an event,
+       so it carries index -1 and the report below is swapped for the
+       comparison table rather than pointed at different rows. */
+    var tot=EVENTS.reduce(function(n,e){return n+((e&&e.rows&&e.rows.length)||0);},0);
     el.innerHTML=EVENTS.map(function(e,i){
       var n=(e&&e.rows&&e.rows.length)||0;
       var nm=(e&&e.branch)||'Branch';
@@ -51025,19 +51073,25 @@ window.T1 = (function () {
       return '<button type="button" data-i="'+i+'"'+(n?'':' class="empty"')+
         ' onclick="window.avPickEvent('+i+')" title="'+esc((e&&e.event)||'')+'">'+
         esc(nm)+(ev?' \u00b7 '+esc(ev):'')+'<span class="n">'+n+'</span></button>';
-    }).join('');
+    }).join('')+
+      '<button type="button" data-i="-1" class="av-allbtn" onclick="window.avPickEvent(-1)" '+
+      'title="Every branch side by side">\uD83C\uDF10 All branches<span class="n">'+tot+'</span></button>';
     _markSwitch();
   }
   function _markSwitch(){
     var el=$('av-events');if(!el)return;
     var cur=raw&&raw.key;
     Array.prototype.forEach.call(el.querySelectorAll('button'),function(b){
-      var e=EVENTS[+b.getAttribute('data-i')];
-      b.classList.toggle('on',!!(e&&cur&&e.key===cur));
+      var i=+b.getAttribute('data-i');
+      if(i<0){ b.classList.toggle('on',ALLMODE); return; }
+      var e=EVENTS[i];
+      b.classList.toggle('on',!ALLMODE&&!!(e&&cur&&e.key===cur));
     });
   }
   function _pick(i,first){
     var e=EVENTS[i];if(!e)return;
+    ALLMODE=false;
+    var ab=$('av-all');if(ab)ab.style.display='none';
     raw=e;
     _markSwitch();
     var t=$('av-title');if(t)t.textContent=((e.branch||'')+' ')+
@@ -51080,7 +51134,138 @@ window.T1 = (function () {
       $('av-body').style.display='none';
     }
   }
-  window.avPickEvent=function(i){ if(!loaded)return; _pick(i); };
+  /* THE CROSS-BRANCH VIEW. Every figure here is recomputed from the same rows
+     the single-branch report uses, so a branch reads identically whichever
+     way it is opened. Each branch row expands into the four grade bands. */
+  /* the same four bands the single-branch report uses, so a grade group means
+     one thing across the whole tab */
+  function _avBands(){ return BAND_ORDER.concat(['']); }
+  var _allOpen={};
+  window.avAllToggle=function(k){ _allOpen[k]=!_allOpen[k]; _renderAll(); };
+  function _avStats(rows){
+    var m=[2,3,4,5].map(function(c){
+      var v=rows.map(function(r){return score(r[c]);}).filter(function(x){return x!=null;});
+      return v.length?v.reduce(function(a,b){return a+b;},0)/v.length:null;
+    });
+    var ov=rows.map(function(r){return score(r[5]);}).filter(function(x){return x!=null;});
+    return {n:rows.length, means:m,
+            pct:ov.length?Math.round(ov.filter(function(v){return v>=4;}).length/ov.length*100):null};
+  }
+  function _avCells(st){
+    return st.means.map(function(v){
+      return '<td>'+(v==null?'\u2013':v.toFixed(2))+'</td>';}).join('')+
+      '<td>'+(st.pct==null?'\u2013':'<span class="bdg'+
+        (st.pct>=75?'':st.pct>=50?' mid':' low')+'">'+st.pct+'%</span>')+'</td>';
+  }
+  function _renderAll(){
+    var host=$('av-all'); if(!host) return;
+    $('av-body').style.display='none';
+    $('av-loader').style.display='none';
+    host.style.display='';
+    _markSwitch();
+    var t=$('av-title');
+    if(t)t.textContent='All branches \u2013 Annual Day Parent Feedback';
+    var pd=$('av-period');
+    if(pd)pd.textContent='Survey Period: all five Annual Days';
+    var live=EVENTS.filter(function(e){return e&&e.rows&&e.rows.length;});
+    var every=[];
+    live.forEach(function(e){ e.rows.forEach(function(r){ every.push(r); }); });
+    $('av-meta').textContent=every.length+' responses across '+live.length+
+      (live.length===1?' branch':' branches');
+    var c=$('av-chip'); if(c)c.innerHTML='<i></i>All branches \u00b7 Annual Day';
+    var sr=$('av-src');
+    if(sr)sr.textContent='Live source: PBES-All Reports 2026-27 \u2192 one tab per branch. '+
+      'Every figure is recomputed from the same responses the single-branch view uses.';
+    $('av-status').textContent='Live \u00b7 '+new Date().toLocaleString();
+
+    var body='';
+    live.forEach(function(e){
+      var st=_avStats(e.rows), open=!!_allOpen[e.key];
+      /* a band with nobody in it is left out rather than shown as a dash row */
+      var bands=_avBands().map(function(b){
+        return {b:b||'Grade not recognised',
+                rows:e.rows.filter(function(r){return gradeBand(r[0])===b;})};
+      }).filter(function(x){return x.rows.length;});
+      body+='<tr class="br" onclick="window.avAllToggle(\''+e.key+'\')">'+
+        '<td><span class="exp">'+(bands.length>1?(open?'\u25be':'\u25b8'):'\u2022')+'</span>'+
+        esc(e.branch)+' <small style="font-weight:600;color:var(--txm)">'+
+        esc(String(e.event||'').split('\u2014')[0].trim())+'</small></td>'+
+        '<td><button class="lnk" onclick="event.stopPropagation();window.avAllDrill(\''+e.key+'\',\'\')">'+
+        st.n+'</button></td>'+_avCells(st)+'</tr>';
+      if(open&&bands.length>1)bands.forEach(function(x){
+        var s2=_avStats(x.rows);
+        body+='<tr class="kid"><td>'+esc(x.b)+'</td>'+
+          '<td><button class="lnk" onclick="window.avAllDrill(\''+e.key+'\','+
+          JSON.stringify(x.b).replace(/"/g,'&quot;')+')">'+
+          s2.n+'</button></td>'+_avCells(s2)+'</tr>';
+      });
+    });
+    var all=_avStats(every);
+    body+='<tr class="tot"><td>All branches</td><td>'+all.n+'</td>'+_avCells(all)+'</tr>';
+
+    host.innerHTML=
+      '<div class="av-panel"><div class="av-ptab">\uD83C\uDF10 Branch by branch \u2013 tap a branch for its grade groups</div>'+
+      '<div class="av-pbody"><div class="av-table-wrap"><table class="av-ct"><thead><tr>'+
+      '<th>Branch</th><th>Responses</th><th>Seating</th><th>Performances</th>'+
+      '<th>Staff Support</th><th>Overall</th><th>Overall 4\u20135</th>'+
+      '</tr></thead><tbody>'+body+'</tbody></table></div></div></div>'+
+      '<div class="av-quad" style="margin-top:14px">'+
+        '<div class="av-panel"><div class="av-ptab">\uD83D\uDCCA Overall rating by branch</div>'+
+        '<div class="av-pbody"><div class="av-cchart"><canvas id="av-cmp-chart"></canvas></div></div></div>'+
+        '<div class="av-panel"><div class="av-ptab">\uD83D\uDCC8 Responses by branch</div>'+
+        '<div class="av-pbody"><div class="av-cchart"><canvas id="av-cmp-n"></canvas></div></div></div>'+
+      '</div>';
+
+    var CC=['#3b82f6','#22c55e','#fb923c','#a855f7','#06b6d4'];
+    chart('av-cmp-chart','bar',{labels:live.map(function(e){return e.branch;}),
+      datasets:[{data:live.map(function(e){var st=_avStats(e.rows);return st.means[3];}),
+        backgroundColor:live.map(function(e,i){return CC[i%CC.length];}),
+        borderRadius:7,maxBarThickness:58}]},
+      {layout:{padding:{top:20}},scales:{
+        y:{beginAtZero:true,max:5,ticks:{color:'#64748b',font:{weight:'700',size:12}},
+           grid:{color:'rgba(100,116,139,.17)'}},
+        x:{ticks:{color:'#475569',font:{weight:'700',size:11.5},maxRotation:0},grid:{display:false}}},
+       plugins:{legend:{display:false},datalabels:{anchor:'end',align:'end',offset:4,clip:false,
+         color:function(ctx){return CC[ctx.dataIndex%CC.length];},
+         font:{size:14,weight:'800'},formatter:function(v){return v==null?'':v.toFixed(2);}}}},
+      function(di,idx){ var e=live[idx]; return e?e.rows.map(_avDoc):[]; },
+      'Overall rating by branch','Average of question 4');
+
+    chart('av-cmp-n','bar',{labels:live.map(function(e){return e.branch;}),
+      datasets:[{data:live.map(function(e){return e.rows.length;}),
+        backgroundColor:live.map(function(e,i){return CC[i%CC.length];}),
+        borderRadius:7,maxBarThickness:58}]},
+      {layout:{padding:{top:20}},scales:{
+        y:{beginAtZero:true,ticks:{precision:0,color:'#64748b',font:{weight:'700',size:12}},
+           grid:{color:'rgba(100,116,139,.17)'}},
+        x:{ticks:{color:'#475569',font:{weight:'700',size:11.5},maxRotation:0},grid:{display:false}}},
+       plugins:{legend:{display:false},datalabels:{anchor:'end',align:'end',offset:4,clip:false,
+         color:function(ctx){return CC[ctx.dataIndex%CC.length];},
+         font:{size:14,weight:'800'},formatter:function(v){return v;}}}},
+      function(di,idx){ var e=live[idx]; return e?e.rows.map(_avDoc):[]; },
+      'Responses by branch','Submitted parent responses');
+  }
+  function _avDoc(r){
+    var sc=classifySatisfaction(r);
+    return {row:r,grade:r[0],type:'Response',
+      text:'Overall '+(r[5]==null?'\u2013':r[5])+'/5 \u00b7 Enjoyed: '+(r[6]||'\u2014')+
+           ' \u00b7 Suggestion: '+(r[7]||'\u2014'),
+      sentiment:sc.label,polarity:sc.polarity};
+  }
+  window.avAllDrill=function(key,band){
+    var e=null; EVENTS.forEach(function(x){ if(x&&x.key===key)e=x; });
+    if(!e)return;
+    var want=(band==='Grade not recognised')?'':band;
+    var rs=band?e.rows.filter(function(r){return gradeBand(r[0])===want;}):e.rows;
+    openDrill(e.branch+(band?' \u00b7 '+band:''),
+      band?'Responses from this grade group':'Every response from this branch',
+      rs.map(_avDoc));
+  };
+  window.avPickEvent=function(i){
+    if(!loaded)return;
+    if(i<0){ ALLMODE=true; _renderAll(); return; }
+    ALLMODE=false; _pick(i);
+  };
   window.loadAuravya=load;
   window.addEventListener('DOMContentLoaded',function(){
     var modal=$('av-nlp-modal');if(modal){modal.addEventListener('click',function(e){if(e.target===modal)closeDrill();});}
