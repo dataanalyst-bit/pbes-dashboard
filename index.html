@@ -6418,6 +6418,8 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-auravya .av-imp i{display:block;height:100%;border-radius:999px}
 #pane-auravya table.av-fix .bdg{min-width:52px;display:inline-block;text-align:center;vertical-align:middle}
 /* branch switch inside the two comment panels */
+/* the branch tab drops this pair into a two-column grid, so it spans both */
+#pane-auravya #av-nlp-b{grid-column:1/-1;display:flex;flex-direction:column;gap:14px}
 #pane-auravya .av-bsw{display:flex;align-items:center;gap:7px;flex-wrap:wrap;
   background:var(--bg);border:1px solid var(--bor);border-radius:12px;padding:8px 12px;
   margin-bottom:13px}
@@ -8163,14 +8165,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
             </div>
           </div>
         </div>
-        <div class="av-panel">
-          <div class="av-ptab">📊 Question 6 – One primary improvement theme per student</div>
-          <div class="av-pbody"><div class="av-hbar"><canvas id="av-q6-kw-chart"></canvas></div></div>
-        </div>
-        <div class="av-panel">
-          <div class="av-ptab">⭐ What parents enjoyed – Question 5 keyword groups</div>
-          <div class="av-pbody"><div class="av-hbar"><canvas id="av-enjoy-kw-chart"></canvas></div></div>
-        </div>
+        <div id="av-nlp-b"></div>
         <div class="av-panel">
           <div class="av-ptab">💡 Leadership takeaways</div>
           <div class="av-pbody"><div id="av-actions" class="av-take"></div></div>
@@ -51079,61 +51074,12 @@ window.T1 = (function () {
     var q6Plot=q6KeywordGroups.filter(function(x){return x.count>0;})
       .sort(function(x,y){return y.count-x.count;});
     if(!q6Plot.length)q6Plot=q6KeywordGroups.slice(0,1);
-    chart('av-q6-kw-chart','bar',
-      {labels:q6Plot.map(function(x){return x.label;}),
-       datasets:[{label:'Unique students assigned to primary theme',
-         data:q6Plot.map(function(x){return x.count;}),
-         backgroundColor:'#1E4FD8',borderColor:'#1E4FD8',
-         borderRadius:7,maxBarThickness:32,barPercentage:0.88,categoryPercentage:0.82}]},
-      {indexAxis:'y',interaction:{mode:'nearest',intersect:true},
-       layout:{padding:{left:14,right:30,top:12,bottom:10}},
-       plugins:{legend:{display:false},
-         datalabels:{display:function(ctx){return Number(ctx.dataset.data[ctx.dataIndex]||0)>0;},
-           font:{family:'Inter, sans-serif',size:12,weight:'700'},
-           color:'#1E293B',anchor:'end',align:'end',offset:7,clamp:true,clip:false}},
-       scales:{
-         x:{beginAtZero:true,grace:'10%',ticks:{precision:0,color:'#475569',
-           font:{family:'Inter, sans-serif',size:11,weight:'600'},padding:7},
-           grid:{color:'rgba(148,163,184,.20)'},border:{display:false}},
-         y:{ticks:{autoSkip:false,color:'#334155',
-           font:{family:'Inter, sans-serif',size:12,weight:'600'},padding:10},
-           grid:{display:false},border:{display:false}}
-       }},
-      function(di,idx){return q6Plot[idx]?q6Plot[idx].docs:[];},
-      'Question 6 — one primary improvement theme per student',
-      'Each student/class combination is counted once. All parent submissions for that student remain available in the drill-down.',
-      function(di,idx){return idx===null?suggestions:(q6Plot[idx]?q6Plot[idx].docs:[]);}
-    );
-    /* Same treatment as the Question 6 chart beside it, in green: horizontal
+/* Same treatment as the Question 6 chart beside it, in green: horizontal
        bars, the count at the end of each, no legend. */
     var ejPlot=enjoyKw.filter(function(x){return x.count>0;})
       .sort(function(x,y){return y.count-x.count;});
     if(!ejPlot.length)ejPlot=enjoyKw.slice(0,1);
-    chart('av-enjoy-kw-chart','bar',
-      {labels:ejPlot.map(function(x){return x.label;}),
-       datasets:[{label:'Parent comments mentioning keyword group',
-         data:ejPlot.map(function(x){return x.count;}),
-         backgroundColor:'#22a06b',borderColor:'#22a06b',
-         borderRadius:7,maxBarThickness:30,barPercentage:0.88,categoryPercentage:0.82}]},
-      {indexAxis:'y',interaction:{mode:'nearest',intersect:true},
-       layout:{padding:{left:10,right:30,top:8,bottom:6}},
-       plugins:{legend:{display:false},
-         datalabels:{display:function(ctx){return Number(ctx.dataset.data[ctx.dataIndex]||0)>0;},
-           font:{family:'Inter, sans-serif',size:12,weight:'800'},
-           color:'#1E293B',anchor:'end',align:'end',offset:7,clamp:true,clip:false}},
-       scales:{
-         x:{beginAtZero:true,grace:'10%',ticks:{precision:0,color:'#475569',
-           font:{family:'Inter, sans-serif',size:11,weight:'600'},padding:6},
-           grid:{color:'rgba(148,163,184,.20)'},border:{display:false}},
-         y:{ticks:{autoSkip:false,color:'#334155',
-           font:{family:'Inter, sans-serif',size:12,weight:'600'},padding:9},
-           grid:{display:false},border:{display:false}}
-       }},
-      function(di,idx){return ejPlot[idx]?ejPlot[idx].docs:[];},
-      'Question 5 — what parents enjoyed',
-      'Grouped keyphrases with related expressions; counts are comments, not raw word frequency',
-      function(di,idx){return idx===null?enjoyed:(ejPlot[idx]?ejPlot[idx].docs:[]);});
-    function q6SentimentCard(label,docs){
+function q6SentimentCard(label,docs){
       var pct=totalResponses?((docs.length/totalResponses)*100).toFixed(1):'0.0';
       var css=label==='Satisfied'?'av-positive':'av-negative';
       return '<button type="button" class="av-sent-card '+css+'" onclick="window.avQ6SentDrill(\''+label+'\')"><b>'+docs.length+'</b><span>'+label+' · '+pct+'% of all responses</span><small>Tap to view parent records</small></button>';
@@ -51179,6 +51125,19 @@ window.T1 = (function () {
       function(){openDrill('Question 6 · '+q6Named.label,'Leading named improvement theme',q6Named.docs);}]);
     window.__avTake=TAKE;
     window.avTakeDrill=function(i){var t=window.__avTake[i];if(t&&t[4])t[4]();};
+    /* The same two panels as the All-branches view, counted from this
+       branch's own answers, so the themes listed are the ones its parents
+       actually raised. */
+    var nb=$('av-nlp-b');
+    if(nb&&window.avNlpRenderBranch&&EVENTS.length){
+      try{
+        window.avNlpRenderBranch(nb,EVENTS,raw&&raw.branch,openDrill,
+          function(d){return _avDoc(d.row);},esc);
+      }catch(err){
+        nb.innerHTML='<div class="av-nlp-wait" style="color:var(--r)">'+
+          'Comment analysis could not be drawn: '+esc(err.message||err)+'</div>';
+      }
+    }
     $('av-actions').innerHTML=TAKE.map(function(t,i){
       return '<div class="t" style="background:'+t[1]+';cursor:pointer" onclick="window.avTakeDrill('+i+')">'+
         '<span class="ic" style="background:'+t[0]+'">'+t[2]+'</span><span>'+t[3]+'</span></div>';
@@ -51443,7 +51402,7 @@ window.T1 = (function () {
 /* Phrase lists for what parents named in question 5 and question 6. Every
    group of an entry must match, so a theme needs its subject and what was
    said about it. Counting and ranking run live over the current rows. */
-var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|shiva shiva|sultan|youngistaan|youngistan"]],["Students’ performances overall",["\\bperform\\w*|\\bitem\\b|\\bact\\b|\\bskit|programme|program\\b|presentation"]],["My own child on stage",["\\bmy (?:child|kid|son|daughter|ward|children|boy|girl)|my (?:child|kid|son|daughter|ward)[\\'\\u2019]?s|our (?:child|kid|son|daughter|ward)|own child"]],["Chief guest and guest speeches",["speech|chief guest|guest of hon|\\bguest|bala ?latha|sudhir|sudeer|sandra|laxminarayana|laxmi narayana|motivat"]],["Theme, concept and script",["\\btheme\\b|concept|story ?line|\\bstory\\b|narration|script"]],["Patriotic and cultural items",["patriot|\\bindia\\b|army|soldier|national anthem|cultur|\\bdesh|tradition"]],["Yoga, taekwondo, mallakhamb",["yoga|taekwond|taekando|karate|mallakhamb|gymnast|guard of hon|\\bncc\\b|\\bdrill\\b|basket ?ball"]],["Classical and folk dance",["classical|bharatanatyam|kuchipudi|\\bfolk\\b"]],["Songs, singing and music",["\\bsong|\\bmusic|singing|singer|choir|orchestra|instrument"]],["Grand finale and fireworks",["grand finale|\\bfinale\\b|final act|firework|cracker"]],["Students’ anchoring",["anchor|compere|emcee"]],["Children’s confidence and effort",["confiden|enthusias|\\benergy\\b|participat|\\beffort|hard ?work|dedicat|\\btalent"]],["Teachers’ and management’s work",["teacher|\\bstaff\\b|principal|management|choreographer|behind the scene|\\bteam\\b"]],["Organisation and time management",["time management|well organis|well organiz|organis|organiz|well planned|planning|execution|on time|in time|smooth|disciplin|coordinat|sequence|arrangement"]],["Stage, decoration and ambience",["decor|ambien|\\bstage\\b|\\bvenue\\b|set ?up|\\bgrand\\b"]],["Sound, lighting and screens",["\\bsound|\\blight|\\bscreen|display|\\bvisual|\\bled\\b"]],["Food stalls",["\\bfood|stall|snack|refreshment"]],["Parking and crowd handling",["parking|traffic|\\bcrowd|\\bentry|\\bexit|security"]],["Time with family and friends",["famil|friend|together"]],["Prize distribution and toppers",["\\bprize|trophy|topper|\\baward|felicit|achiev|annual report"]],["Enjoyed all of it",["^\\W*(?:every ?thing|all\\b|entire|whole|total|each and every|overall|lot\\b|super|awesome|excellent|wonderful|great|nice|good|yes\\b|satisfied|fantastic|amazing|loved|enjoyed)"]],["Did not enjoy it",["not(?:hing)? (?:at all|to enjoy|is there to enjoy)|did ?n.t enjoy|not enjoy|disappoint|\\bworst\\b|\\bnil\\b|\\bntg\\b|\\bnope\\b"]]],"FIX":[["Prices charged are too high",["\\bprice|\\brates?\\b|\\bcharg|expensive|costly|overpriced|looty|too high|high side|\\bcosts?\\b"]],["Food and snack quality",["quality|junk|\\bbad\\b|worst|pathetic|tast|hygien|healthy|street food|vendor|supplier|disappoint|not good","\\bfood|stall|snack|refreshment|lunch|dinner|canteen|\\beat\\b|\\bmeal"]],["Refreshments for performing children",["snack|refreshment|\\bfood|\\bwater","child|kid|student|ward|son|daughter|boy|girl|performer"]],["More stalls and food for parents",["for parents|to parents|parents and famil|famil(?:y|ies) member|more stall|few stall|limited stall|another stall","\\bfood|stall|snack|refreshment|lunch|dinner|canteen|\\beat\\b|\\bmeal|\\bwater"]],["Release children class by class",["class ?wise|classwise|class by class|section at a time|all sections|respective class|respective classroom|send (?:them|the )?\\w* ?class"]],["Pickup and handover process",["pick ?up|picking|hand ?over|dispersal|dispers|disburs|collect|receiv|after the (?:program|performance|show|dance|event)"]],["Crush and confusion at the gate",["\\brush\\b|\\bcrowd|choke|chaos|clumsy|\\bmess\\b|confus|queue|\\bq for\\b|stampede|\\bgate\\b"]],["Children not arranged by height",["height|\\bshort(?:er)?\\b|\\btall(?:er)?\\b|back row|last row|first (?:row|line)|front (?:row|line)|position"]],["Child could not be seen on stage",["not (?:able to )?see|unable to see|could ?n.t see|not visible|hardly|barely|visible|visibility|zero visible"]],["Raise the stage",["stage height|height of (?:the )?stage|stage.{0,18}(?:low|height|higher)|increase.{0,18}stage|raise.{0,10}stage"]],["Bigger and clearer screens",["\\bscreen|display|\\bled\\b|projector|\\bblur|sideways|cutting off|align"]],["Parents standing and blocking the view",["standing|stood up|stand up|\\bblock|reserved seat"]],["Seating arrangement",["\\bseat|\\bchair|sitting arrange"]],["Too many children in one item",["too many|many (?:child|kid|student|boy|girl)|number of|\\d{2}\\s*plus|reduce|\\bless\\b|fewer|decrease|\\blimit|group (?:size|dance)|split|clump?sy"]],["Not enough stage time per child",["more time|longer|increase.{0,20}(?:time|minute|duration)|too short|\\bbrief\\b|few second|one second|equal (?:opportunity|chance)|stage time|per (?:child|kid|student)"]],["Song selection and language",["\\bsong|language|telugu|hindi|english|remix|lyric|\\btrend"]],["Choreography and practice",["choreograph|practice|rehears|trained|training|dance (?:master|teacher)|dance step|steps"]],["Same theme or songs as last year",["same (?:dance|song|theme|as last|type)|every year|last year|repeat|\\bboring\\b|previous year"]],["Costume quality and fit",["costume|\\bdress|attire"]],["Heavy makeup on young children",["make ?-? ?up|makeup|\\brash\\b|allerg"]],["Programme finished too late",["\\blate\\b|midnight|11 ?pm|\\b12\\b|1 ?am|10 ?[:.]?\\d|9 ?[:.]?\\d{2}|too long|lengthy|prolong|early|earlier|finish|wind up"]],["Order and flow of the programme",["sequence|one after|in between|alternat|order of|back to back|non ?stop|time management|flow"]],["Tell parents the timings in advance",["announce|which class|inform|intimat|\\bmessage|whatsapp|update|communicat|signage|sign ?board|timings of each|no (?:proper )?response|not (?:told|informed)|did ?n.t (?:get|receive)"]],["Washrooms and drinking water",["washroom|toilet|restroom|drinking water|water (?:facility|arrangement|for|bottle)"]],["Cleanliness, dustbins and mosquitoes",["dustbin|garbage|litter|\\bclean|hygien|mosquito|insect|maintenance|\\bplate"]],["Share the photos and videos",["\\bphoto|\\bpic\\b|\\bpics\\b|picture|\\bvideo|\\breel\\b|footage|youtube|\\bdrive\\b|\\blink\\b|download|upload|camera|videograph"]],["Parking, entry and security",["parking|vehicle|traffic|security|\\bguard|safety|\\bsafe\\b|wiring"]],["More variety: skits, games, prizes",["\\bskit|\\bgame|drama|variety|individual|\\bsolo\\b|only dance|more (?:event|activit|performance|program)|prize distribution|sports winner|top (?:3|three)"]],["Hold it on a weekend",["friday|saturday|sunday|weekend|week ?day|working parent|availability of parents|(?:choos|select|pick)\\w*.{0,20}(?:day|date)|two half"]],["Participation fee",["participation|1500|\\bfee\\b|amount|we pay|\\bpaid\\b|contribut"]],["Sound and lighting quality",["\\bsound\\b|audio|\\bmic\\b|microphone|volume|light(?:ing)?\\b|\\bbright|\\bdim\\b"]]],"NOTHING":["nothing","no suggestion","no suggestions","no comments","no concerns","none","na","n/a","nil","no ","ntg","nope","not any","all good","everything is good","everything was good","all is good","everything good","no improvement","no improvements","no other","keep it up","keep going","keep doing","continue the same","same way","as it is","good going","no need","-",".","ok","okay","no thanks","np"],"POS":["amazing","applause","appreciate","appreciated","appreciation","awesome","beautiful","best","better","brilliant","commendable","confident","delighted","enjoy","enjoyable","enjoyed","excellent","extraordinary","fabulous","fantastic","flawless","good","grand","grateful","great","happy","hatsoff","heartfelt","impressed","impressive","inspiring","joy","joyful","kudos","like","liked","love","loved","lovely","magnificent","marvellous","marvelous","meaningful","memorable","neat","nice","organised","organized","outstanding","perfect","phenomenal","pride","proud","remarkable","satisfied","satisfying","smooth","splendid","stellar","super","superb","terrific","thank","thanks","well","wonderful"]};
+var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|shiva shiva|sultan|youngistaan|youngistan"]],["Students’ performances overall",["\\bperform\\w*|\\bitem\\b|\\bact\\b|\\bskit|programme|program\\b|presentation"]],["My own child on stage",["\\bmy (?:child|kid|son|daughter|ward|children|boy|girl)|my (?:child|kid|son|daughter|ward)[\\'\\u2019]?s|our (?:child|kid|son|daughter|ward)|own child"]],["Chief guest and guest speeches",["speech|chief guest|guest of hon|\\bguest|bala ?latha|sudhir|sudeer|sandra|laxminarayana|laxmi narayana|motivat"]],["Theme, concept and script",["\\btheme\\b|concept|story ?line|\\bstory\\b|narration|script"]],["Patriotic and cultural items",["patriot|\\bindia\\b|army|soldier|national anthem|cultur|\\bdesh|tradition"]],["Yoga, taekwondo, mallakhamb",["yoga|taekwond|taekando|karate|mallakhamb|gymnast|guard of hon|\\bncc\\b|\\bdrill\\b|basket ?ball"]],["Classical and folk dance",["classical|bharatanatyam|kuchipudi|\\bfolk\\b"]],["Songs, singing and music",["\\bsong|\\bmusic|singing|singer|choir|orchestra|instrument"]],["Grand finale and fireworks",["grand finale|\\bfinale\\b|final act|firework|cracker"]],["Students’ anchoring",["anchor|compere|emcee"]],["Children’s confidence and effort",["confiden|enthusias|\\benergy\\b|participat|\\beffort|hard ?work|dedicat|\\btalent"]],["Teachers’ and management’s work",["teacher|\\bstaff\\b|principal|management|choreographer|behind the scene|\\bteam\\b"]],["Organisation and time management",["time management|well organis|well organiz|organis|organiz|well planned|planning|execution|on time|in time|smooth|disciplin|coordinat|sequence|arrangement"]],["Stage, decoration and ambience",["decor|ambien|\\bstage\\b|\\bvenue\\b|set ?up|\\bgrand\\b"]],["Sound, lighting and screens",["\\bsound|\\blight|\\bscreen|display|\\bvisual|\\bled\\b"]],["Food stalls",["\\bfood|stall|snack|refreshment"]],["Parking and crowd handling",["parking|traffic|\\bcrowd|\\bentry|\\bexit|security"]],["Time with family and friends",["famil|friend|together"]],["Prize distribution and toppers",["\\bprize|trophy|topper|\\baward|felicit|achiev|annual report"]],["Enjoyed all of it",["^\\W*(?:every ?thing|all\\b|entire|whole|total|each and every|overall|lot\\b|super|awesome|excellent|wonderful|great|nice|good|yes\\b|satisfied|fantastic|amazing|loved|enjoyed)"]],["Did not enjoy it",["not(?:hing)? (?:at all|to enjoy|is there to enjoy)|did ?n.t enjoy|not enjoy|disappoint|\\bworst\\b|\\bnil\\b|\\bntg\\b|\\bnope\\b"]]],"FIX":[["Prices charged are too high",["\\bprice|\\brates?\\b|\\bcharg|expensive|costly|overpriced|looty|too high|high side|\\bcosts?\\b"]],["Food and snack quality",["quality|junk|\\bbad\\b|worst|pathetic|tast|hygien|healthy|street food|vendor|supplier|disappoint|not good","\\bfood|stall|snack|refreshment|lunch|dinner|canteen|\\beat\\b|\\bmeal"]],["Refreshments for performing children",["snack|refreshment|\\bfood|\\bwater","child|kid|student|ward|son|daughter|boy|girl|performer"]],["More stalls and food for parents",["for parents|to parents|parents and famil|famil(?:y|ies) member|more stall|few stall|limited stall|another stall","\\bfood|stall|snack|refreshment|lunch|dinner|canteen|\\beat\\b|\\bmeal|\\bwater"]],["Release children class by class",["class ?wise|classwise|class by class|section at a time|all sections|respective class|respective classroom|send (?:them|the )?\\w* ?class"]],["Pickup and handover process",["pick ?up|picking|hand ?over|dispersal|dispers|disburs|collect|receiv|after the (?:program|performance|show|dance|event)"]],["Crush and confusion at the gate",["\\brush\\b|\\bcrowd|choke|chaos|clumsy|\\bmess\\b|confus|queue|\\bq for\\b|stampede|\\bgate\\b"]],["Children not arranged by height",["height|\\bshort(?:er)?\\b|\\btall(?:er)?\\b|back row|last row|first (?:row|line)|front (?:row|line)|position"]],["Child could not be seen on stage",["not (?:able to )?see|unable to see|could ?n.t see|not visible|hardly|barely|visible|visibility|zero visible"]],["Raise the stage",["stage height|height of (?:the )?stage|stage.{0,18}(?:low|height|higher)|increase.{0,18}stage|raise.{0,10}stage"]],["Bigger and clearer screens",["\\bscreen|display|\\bled\\b|projector|\\bblur|sideways|cutting off|align"]],["Parents standing and blocking the view",["standing|stood up|stand up|\\bblock|reserved seat"]],["Seating arrangement",["\\bseat|\\bchair|sitting arrange"]],["Too many children in one item",["too many|many (?:child|kid|student|boy|girl)|number of|\\d{2}\\s*plus|reduce|\\bless\\b|fewer|decrease|\\blimit|group (?:size|dance)|split|clump?sy"]],["Not enough stage time per child",["more time|longer|increase.{0,20}(?:time|minute|duration)|too short|\\bbrief\\b|few second|one second|equal (?:opportunity|chance)|stage time|per (?:child|kid|student)"]],["Song selection and language",["\\bsong|language|telugu|hindi|english|remix|lyric|\\btrend"]],["Choreography and practice",["choreograph|practice|rehears|trained|training|dance (?:master|teacher)|dance step|steps"]],["Same theme or songs as last year",["same (?:dance|song|theme|as last|type)|every year|last year|repeat|\\bboring\\b|previous year"]],["Costume quality and fit",["costume|\\bdress|attire"]],["Heavy makeup on young children",["make ?-? ?up|makeup|\\brash\\b|allerg"]],["Programme finished too late",["\\blate\\b|midnight|11 ?pm|\\b12\\b|1 ?am|10 ?[:.]?\\d|9 ?[:.]?\\d{2}|too long|lengthy|prolong|early|earlier|finish|wind up"]],["Order and flow of the programme",["sequence|one after|in between|alternat|order of|back to back|non ?stop|time management|flow"]],["Tell parents the timings in advance",["announce|which class|inform|intimat|\\bmessage|whatsapp|update|communicat|signage|sign ?board|timings of each|no (?:proper )?response|not (?:told|informed)|did ?n.t (?:get|receive)"]],["Washrooms and drinking water",["washroom|toilet|restroom|drinking water|water (?:facility|arrangement|for|bottle)"]],["Cleanliness, dustbins and mosquitoes",["dustbin|garbage|litter|\\bclean|hygien|mosquito|insect|maintenance|\\bplate"]],["Share the photos and videos",["\\bphoto|\\bpic\\b|\\bpics\\b|picture|\\bvideo|\\breel\\b|footage|youtube|\\bdrive\\b|\\blink\\b|download|upload|camera|videograph"]],["Parking, entry and security",["parking|vehicle|traffic|security|\\bguard|safety|\\bsafe\\b|wiring"]],["More variety: skits, games, prizes",["\\bskit|\\bgame|drama|variety|individual|\\bsolo\\b|only dance|more (?:event|activit|performance|program)|prize distribution|sports winner|top (?:3|three)"]],["Hold it on a weekend",["friday|saturday|sunday|weekend|week ?day|working parent|availability of parents|(?:choos|select|pick)\\w*.{0,20}(?:day|date)|two half"]],["Participation fee",["participation|1500|\\bfee\\b|amount|we pay|\\bpaid\\b|contribut"]],["Sound and lighting quality",["\\bsound\\b|audio|\\bmic\\b|microphone|volume|light(?:ing)?\\b|\\bbright|\\bdim\\b"]],["Live streaming of the programme",["live stream|livestream|\\blive\\b.{0,30}(?:stream|start|begin|from the beginning|telecast)|(?:stream|telecast|broadcast)\\w*|youtube live"]],["Venue size and space",["\\bvenue\\b|auditorium|\\bspace|spacious|wider|bigger (?:stage|ground|place)|ground.{0,20}(?:small|big|cover)|tight corner|open (?:ground|area)"]],["Loud music and crackers near small children",["cracker|firework|loud|\\bnoise|hazard|fear|scare|afraid|\\bdeaf"]],["Food sent with the child was missed",["tiffin|lunch ?box|snack ?box|box(?:es)? not|not (?:given|provided|completed)|forgot"]],["Trainers and dance teachers",["trainer|dance (?:master|teacher)|instructor|coach"]]],"NOTHING":["nothing","no suggestion","no suggestions","no comments","no concerns","none","na","n/a","nil","no ","ntg","nope","not any","all good","everything is good","everything was good","all is good","everything good","no improvement","no improvements","no other","keep it up","keep going","keep doing","continue the same","same way","as it is","good going","no need","-",".","ok","okay","no thanks","np"],"POS":["amazing","applause","appreciate","appreciated","appreciation","awesome","beautiful","best","better","brilliant","commendable","confident","delighted","enjoy","enjoyable","enjoyed","excellent","extraordinary","fabulous","fantastic","flawless","good","grand","grateful","great","happy","hatsoff","heartfelt","impressed","impressive","inspiring","joy","joyful","kudos","like","liked","love","loved","lovely","magnificent","marvellous","marvelous","meaningful","memorable","neat","nice","organised","organized","outstanding","perfect","phenomenal","pride","proud","remarkable","satisfied","satisfying","smooth","splendid","stellar","super","superb","terrific","thank","thanks","well","wonderful"]};
 /* ===================================================================
    Annual Day · what parents enjoyed, and what they want improved.
    Both panels carry their own branch switch, and both recompute from the
@@ -51544,18 +51503,29 @@ var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|
   var SER = ['#2563eb','#16a34a','#f59e0b','#7c3aed','#0d9488','#db2777','#ea580c','#dc2626',
              '#0891b2','#65a30d','#c026d3','#f97316','#334155','#9333ea','#059669','#e11d48',
              '#1d4ed8','#15803d','#b45309','#6d28d9','#be185d','#0e7490'];
+  var TOPN = 12;
+
+  /* one state record per host, so the All-branches pair and the per-branch
+     pair can both be on the page without treading on each other */
+  var ST = {};
+  function state(id) {
+    if (!ST[id]) ST[id] = { brJ: '', brF: '', moreJ: false, moreF: false, fixed: null };
+    return ST[id];
+  }
 
   G.avOpen3 = function (title, sub, idstr) {
     var ids = String(idstr || '').split(',').filter(function (x) { return x !== ''; }).map(Number);
     G.__avDrill3(title, sub, ids.map(function (i) { return G.__avDoc3(ALL.byId[i]); }));
   };
-  G.avBranch3 = function (which, b) {
-    if (which === 'j') { BRJ = b; MOREJ = false; } else { BRF = b; MOREF = false; }
-    paint();
+  G.avBranch3 = function (host, which, b) {
+    var s = state(host);
+    if (which === 'j') { s.brJ = b; s.moreJ = false; } else { s.brF = b; s.moreF = false; }
+    paint(host);
   };
-  G.avMore3 = function (which) {
-    if (which === 'j') MOREJ = !MOREJ; else MOREF = !MOREF;
-    paint();
+  G.avMore3 = function (host, which) {
+    var s = state(host);
+    if (which === 'j') s.moreJ = !s.moreJ; else s.moreF = !s.moreF;
+    paint(host);
   };
 
   function q(s) { return JSON.stringify(s).replace(/"/g, '&quot;'); }
@@ -51565,21 +51535,27 @@ var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|
       ',\'' + ids.join(',') + '\')"><b>' + n + '</b><span>' + esc(label) + '</span></button>';
   }
 
-  function switcher(which, cur) {
+  function switcher(host, which, cur) {
     var h = '<div class="av-bsw"><span>BRANCH</span>' +
-      '<button class="' + (cur ? '' : 'on') + '" onclick="window.avBranch3(\'' + which +
-      '\',\'\')">All branches</button>';
+      '<button class="' + (cur ? '' : 'on') + '" onclick="window.avBranch3(' + q(host) + ',\'' +
+      which + '\',\'\')">All branches</button>';
     ALL.branches.forEach(function (b) {
-      h += '<button class="' + (cur === b ? 'on' : '') + '" onclick="window.avBranch3(\'' +
-           which + '\',' + q(b) + ')">' + esc(b) + '</button>';
+      h += '<button class="' + (cur === b ? 'on' : '') + '" onclick="window.avBranch3(' + q(host) +
+           ',\'' + which + '\',' + q(b) + ')">' + esc(b) + '</button>';
     });
     return h + '</div>';
   }
 
-  function enjoyHtml(S) {
-    if (!S.enjoyed.length) return '<div class="fb-none">No answers to question 5 here yet.</div>';
-    var list = MOREJ ? S.enjoyed : S.enjoyed.slice(0, TOPN);
-    var max = S.enjoyed[0].n, h = '<div class="av-rootbars">';
+  /* one parent is an anecdote, not a theme: a single mention can top the
+     impact ranking on its own, so two is the floor everywhere */
+  function floorFor(n) { return 2; }
+
+  function enjoyHtml(host, S) {
+    var s = state(host);
+    var list0 = S.enjoyed.filter(function (x) { return x.n >= floorFor(S.said5.length); });
+    if (!list0.length) return '<div class="fb-none">No answers to question 5 here yet.</div>';
+    var list = s.moreJ ? list0 : list0.slice(0, TOPN);
+    var max = list0[0].n, h = '<div class="av-rootbars">';
     list.forEach(function (x, i) {
       h += '<button class="av-rb" onclick="window.avOpen3(' + q(x.label) + ',\'' +
         x.n + ' of ' + S.said5.length + ' parents named this\',\'' + x.ids.join(',') + '\')">' +
@@ -51589,16 +51565,18 @@ var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|
         '<span class="vn">' + x.n + '<em>' + x.share + '%</em></span></button>';
     });
     h += '</div>';
-    if (S.enjoyed.length > TOPN)
-      h += '<button class="av-more" onclick="window.avMore3(\'j\')">' +
-           (MOREJ ? 'Show top ' + TOPN : 'Show all ' + S.enjoyed.length) + '</button>';
+    if (list0.length > TOPN)
+      h += '<button class="av-more" onclick="window.avMore3(' + q(host) + ',\'j\')">' +
+           (s.moreJ ? 'Show top ' + TOPN : 'Show all ' + list0.length) + '</button>';
     return h;
   }
 
-  function fixHtml(S) {
-    if (!S.fixes.length) return '<div class="fb-none">No suggestions here yet.</div>';
-    var list = MOREF ? S.fixes : S.fixes.slice(0, TOPN);
-    var max = S.fixes[0].score || 1;
+  function fixHtml(host, S) {
+    var s = state(host);
+    var list0 = S.fixes.filter(function (x) { return x.n >= floorFor(S.said6.length); });
+    if (!list0.length) return '<div class="fb-none">No suggestions here yet.</div>';
+    var list = s.moreF ? list0 : list0.slice(0, TOPN);
+    var max = list0[0].score || 1;
     var h = '<div class="av-table-wrap av-mxwrap"><table class="av-ct av-fix"><thead><tr>' +
       '<th>What to improve</th><th>Parents</th><th>Their overall</th>' +
       '<th>Impact on the rating</th></tr></thead><tbody>';
@@ -51614,44 +51592,61 @@ var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|
           '<span class="bdg' + cls + '">\u2212' + x.gap.toFixed(2) + '</span></td></tr>';
     });
     h += '</tbody></table></div>';
-    if (S.fixes.length > TOPN)
-      h += '<button class="av-more" onclick="window.avMore3(\'f\')">' +
-           (MOREF ? 'Show top ' + TOPN : 'Show all ' + S.fixes.length) + '</button>';
+    if (list0.length > TOPN)
+      h += '<button class="av-more" onclick="window.avMore3(' + q(host) + ',\'f\')">' +
+           (s.moreF ? 'Show top ' + TOPN : 'Show all ' + list0.length) + '</button>';
     return h;
   }
 
-  function paint() {
-    var host = G.__avHost3; if (!host) return;
-    var A = slice(''), J = BRJ ? slice(BRJ) : A, F = BRF ? slice(BRF) : A;
+  function paint(hostId) {
+    var host = document.getElementById(hostId); if (!host || !ALL) return;
+    var s = state(hostId), fixed = s.fixed;
+    var A = slice(fixed || '');
+    var J = fixed ? A : (s.brJ ? slice(s.brJ) : A);
+    var F = fixed ? A : (s.brF ? slice(s.brF) : A);
+    var who = fixed || 'all five branches';
     host.innerHTML =
       '<div class="av-nlp-top">' +
         '<div class="av-nlp-h"><span class="ic">\uD83D\uDCAC</span>' +
         '<div><h3>In parents\u2019 own words</h3>' +
-        '<p>Question 5 and question 6, across all five branches</p></div></div>' +
+        '<p>Question 5 and question 6, ' + (fixed ? 'at ' + esc(who) : 'across ' + who) +
+        ' \u00b7 themes are counted from this branch\u2019s own answers</p></div></div>' +
         '<div class="av-nlp-chips">' +
           chip('Said what they enjoyed', A.said5.length,
-               A.said5.map(function (d) { return d.i; }), 'Answered question 5') +
+               A.said5.map(function (d) { return d.i; }), who + ' \u00b7 answered question 5') +
           chip('Asked for something', A.said6.length,
-               A.said6.map(function (d) { return d.i; }), 'Suggested an improvement') +
+               A.said6.map(function (d) { return d.i; }), who + ' \u00b7 suggested an improvement') +
           chip('Nothing to change', A.noAsk.length,
-               A.noAsk.map(function (d) { return d.i; }), 'Asked for nothing') +
+               A.noAsk.map(function (d) { return d.i; }), who + ' \u00b7 asked for nothing') +
         '</div></div>' +
       '<div class="av-panel"><div class="av-ptab">\uD83C\uDF1F What parents enjoyed most' +
-        (BRJ ? ' \u00b7 ' + esc(BRJ) : '') + '</div>' +
-        '<div class="av-pbody">' + switcher('j', BRJ) + enjoyHtml(J) + '</div></div>' +
+        (!fixed && s.brJ ? ' \u00b7 ' + esc(s.brJ) : '') + '</div>' +
+        '<div class="av-pbody">' + (fixed ? '' : switcher(hostId, 'j', s.brJ)) +
+        enjoyHtml(hostId, J) + '</div></div>' +
       '<div class="av-panel"><div class="av-ptab">\uD83D\uDD27 What to improve \u2014 ordered by how much it costs the rating' +
-        (BRF ? ' \u00b7 ' + esc(BRF) : '') + '</div>' +
-        '<div class="av-pbody">' + switcher('f', BRF) + fixHtml(F) +
+        (!fixed && s.brF ? ' \u00b7 ' + esc(s.brF) : '') + '</div>' +
+        '<div class="av-pbody">' + (fixed ? '' : switcher(hostId, 'f', s.brF)) +
+        fixHtml(hostId, F) +
         '<div class="av-fixnote">Impact = how many parents asked \u00d7 how far below ' +
-        F.base.toFixed(2) + ' they rate the day' + (BRF ? ' at ' + esc(BRF) : '') +
+        F.base.toFixed(2) + ' they rate the day' +
+        (fixed ? ' at ' + esc(who) : (s.brF ? ' at ' + esc(s.brF) : '')) +
         '</div></div></div>';
   }
 
+  /* the All-branches pair, each panel with its own branch switch */
   G.avNlpRender3 = function (host, events, drillFn, docFn, escFn) {
-    G.__avHost3 = host; G.__avDrill3 = drillFn; G.__avDoc3 = docFn; G.__avEsc3 = escFn;
+    G.__avDrill3 = drillFn; G.__avDoc3 = docFn; G.__avEsc3 = escFn;
     G.avAnalyse3(events);
-    BRJ = BRF = ''; MOREJ = MOREF = false;
-    paint();
+    ST[host.id] = { brJ: '', brF: '', moreJ: false, moreF: false, fixed: null };
+    paint(host.id);
+    return ALL;
+  };
+  /* the same two panels inside a single branch's tab, locked to that branch */
+  G.avNlpRenderBranch = function (host, events, branch, drillFn, docFn, escFn) {
+    G.__avDrill3 = drillFn; G.__avDoc3 = docFn; G.__avEsc3 = escFn;
+    G.avAnalyse3(events);
+    ST[host.id] = { brJ: '', brF: '', moreJ: false, moreF: false, fixed: branch };
+    paint(host.id);
     return ALL;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
