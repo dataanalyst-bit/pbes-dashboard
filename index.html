@@ -6417,6 +6417,22 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
   border-radius:999px;background:rgba(100,116,139,.14);margin-right:9px;overflow:hidden}
 #pane-auravya .av-imp i{display:block;height:100%;border-radius:999px}
 #pane-auravya table.av-fix .bdg{min-width:52px;display:inline-block;text-align:center;vertical-align:middle}
+/* branch switch inside the two comment panels */
+#pane-auravya .av-bsw{display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  background:var(--sur);border:1px solid var(--bor);border-radius:14px;padding:9px 13px}
+#pane-auravya .av-bsw>span{font-size:10px;font-weight:800;letter-spacing:.09em;
+  color:var(--txl);margin-right:3px}
+#pane-auravya .av-bsw button{border:1px solid var(--bor);background:var(--sur);cursor:pointer;
+  border-radius:999px;padding:6px 15px;font:inherit;font-size:11.5px;font-weight:700;
+  color:var(--txm);transition:all .15s}
+#pane-auravya .av-bsw button:hover{border-color:var(--p);color:var(--p)}
+#pane-auravya .av-bsw button.on{background:var(--p);border-color:var(--p);color:#fff}
+#pane-auravya .av-more{margin-top:10px;border:1px solid var(--bor);background:var(--sur);
+  cursor:pointer;border-radius:999px;padding:6px 15px;font:inherit;font-size:11px;
+  font-weight:700;color:var(--p)}
+#pane-auravya .av-more:hover{border-color:var(--p);background:var(--pl)}
+#pane-auravya table.av-fix td em{font-style:normal;font-size:10.5px;font-weight:700;
+  color:var(--txm);margin-left:6px}
 #pane-auravya .av-fixnote{margin-top:10px;font-size:10.5px;font-weight:600;color:var(--txm)}
 #pane-auravya .av-nlp-wait{padding:26px;text-align:center;font-size:12.5px;font-weight:700;color:var(--txm)}
 #pane-auravya .av-quad.av-one{grid-template-columns:1fr}
@@ -51193,7 +51209,10 @@ window.T1 = (function () {
       if(keep&&pick>=0){ _pick(pick,true); }
       else if(EVENTS.length>1){ ALLMODE=true; _renderAll(); }
       else { _pick(pick<0?_firstWithRows():pick,true); }
-      loaded=true;$('av-loader').style.display='none';$('av-body').style.display='flex';
+      loaded=true;$('av-loader').style.display='none';
+      /* ALLMODE draws into #av-all; leaving #av-body visible showed six
+         empty single-branch panels under it. */
+      $('av-body').style.display=ALLMODE?'none':'flex';
     }catch(e){
       $('av-loader').innerHTML='<div style="color:var(--r);font-weight:700">Could not load Annual Day feedback.</div><div style="font-size:11px;margin-top:6px">'+esc(e.message||e)+'</div><button class="tb" style="margin-top:10px" onclick="window.loadAuravya(true)">Retry</button>';
       $('av-status').textContent='Feed error';
@@ -51368,38 +51387,18 @@ window.T1 = (function () {
       '<th>Branch</th><th>Responses</th><th>Seating</th><th>Performances</th>'+
       '<th>Staff Support</th><th>Overall</th><th>Satisfied Parents</th>'+
       '</tr></thead><tbody>'+body+'</tbody></table></div></div></div>'+
-      '<div class="av-quad av-one" style="margin-top:14px">'+
-        '<div class="av-panel"><div class="av-ptab">\uD83D\uDCCA Overall rating by branch</div>'+
-        '<div class="av-pbody"><div class="av-cchart"><canvas id="av-cmp-chart"></canvas></div></div></div>'+
-      '</div>'+
       '<div id="av-nlp"></div>';
 
-    var CC=['#3b82f6','#22c55e','#fb923c','#a855f7','#06b6d4'];
-    chart('av-cmp-chart','bar',{labels:live.map(function(e){return e.branch;}),
-      datasets:[{data:live.map(function(e){var st=_avStats(e.rows);return st.means[3];}),
-        backgroundColor:live.map(function(e,i){return CC[i%CC.length];}),
-        borderRadius:7,maxBarThickness:58}]},
-      {layout:{padding:{top:20}},scales:{
-        y:{beginAtZero:true,max:5,ticks:{color:'#64748b',font:{weight:'700',size:12}},
-           grid:{color:'rgba(100,116,139,.17)'}},
-        x:{ticks:{color:'#475569',font:{weight:'700',size:11.5},maxRotation:0},grid:{display:false}}},
-       plugins:{legend:{display:false},datalabels:{anchor:'end',align:'end',offset:4,clip:false,
-         color:function(ctx){return CC[ctx.dataIndex%CC.length];},
-         font:{size:14,weight:'800'},formatter:function(v){return v==null?'':v.toFixed(2);}}}},
-      function(di,idx){ var e=live[idx]; return e?e.rows.map(_avDoc):[]; },
-      'Overall rating by branch','Average of question 4');
-
-    /* The ten text analyses over question 5 and question 6. They run on the
-       same rows this table uses, so the analysis moves with the responses
-       rather than from a stored snapshot. Drawing is deferred one frame so the
-       table and the chart above paint first. */
+    /* What parents wrote, read from the same rows this table uses, so it moves
+       with the responses rather than from a stored snapshot. Drawing is
+       deferred one frame so the table above paints first. */
     var nlp=$('av-nlp');
-    if(nlp&&window.avNlpRender2){
+    if(nlp&&window.avNlpRender3){
       nlp.innerHTML='<div class="av-nlp-wait">Reading '+
         every.length+' parent comments\u2026</div>';
       setTimeout(function(){
         try{
-          window.avNlpRender2(nlp,live,openDrill,
+          window.avNlpRender3(nlp,live,openDrill,
             function(d){return _avDoc(d.row);},esc);
         }catch(err){
           nlp.innerHTML='<div class="av-nlp-wait" style="color:var(--r)">'+
@@ -51440,19 +51439,23 @@ window.T1 = (function () {
 </script>
 
 <script id="av-nlp-js">
-/* Phrase lists for what parents named in question 5 and question 6. The
-   counting and the ranking run live in the browser over the current rows. */
-var AV_NLP2={"ENJOY":[["Children’s dance performances","\\bdance|dancing|natu|naatu|shiva|bollywood|folk|western dance"],["My own child’s performance","\\bmy (?:child|kid|son|daughter|ward|children)\\b|my (?:child|kid|son|daughter)[\\'\\u2019]?s|own child"],["Guest speeches","speech|chief guest|guest of honour|guest of honor|\\bguest\\b|bala ?latha|sudhir|sudeer|sandra|jd laxmi|dignitar"],["Theme and concept","\\btheme\\b|concept|story|narration|script|idea behind|india|patriot|culture"],["Yoga, taekwondo, mallakhamb","yoga|taekwond|taekando|karate|mallakhamb|gymnast|guard of honour|ncc|drill"],["Grand finale","grand finale|finale|final act|closing|fireworks|crackers"],["Classical and traditional items","classical|bharatanatyam|kuchipudi|folk dance|traditional"],["Songs, music and singing","\\bsong|music|singing|singer|choir|orchestra|instrument"],["Student anchoring","anchor|compere|emcee|hosting"],["Organisation and time management","time management|well organis|well organiz|organis|organiz|well planned|on time|in time|execution|coordination|smooth|discipline"],["Teachers’ and staff effort","teacher|staff|principal|management|effort|hard work|hardwork|behind the scene"],["Stage, lights and decoration","decor|ambien|stage setup|lighting|lights|sound|venue|arrangement|setup|screen"],["Food stalls","food|stall|snack"],["Parking and crowd management","parking|traffic|exit|entry|crowd"],["Student performances in general","\\bperform\\w*|\\bskit|youngist|\\bact\\b|\\bitem\\b|programme|program"],["All of it","^\\W*(?:every ?thing|all|entire|whole|total|each and every|overall|lot|super|awesome|excellent|wonderful|great|nice|good|yes|satisfied)\\b"]],"FIX":[["Child-handover and pickup after the show","pick ?up|picking|hand ?over|dispersal|dispers|collect(?:ing|ion)? (?:the )?(?:child|kid|student|ward)|receiv\\w* (?:the|our|my) (?:child|kid|ward)|class ?wise|class by class|respective class|(?:rush|crowd|choke|chaos|clumsy|\\bmess\\b|confusion|queue|stampede)"],["Visibility of the child on stage","height ?-?\\s?wise|heightwise|height basis|\\bshort(?:er)?\\b|\\btall(?:er)?\\b|back row|last row|first (?:row|line)|front (?:row|line)|position|not (?:able to )?see|unable to see|could ?n.t see|not visible|hardly|barely|visible"],["Group size and stage time per child","too many|many (?:child|kid|student)|number of (?:child|kid|student|participant)|group (?:size|dance)|\\d{2}\\s*plus|reduce|less (?:child|kid|student|member)|split|more time|longer|brief|short (?:performance|song|item)|equal (?:opportunity|chance)|stage time"],["Song selection, choreography and practice","song|choreograph|practice|rehears|trained|training|telugu|hindi|english|language|remix|length of the|same (?:song|dance|theme)|boring|selection"],["Food, snacks and stall prices","food|stall|snack|refreshment|lunch|dinner|junk|canteen|vendor|price|rate|expensive|costly|overpriced|looty|\\bcost\\b|charge"],["Seating, stage height and screens","seat|chair|sitting|stage height|height of (?:the )?stage|screen|display|\\bled\\b|projector|blur|standing|stood up|block"],["Washrooms, water and cleanliness","washroom|toilet|restroom|drinking water|water (?:facility|arrangement|for)|dustbin|garbage|litter|clean|hygien|mosquito|insect"],["Timing and length of the programme","\\blate\\b|midnight|11 ?pm|12|1 ?am|10 ?:?\\d|9 ?:?\\d|time management|timing|duration|too long|lengthy|prolong|finish|wind up|start(?:ed)? early|earlier|sequence"],["Costumes and makeup","costume|dress|attire|make ?-? ?up|makeup|rash|allerg"],["Photos and video of the event","photo|\\bpic\\b|pics|picture|video|reel|footage|coverage|youtube|drive|link|download|camera|videograph|record"],["Announcements and information to parents","announce|which class|inform|intimat|message|whatsapp|update|communicat|signage|sign ?board|no (?:proper )?response|not (?:told|informed)"],["Parking, entry and security","parking|vehicle|traffic|entry|exit gate|security|guard|safety|safe"],["Choice of day so working parents can attend","friday|saturday|sunday|weekend|week ?day|working parent|availability of parents|(?:choos|select|pick)\\w*[^.]{0,25}(?:day|date)|which day|\\bdate\\b|two half|half\\'?s"],["More variety: skits, games, individual items","\\bskit|\\bgame|drama|variety|individual (?:performance|item|song)|\\bsolo\\b|only dance|more (?:events|activities|performances|programs)|prize distribution|sports winner"],["Participation fee","participation|1500|\\bfee\\b|amount (?:paid|charged)|we pay|paid"]],"NOTHING":["nothing","no suggestion","no suggestions","no comments","no concerns","none","na","n/a","nil","no ","ntg","nope","not any","all good","everything is good","everything was good","all is good","everything good","no improvement","no improvements","no other","keep it up","keep going","keep doing","continue the same","same way","as it is","good going","no need","-",".","ok","okay","no thanks","np"],"POS":["amazing","applause","appreciate","appreciated","appreciation","awesome","beautiful","best","better","brilliant","commendable","confident","delighted","enjoy","enjoyable","enjoyed","excellent","extraordinary","fabulous","fantastic","flawless","good","grand","grateful","great","happy","hatsoff","heartfelt","impressed","impressive","inspiring","joy","joyful","kudos","like","liked","love","loved","lovely","magnificent","marvellous","marvelous","meaningful","memorable","neat","nice","organised","organized","outstanding","perfect","phenomenal","pride","proud","remarkable","satisfied","satisfying","smooth","splendid","stellar","super","superb","terrific","thank","thanks","well","wonderful"]};
+/* Phrase lists for what parents named in question 5 and question 6. Every
+   group of an entry must match, so a theme needs its subject and what was
+   said about it. Counting and ranking run live over the current rows. */
+var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|shiva shiva|sultan|youngistaan|youngistan"]],["Students’ performances overall",["\\bperform\\w*|\\bitem\\b|\\bact\\b|\\bskit|programme|program\\b|presentation"]],["My own child on stage",["\\bmy (?:child|kid|son|daughter|ward|children|boy|girl)|my (?:child|kid|son|daughter|ward)[\\'\\u2019]?s|our (?:child|kid|son|daughter|ward)|own child"]],["Chief guest and guest speeches",["speech|chief guest|guest of hon|\\bguest|bala ?latha|sudhir|sudeer|sandra|laxminarayana|laxmi narayana|motivat"]],["Theme, concept and script",["\\btheme\\b|concept|story ?line|\\bstory\\b|narration|script"]],["Patriotic and cultural items",["patriot|\\bindia\\b|army|soldier|national anthem|cultur|\\bdesh|tradition"]],["Yoga, taekwondo, mallakhamb",["yoga|taekwond|taekando|karate|mallakhamb|gymnast|guard of hon|\\bncc\\b|\\bdrill\\b|basket ?ball"]],["Classical and folk dance",["classical|bharatanatyam|kuchipudi|\\bfolk\\b"]],["Songs, singing and music",["\\bsong|\\bmusic|singing|singer|choir|orchestra|instrument"]],["Grand finale and fireworks",["grand finale|\\bfinale\\b|final act|firework|cracker"]],["Students’ anchoring",["anchor|compere|emcee"]],["Children’s confidence and effort",["confiden|enthusias|\\benergy\\b|participat|\\beffort|hard ?work|dedicat|\\btalent"]],["Teachers’ and management’s work",["teacher|\\bstaff\\b|principal|management|choreographer|behind the scene|\\bteam\\b"]],["Organisation and time management",["time management|well organis|well organiz|organis|organiz|well planned|planning|execution|on time|in time|smooth|disciplin|coordinat|sequence|arrangement"]],["Stage, decoration and ambience",["decor|ambien|\\bstage\\b|\\bvenue\\b|set ?up|\\bgrand\\b"]],["Sound, lighting and screens",["\\bsound|\\blight|\\bscreen|display|\\bvisual|\\bled\\b"]],["Food stalls",["\\bfood|stall|snack|refreshment"]],["Parking and crowd handling",["parking|traffic|\\bcrowd|\\bentry|\\bexit|security"]],["Time with family and friends",["famil|friend|together"]],["Prize distribution and toppers",["\\bprize|trophy|topper|\\baward|felicit|achiev|annual report"]],["Enjoyed all of it",["^\\W*(?:every ?thing|all\\b|entire|whole|total|each and every|overall|lot\\b|super|awesome|excellent|wonderful|great|nice|good|yes\\b|satisfied|fantastic|amazing|loved|enjoyed)"]],["Did not enjoy it",["not(?:hing)? (?:at all|to enjoy|is there to enjoy)|did ?n.t enjoy|not enjoy|disappoint|\\bworst\\b|\\bnil\\b|\\bntg\\b|\\bnope\\b"]]],"FIX":[["Prices charged are too high",["\\bprice|\\brates?\\b|\\bcharg|expensive|costly|overpriced|looty|too high|high side|\\bcosts?\\b"]],["Food and snack quality",["quality|junk|\\bbad\\b|worst|pathetic|tast|hygien|healthy|street food|vendor|supplier|disappoint|not good","\\bfood|stall|snack|refreshment|lunch|dinner|canteen|\\beat\\b|\\bmeal"]],["Refreshments for performing children",["snack|refreshment|\\bfood|\\bwater","child|kid|student|ward|son|daughter|boy|girl|performer"]],["More stalls and food for parents",["for parents|to parents|parents and famil|famil(?:y|ies) member|more stall|few stall|limited stall|another stall","\\bfood|stall|snack|refreshment|lunch|dinner|canteen|\\beat\\b|\\bmeal|\\bwater"]],["Release children class by class",["class ?wise|classwise|class by class|section at a time|all sections|respective class|respective classroom|send (?:them|the )?\\w* ?class"]],["Pickup and handover process",["pick ?up|picking|hand ?over|dispersal|dispers|disburs|collect|receiv|after the (?:program|performance|show|dance|event)"]],["Crush and confusion at the gate",["\\brush\\b|\\bcrowd|choke|chaos|clumsy|\\bmess\\b|confus|queue|\\bq for\\b|stampede|\\bgate\\b"]],["Children not arranged by height",["height|\\bshort(?:er)?\\b|\\btall(?:er)?\\b|back row|last row|first (?:row|line)|front (?:row|line)|position"]],["Child could not be seen on stage",["not (?:able to )?see|unable to see|could ?n.t see|not visible|hardly|barely|visible|visibility|zero visible"]],["Raise the stage",["stage height|height of (?:the )?stage|stage.{0,18}(?:low|height|higher)|increase.{0,18}stage|raise.{0,10}stage"]],["Bigger and clearer screens",["\\bscreen|display|\\bled\\b|projector|\\bblur|sideways|cutting off|align"]],["Parents standing and blocking the view",["standing|stood up|stand up|\\bblock|reserved seat"]],["Seating arrangement",["\\bseat|\\bchair|sitting arrange"]],["Too many children in one item",["too many|many (?:child|kid|student|boy|girl)|number of|\\d{2}\\s*plus|reduce|\\bless\\b|fewer|decrease|\\blimit|group (?:size|dance)|split|clump?sy"]],["Not enough stage time per child",["more time|longer|increase.{0,20}(?:time|minute|duration)|too short|\\bbrief\\b|few second|one second|equal (?:opportunity|chance)|stage time|per (?:child|kid|student)"]],["Song selection and language",["\\bsong|language|telugu|hindi|english|remix|lyric|\\btrend"]],["Choreography and practice",["choreograph|practice|rehears|trained|training|dance (?:master|teacher)|dance step|steps"]],["Same theme or songs as last year",["same (?:dance|song|theme|as last|type)|every year|last year|repeat|\\bboring\\b|previous year"]],["Costume quality and fit",["costume|\\bdress|attire"]],["Heavy makeup on young children",["make ?-? ?up|makeup|\\brash\\b|allerg"]],["Programme finished too late",["\\blate\\b|midnight|11 ?pm|\\b12\\b|1 ?am|10 ?[:.]?\\d|9 ?[:.]?\\d{2}|too long|lengthy|prolong|early|earlier|finish|wind up"]],["Order and flow of the programme",["sequence|one after|in between|alternat|order of|back to back|non ?stop|time management|flow"]],["Tell parents the timings in advance",["announce|which class|inform|intimat|\\bmessage|whatsapp|update|communicat|signage|sign ?board|timings of each|no (?:proper )?response|not (?:told|informed)|did ?n.t (?:get|receive)"]],["Washrooms and drinking water",["washroom|toilet|restroom|drinking water|water (?:facility|arrangement|for|bottle)"]],["Cleanliness, dustbins and mosquitoes",["dustbin|garbage|litter|\\bclean|hygien|mosquito|insect|maintenance|\\bplate"]],["Share the photos and videos",["\\bphoto|\\bpic\\b|\\bpics\\b|picture|\\bvideo|\\breel\\b|footage|youtube|\\bdrive\\b|\\blink\\b|download|upload|camera|videograph"]],["Parking, entry and security",["parking|vehicle|traffic|security|\\bguard|safety|\\bsafe\\b|wiring"]],["More variety: skits, games, prizes",["\\bskit|\\bgame|drama|variety|individual|\\bsolo\\b|only dance|more (?:event|activit|performance|program)|prize distribution|sports winner|top (?:3|three)"]],["Hold it on a weekend",["friday|saturday|sunday|weekend|week ?day|working parent|availability of parents|(?:choos|select|pick)\\w*.{0,20}(?:day|date)|two half"]],["Participation fee",["participation|1500|\\bfee\\b|amount|we pay|\\bpaid\\b|contribut"]],["Sound and lighting quality",["\\bsound\\b|audio|\\bmic\\b|microphone|volume|light(?:ing)?\\b|\\bbright|\\bdim\\b"]]],"NOTHING":["nothing","no suggestion","no suggestions","no comments","no concerns","none","na","n/a","nil","no ","ntg","nope","not any","all good","everything is good","everything was good","all is good","everything good","no improvement","no improvements","no other","keep it up","keep going","keep doing","continue the same","same way","as it is","good going","no need","-",".","ok","okay","no thanks","np"],"POS":["amazing","applause","appreciate","appreciated","appreciation","awesome","beautiful","best","better","brilliant","commendable","confident","delighted","enjoy","enjoyable","enjoyed","excellent","extraordinary","fabulous","fantastic","flawless","good","grand","grateful","great","happy","hatsoff","heartfelt","impressed","impressive","inspiring","joy","joyful","kudos","like","liked","love","loved","lovely","magnificent","marvellous","marvelous","meaningful","memorable","neat","nice","organised","organized","outstanding","perfect","phenomenal","pride","proud","remarkable","satisfied","satisfying","smooth","splendid","stellar","super","superb","terrific","thank","thanks","well","wonderful"]};
 /* ===================================================================
    Annual Day · what parents enjoyed, and what they want improved.
-   Runs over the live rows: [grade, band, seating, performances, staff,
-   overall, Q5 enjoyed, Q6 suggestion].
+   Both panels carry their own branch switch, and both recompute from the
+   live rows: [grade, band, seating, performances, staff, overall, Q5, Q6].
+   Each phrase list entry must match ALL of its groups, so a theme needs its
+   subject and what was said about it before it counts.
    =================================================================== */
 (function (G) {
   'use strict';
-  var L = G.AV_NLP2;
-  var ENJOY = L.ENJOY.map(function (p) { return [p[0], new RegExp(p[1], 'i')]; });
-  var FIX   = L.FIX.map(function (p) { return [p[0], new RegExp(p[1], 'i')]; });
+  var L = G.AV_NLP3;
+  function rx(list) { return list.map(function (p) { return new RegExp(p, 'i'); }); }
+  var ENJOY = L.ENJOY.map(function (p) { return { label: p[0], rx: rx(p[1]) }; });
+  var FIX   = L.FIX.map(function (p) { return { label: p[0], rx: rx(p[1]) }; });
   var POS = {}; L.POS.forEach(function (w) { POS[w] = 1; });
 
   function norm(t) {
@@ -51460,7 +51463,6 @@ var AV_NLP2={"ENJOY":[["Children’s dance performances","\\bdance|dancing|natu|
       .replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"')
       .replace(/[\u2013\u2014]/g, '-').replace(/\s+/g, ' ').trim();
   }
-  /* "Nothing", "all good", "NA" — an answer that asks for nothing */
   function isNothing(t) {
     var s = norm(t).toLowerCase().replace(/^[ .!-]+|[ .!-]+$/g, '');
     if (!s) return true;
@@ -51478,154 +51480,173 @@ var AV_NLP2={"ENJOY":[["Children’s dance performances","\\bdance|dancing|natu|
     }
     return false;
   }
+  function hits(defn, text) {
+    for (var i = 0; i < defn.rx.length; i++) if (!defn.rx[i].test(text)) return false;
+    return true;
+  }
 
-  var A = null;
+  var ALL = null;              /* every response, scored once */
+  var BR  = '';                /* '' = all branches */
+  var MOREJ = false, MOREF = false;
+  var TOPN = 12;
 
-  G.avAnalyse2 = function (events) {
+  G.avAnalyse3 = function (events) {
     var D = [], k = 0;
     events.forEach(function (e) {
       (e.rows || []).forEach(function (r) {
         var ov = parseFloat(r[5]);
-        D.push({ i: k++, branch: e.branch, row: r,
-                 q5: norm(r[6]), q6: norm(r[7]),
+        D.push({ i: k++, branch: e.branch, row: r, q5: norm(r[6]), q6: norm(r[7]),
                  ov: isFinite(ov) ? ov : null });
       });
     });
     var byId = {}; D.forEach(function (d) { byId[d.i] = d; });
-    var ovAll = D.filter(function (d) { return d.ov != null; });
-    var base = ovAll.length
-      ? ovAll.reduce(function (s, d) { return s + d.ov; }, 0) / ovAll.length : 0;
+    ALL = { D: D, byId: byId, branches: events.map(function (e) { return e.branch; }) };
+    return ALL;
+  };
 
+  /* figures for the branch currently chosen inside these two panels */
+  function slice(branch) {
+    var D = ALL.D.filter(function (d) { return !branch || d.branch === branch; });
+    var ovs = D.filter(function (d) { return d.ov != null; });
+    var base = ovs.length ? ovs.reduce(function (s, d) { return s + d.ov; }, 0) / ovs.length : 0;
     var said5 = D.filter(function (d) { return d.q5 && !isNothing(d.q5); });
     var said6 = D.filter(function (d) { return d.q6 && !isNothing(d.q6); });
     var noAsk = D.filter(function (d) { return d.q6 && isNothing(d.q6); });
 
-    /* ---- what they enjoyed ---- */
     var enjoyed = [];
     ENJOY.forEach(function (p) {
-      var hit = said5.filter(function (d) { return p[1].test(d.q5); });
-      if (hit.length) enjoyed.push({ label: p[0], n: hit.length,
-        share: Math.round(hit.length / said5.length * 100),
-        ids: hit.map(function (d) { return d.i; }) });
+      var h = said5.filter(function (d) { return hits(p, d.q5); });
+      if (h.length) enjoyed.push({ label: p.label, n: h.length,
+        share: Math.round(h.length / said5.length * 100),
+        ids: h.map(function (d) { return d.i; }) });
     });
     enjoyed.sort(function (a, b) { return b.n - a.n; });
 
-    /* ---- what to improve, ranked by impact ---- */
-    var perBranch = {};
-    said6.forEach(function (d) { perBranch[d.branch] = (perBranch[d.branch] || 0) + 1; });
     var fixes = [];
     FIX.forEach(function (p) {
-      var hit = said6.filter(function (d) { return p[1].test(d.q6); });
-      if (!hit.length) return;
-      var o = hit.filter(function (d) { return d.ov != null; });
+      var h = said6.filter(function (d) { return hits(p, d.q6); });
+      if (!h.length) return;
+      var o = h.filter(function (d) { return d.ov != null; });
       var m = o.length ? o.reduce(function (s, d) { return s + d.ov; }, 0) / o.length : null;
       var gap = (m == null) ? 0 : Math.max(0, base - m);
-      /* where it is raised most, as a share of that branch's suggestions, and
-         only where enough parents raised it for the share to mean anything */
-      var cnt = {}; hit.forEach(function (d) { cnt[d.branch] = (cnt[d.branch] || 0) + 1; });
-      var top = null;
-      Object.keys(cnt).forEach(function (b) {
-        if (cnt[b] < 5 || !perBranch[b]) return;
-        var sh = cnt[b] / perBranch[b];
-        if (!top || sh > top.share) top = { branch: b, n: cnt[b], of: perBranch[b], share: sh };
-      });
-      fixes.push({ label: p[0], n: hit.length, mean: m, gap: gap,
-                   score: hit.length * gap, top: top, counts: cnt,
-                   ids: hit.map(function (d) { return d.i; }) });
+      fixes.push({ label: p.label, n: h.length, mean: m, gap: gap, score: h.length * gap,
+                   share: Math.round(h.length / said6.length * 100),
+                   ids: h.map(function (d) { return d.i; }) });
     });
-    fixes.sort(function (a, b) { return b.score - a.score; });
-
-    A = { D: D, byId: byId, base: base, said5: said5, said6: said6, noAsk: noAsk,
-          enjoyed: enjoyed, fixes: fixes };
-    return A;
-  };
-
-  /* ---------- drawing ---------- */
-  function esc(s) { return G.__avEsc2(s); }
-  var SER = ['#2563eb','#16a34a','#f59e0b','#7c3aed','#0d9488','#db2777','#ea580c','#dc2626',
-             '#0891b2','#65a30d','#c026d3','#f97316','#475569','#9333ea','#059669','#e11d48'];
-
-  G.avOpen2 = function (title, sub, idstr) {
-    if (!A) return;
-    var ids = String(idstr || '').split(',').filter(function (x) { return x !== ''; }).map(Number);
-    G.__avDrill2(title, sub, ids.map(function (i) { return G.__avDoc2(A.byId[i]); }));
-  };
-
-  function chip(label, n, col, ids, sub) {
-    return '<button class="av-nchip" style="--c:' + col + '" onclick="window.avOpen2(' +
-      JSON.stringify(label).replace(/"/g, '&quot;') + ',' +
-      JSON.stringify(sub).replace(/"/g, '&quot;') + ',\'' + ids.join(',') + '\')">' +
-      '<b>' + n + '</b><span>' + esc(label) + '</span></button>';
+    fixes.sort(function (a, b) { return b.score - a.score || b.n - a.n; });
+    return { D: D, base: base, said5: said5, said6: said6, noAsk: noAsk,
+             enjoyed: enjoyed, fixes: fixes };
   }
 
-  function enjoyHtml(a) {
-    var max = a.enjoyed.length ? a.enjoyed[0].n : 1;
-    var h = '<div class="av-rootbars">';
-    a.enjoyed.forEach(function (x, i) {
-      h += '<button class="av-rb" onclick="window.avOpen2(' +
-        JSON.stringify(x.label).replace(/"/g, '&quot;') + ',\'' + x.n +
-        ' parents named this\',\'' + x.ids.join(',') + '\')">' +
-        '<span class="lb">' + esc(x.label) + '</span>' +
-        '<span class="tr"><i style="width:' + Math.max(3, x.n / max * 100) +
-        '%;background:' + SER[i % SER.length] + '"></i></span>' +
-        '<span class="vn">' + x.n + '<em>' + x.share + '%</em></span></button>';
+  /* ---------- drawing ---------- */
+  function esc(s) { return G.__avEsc3(s); }
+  var SER = ['#2563eb','#16a34a','#f59e0b','#7c3aed','#0d9488','#db2777','#ea580c','#dc2626',
+             '#0891b2','#65a30d','#c026d3','#f97316','#334155','#9333ea','#059669','#e11d48',
+             '#1d4ed8','#15803d','#b45309','#6d28d9','#be185d','#0e7490'];
+
+  G.avOpen3 = function (title, sub, idstr) {
+    var ids = String(idstr || '').split(',').filter(function (x) { return x !== ''; }).map(Number);
+    G.__avDrill3(title, sub, ids.map(function (i) { return G.__avDoc3(ALL.byId[i]); }));
+  };
+  G.avBranch3 = function (b) { BR = b; MOREJ = MOREF = false; paint(); };
+  G.avMore3 = function (which) {
+    if (which === 'j') MOREJ = !MOREJ; else MOREF = !MOREF;
+    paint();
+  };
+
+  function q(s) { return JSON.stringify(s).replace(/"/g, '&quot;'); }
+
+  function chip(label, n, ids, sub) {
+    return '<button class="av-nchip" onclick="window.avOpen3(' + q(label) + ',' + q(sub) +
+      ',\'' + ids.join(',') + '\')"><b>' + n + '</b><span>' + esc(label) + '</span></button>';
+  }
+
+  function switcher() {
+    var h = '<div class="av-bsw"><span>BRANCH</span>' +
+      '<button class="' + (BR ? '' : 'on') + '" onclick="window.avBranch3(\'\')">All branches</button>';
+    ALL.branches.forEach(function (b) {
+      h += '<button class="' + (BR === b ? 'on' : '') + '" onclick="window.avBranch3(' + q(b) + ')">' +
+           esc(b) + '</button>';
     });
     return h + '</div>';
   }
 
-  function fixHtml(a) {
-    var max = a.fixes.length ? a.fixes[0].score : 1;
+  function enjoyHtml(S) {
+    if (!S.enjoyed.length) return '<div class="fb-none">No answers to question 5 here yet.</div>';
+    var list = MOREJ ? S.enjoyed : S.enjoyed.slice(0, TOPN);
+    var max = S.enjoyed[0].n, h = '<div class="av-rootbars">';
+    list.forEach(function (x, i) {
+      h += '<button class="av-rb" onclick="window.avOpen3(' + q(x.label) + ',\'' +
+        x.n + ' of ' + S.said5.length + ' parents named this\',\'' + x.ids.join(',') + '\')">' +
+        '<span class="lb">' + esc(x.label) + '</span>' +
+        '<span class="tr"><i style="width:' + Math.max(3, x.n / max * 100) + '%;background:' +
+        SER[i % SER.length] + '"></i></span>' +
+        '<span class="vn">' + x.n + '<em>' + x.share + '%</em></span></button>';
+    });
+    h += '</div>';
+    if (S.enjoyed.length > TOPN)
+      h += '<button class="av-more" onclick="window.avMore3(\'j\')">' +
+           (MOREJ ? 'Show top ' + TOPN : 'Show all ' + S.enjoyed.length) + '</button>';
+    return h;
+  }
+
+  function fixHtml(S) {
+    if (!S.fixes.length) return '<div class="fb-none">No suggestions here yet.</div>';
+    var list = MOREF ? S.fixes : S.fixes.slice(0, TOPN);
+    var max = S.fixes[0].score || 1;
     var h = '<div class="av-table-wrap av-mxwrap"><table class="av-ct av-fix"><thead><tr>' +
       '<th>What to improve</th><th>Parents</th><th>Their overall</th>' +
-      '<th>Impact on the rating</th><th>Raised most at</th></tr></thead><tbody>';
-    a.fixes.forEach(function (x, i) {
+      '<th>Impact on the rating</th></tr></thead><tbody>';
+    list.forEach(function (x, i) {
       var cls = x.gap >= 0.7 ? ' low' : x.gap >= 0.4 ? ' mid' : '';
       h += '<tr><td class="nm">' + esc(x.label) + '</td>' +
-        '<td><button class="av-nl" onclick="window.avOpen2(' +
-          JSON.stringify(x.label).replace(/"/g, '&quot;') + ',\'' +
+        '<td><button class="av-nl" onclick="window.avOpen3(' + q(x.label) + ',\'' +
           (x.mean == null ? '' : 'They rate the day ' + x.mean.toFixed(2) + '/5') +
-          '\',\'' + x.ids.join(',') + '\')">' + x.n + '</button></td>' +
+          '\',\'' + x.ids.join(',') + '\')">' + x.n + '</button><em>' + x.share + '%</em></td>' +
         '<td class="t2">' + (x.mean == null ? '\u2013' : x.mean.toFixed(2)) + '</td>' +
         '<td><span class="av-imp"><i style="width:' + Math.max(3, x.score / max * 100) +
           '%;background:' + SER[i % SER.length] + '"></i></span>' +
-          '<span class="bdg' + cls + '">\u2212' + x.gap.toFixed(2) + '</span></td>' +
-        '<td>' + (x.top
-          ? '<button class="av-nl" onclick="window.avOpen2(' +
-            JSON.stringify(x.label + ' \u00b7 ' + x.top.branch).replace(/"/g, '&quot;') +
-            ',\'' + x.top.n + ' of this branch\\u2019s ' + x.top.of + ' suggestions\',\'' +
-            a.said6.filter(function (d) { return d.branch === x.top.branch &&
-              x.ids.indexOf(d.i) >= 0; }).map(function (d) { return d.i; }).join(',') + '\')">' +
-            esc(x.top.branch) + ' <em>' + x.top.n + ' of ' + x.top.of + '</em></button>'
-          : '<span class="av-sp">spread evenly</span>') + '</td></tr>';
+          '<span class="bdg' + cls + '">\u2212' + x.gap.toFixed(2) + '</span></td></tr>';
     });
-    return h + '</tbody></table></div>';
+    h += '</tbody></table></div>';
+    if (S.fixes.length > TOPN)
+      h += '<button class="av-more" onclick="window.avMore3(\'f\')">' +
+           (MOREF ? 'Show top ' + TOPN : 'Show all ' + S.fixes.length) + '</button>';
+    return h;
   }
 
-  function markup(a) {
-    return '<div class="av-nlp-top">' +
-      '<div class="av-nlp-h"><span class="ic">\uD83D\uDCAC</span>' +
-      '<div><h3>In parents\u2019 own words</h3>' +
-      '<p>Question 5 and question 6, read across every response</p></div></div>' +
-      '<div class="av-nlp-chips">' +
-        chip('Said what they enjoyed', a.said5.length, '#16a34a',
-             a.said5.map(function (d) { return d.i; }), 'Answered question 5') +
-        chip('Asked for something', a.said6.length, '#ea580c',
-             a.said6.map(function (d) { return d.i; }), 'Answered question 6 with a suggestion') +
-        chip('Nothing to change', a.noAsk.length, '#2563eb',
-             a.noAsk.map(function (d) { return d.i; }), 'Answered question 6 with no ask') +
-      '</div></div>' +
+  function paint() {
+    var host = G.__avHost3; if (!host) return;
+    var S = slice(BR);
+    var who = BR || 'All branches';
+    host.innerHTML =
+      '<div class="av-nlp-top">' +
+        '<div class="av-nlp-h"><span class="ic">\uD83D\uDCAC</span>' +
+        '<div><h3>In parents\u2019 own words</h3>' +
+        '<p>' + esc(who) + ' \u00b7 question 5 and question 6</p></div></div>' +
+        '<div class="av-nlp-chips">' +
+          chip('Said what they enjoyed', S.said5.length,
+               S.said5.map(function (d) { return d.i; }), who + ' \u00b7 answered question 5') +
+          chip('Asked for something', S.said6.length,
+               S.said6.map(function (d) { return d.i; }), who + ' \u00b7 suggested an improvement') +
+          chip('Nothing to change', S.noAsk.length,
+               S.noAsk.map(function (d) { return d.i; }), who + ' \u00b7 asked for nothing') +
+        '</div></div>' +
+      switcher() +
       '<div class="av-panel"><div class="av-ptab">\uD83C\uDF1F What parents enjoyed most</div>' +
-      '<div class="av-pbody">' + enjoyHtml(a) + '</div></div>' +
+        '<div class="av-pbody">' + enjoyHtml(S) + '</div></div>' +
       '<div class="av-panel"><div class="av-ptab">\uD83D\uDD27 What to improve \u2014 ordered by how much it costs the rating</div>' +
-      '<div class="av-pbody">' + fixHtml(a) +
-      '<div class="av-fixnote">Impact = how many parents asked \u00d7 how far below ' +
-      a.base.toFixed(2) + ' they rate the day</div></div></div>';
+        '<div class="av-pbody">' + fixHtml(S) +
+        '<div class="av-fixnote">Impact = how many parents asked \u00d7 how far below ' +
+        S.base.toFixed(2) + ' they rate the day</div></div></div>';
   }
 
-  G.avNlpRender2 = function (host, events, drillFn, docFn, escFn) {
-    G.__avDrill2 = drillFn; G.__avDoc2 = docFn; G.__avEsc2 = escFn;
-    host.innerHTML = markup(G.avAnalyse2(events));
-    return A;
+  G.avNlpRender3 = function (host, events, drillFn, docFn, escFn) {
+    G.__avHost3 = host; G.__avDrill3 = drillFn; G.__avDoc3 = docFn; G.__avEsc3 = escFn;
+    G.avAnalyse3(events);
+    BR = ''; MOREJ = MOREF = false;
+    paint();
+    return ALL;
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
