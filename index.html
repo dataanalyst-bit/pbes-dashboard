@@ -6419,7 +6419,8 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-auravya table.av-fix .bdg{min-width:52px;display:inline-block;text-align:center;vertical-align:middle}
 /* branch switch inside the two comment panels */
 #pane-auravya .av-bsw{display:flex;align-items:center;gap:7px;flex-wrap:wrap;
-  background:var(--sur);border:1px solid var(--bor);border-radius:14px;padding:9px 13px}
+  background:var(--bg);border:1px solid var(--bor);border-radius:12px;padding:8px 12px;
+  margin-bottom:13px}
 #pane-auravya .av-bsw>span{font-size:10px;font-weight:800;letter-spacing:.09em;
   color:var(--txl);margin-right:3px}
 #pane-auravya .av-bsw button{border:1px solid var(--bor);background:var(--sur);cursor:pointer;
@@ -51486,7 +51487,7 @@ var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|
   }
 
   var ALL = null;              /* every response, scored once */
-  var BR  = '';                /* '' = all branches */
+  var BRJ = '', BRF = '';      /* each panel keeps its own branch; '' = all */
   var MOREJ = false, MOREF = false;
   var TOPN = 12;
 
@@ -51548,7 +51549,10 @@ var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|
     var ids = String(idstr || '').split(',').filter(function (x) { return x !== ''; }).map(Number);
     G.__avDrill3(title, sub, ids.map(function (i) { return G.__avDoc3(ALL.byId[i]); }));
   };
-  G.avBranch3 = function (b) { BR = b; MOREJ = MOREF = false; paint(); };
+  G.avBranch3 = function (which, b) {
+    if (which === 'j') { BRJ = b; MOREJ = false; } else { BRF = b; MOREF = false; }
+    paint();
+  };
   G.avMore3 = function (which) {
     if (which === 'j') MOREJ = !MOREJ; else MOREF = !MOREF;
     paint();
@@ -51561,12 +51565,13 @@ var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|
       ',\'' + ids.join(',') + '\')"><b>' + n + '</b><span>' + esc(label) + '</span></button>';
   }
 
-  function switcher() {
+  function switcher(which, cur) {
     var h = '<div class="av-bsw"><span>BRANCH</span>' +
-      '<button class="' + (BR ? '' : 'on') + '" onclick="window.avBranch3(\'\')">All branches</button>';
+      '<button class="' + (cur ? '' : 'on') + '" onclick="window.avBranch3(\'' + which +
+      '\',\'\')">All branches</button>';
     ALL.branches.forEach(function (b) {
-      h += '<button class="' + (BR === b ? 'on' : '') + '" onclick="window.avBranch3(' + q(b) + ')">' +
-           esc(b) + '</button>';
+      h += '<button class="' + (cur === b ? 'on' : '') + '" onclick="window.avBranch3(\'' +
+           which + '\',' + q(b) + ')">' + esc(b) + '</button>';
     });
     return h + '</div>';
   }
@@ -51617,34 +51622,35 @@ var AV_NLP3={"ENJOY":[["Dance performances",["\\bdance|dancing|natu ?natu|naatu|
 
   function paint() {
     var host = G.__avHost3; if (!host) return;
-    var S = slice(BR);
-    var who = BR || 'All branches';
+    var A = slice(''), J = BRJ ? slice(BRJ) : A, F = BRF ? slice(BRF) : A;
     host.innerHTML =
       '<div class="av-nlp-top">' +
         '<div class="av-nlp-h"><span class="ic">\uD83D\uDCAC</span>' +
         '<div><h3>In parents\u2019 own words</h3>' +
-        '<p>' + esc(who) + ' \u00b7 question 5 and question 6</p></div></div>' +
+        '<p>Question 5 and question 6, across all five branches</p></div></div>' +
         '<div class="av-nlp-chips">' +
-          chip('Said what they enjoyed', S.said5.length,
-               S.said5.map(function (d) { return d.i; }), who + ' \u00b7 answered question 5') +
-          chip('Asked for something', S.said6.length,
-               S.said6.map(function (d) { return d.i; }), who + ' \u00b7 suggested an improvement') +
-          chip('Nothing to change', S.noAsk.length,
-               S.noAsk.map(function (d) { return d.i; }), who + ' \u00b7 asked for nothing') +
+          chip('Said what they enjoyed', A.said5.length,
+               A.said5.map(function (d) { return d.i; }), 'Answered question 5') +
+          chip('Asked for something', A.said6.length,
+               A.said6.map(function (d) { return d.i; }), 'Suggested an improvement') +
+          chip('Nothing to change', A.noAsk.length,
+               A.noAsk.map(function (d) { return d.i; }), 'Asked for nothing') +
         '</div></div>' +
-      switcher() +
-      '<div class="av-panel"><div class="av-ptab">\uD83C\uDF1F What parents enjoyed most</div>' +
-        '<div class="av-pbody">' + enjoyHtml(S) + '</div></div>' +
-      '<div class="av-panel"><div class="av-ptab">\uD83D\uDD27 What to improve \u2014 ordered by how much it costs the rating</div>' +
-        '<div class="av-pbody">' + fixHtml(S) +
+      '<div class="av-panel"><div class="av-ptab">\uD83C\uDF1F What parents enjoyed most' +
+        (BRJ ? ' \u00b7 ' + esc(BRJ) : '') + '</div>' +
+        '<div class="av-pbody">' + switcher('j', BRJ) + enjoyHtml(J) + '</div></div>' +
+      '<div class="av-panel"><div class="av-ptab">\uD83D\uDD27 What to improve \u2014 ordered by how much it costs the rating' +
+        (BRF ? ' \u00b7 ' + esc(BRF) : '') + '</div>' +
+        '<div class="av-pbody">' + switcher('f', BRF) + fixHtml(F) +
         '<div class="av-fixnote">Impact = how many parents asked \u00d7 how far below ' +
-        S.base.toFixed(2) + ' they rate the day</div></div></div>';
+        F.base.toFixed(2) + ' they rate the day' + (BRF ? ' at ' + esc(BRF) : '') +
+        '</div></div></div>';
   }
 
   G.avNlpRender3 = function (host, events, drillFn, docFn, escFn) {
     G.__avHost3 = host; G.__avDrill3 = drillFn; G.__avDoc3 = docFn; G.__avEsc3 = escFn;
     G.avAnalyse3(events);
-    BR = ''; MOREJ = MOREF = false;
+    BRJ = BRF = ''; MOREJ = MOREF = false;
     paint();
     return ALL;
   };
