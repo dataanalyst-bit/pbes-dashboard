@@ -36942,21 +36942,35 @@ function _admTrendRender(CFG) {
      the Walk-in / Digital toggle used by the daily strip. */
   var season = R.season || '2027-28';
   var lastAy = '2026-27';
-  /* ── THIS PANEL IS ALL CHANNELS, WHATEVER THE TOGGLE SAYS (22 Dec 2026) ──
+  /* ── THE TOGGLE DRIVES THIS PANEL, AND THE HEADINGS SAY SO (22 Dec 2026) ──
 
-     It used to apply the Walk-in / Digital toggle to both years while its own
-     column headers read "Admissions · all sources" and "Total leads · all
-     channels". With the toggle on Digital, Boduppal's 2026-27 column showed
-     201 leads and 9 admissions under a heading promising every channel; the
-     all-channel figures for that same window are 445 and 88. A reader had no
-     way to tell which of the two the number in front of them was.
+     The filter was always right; the headings were the bug. They were written
+     "Admissions · all sources" and "Total leads · all channels" whatever the
+     strip was set to, so with the strip on Digital, Boduppal's 2026-27 column
+     read 201 leads and 9 admissions under a heading promising every channel.
+     Both figures were correct digital counts — 201 of Boduppal's 445 leads in
+     that window came through digital — but nothing on screen said "digital",
+     so the number looked wrong against the all-channel figure the reader had
+     in mind.
 
-     The block comment above has always said this comparison takes every
-     channel. The headers say it. The code was the only part that disagreed,
-     so the filter is gone rather than the headers: this panel answers "how
-     does the whole season compare with last year", and the daily strip above
-     is where the channel split belongs. */
-  var compareChannelLabel = 'All sources';
+     Removing the filter was the wrong cure: it left the comparison frozen on
+     all-sources while the strip above it moved, and a filter that visibly does
+     nothing is worse than one that is mislabelled. So the filter stays and the
+     three headings below are built from the same label the strip uses. Set the
+     strip to Digital and every line of this panel says Digital. */
+  var compareChannelLabel = M.k === 'all' ? 'All sources'
+        : M.k === 'walk' ? 'Walk-in' : 'Digital';
+  /* lower case, for the middle of a sentence and for the column headings */
+  var compareChannelWord = M.k === 'all' ? 'all sources'
+        : M.k === 'walk' ? 'walk-in' : 'digital';
+  var priorChannelMatch = function (r) {
+    /* Touched Leads already supplies the normalized Channel column used by
+       the Admissions 2026-27 comparison elsewhere in this dashboard. */
+    if (M.k === 'all') return true;
+    return M.k === 'walk'
+      ? String(r.Channel || '').trim().toLowerCase() === 'walk-in'
+      : String(r.Channel || '').trim().toLowerCase() !== 'walk-in';
+  };
   var seasonStart = _admSeasonStart(season);
   var priorStart = _admSeasonStart(lastAy);
   var elapsedDay = seasonStart && todayIso ? _admLyDays(seasonStart, todayIso) : -1;
@@ -36976,9 +36990,10 @@ function _admTrendRender(CFG) {
 
   /* Current 2027-28 tracker: all leads, with admissions counted separately. */
   S.rows.forEach(function (r) {
-    if (!r || !r.b) return;
+    if (!r || !r.b || !M.f(r)) return;
     var k = branchKey(r.b);
     if (nowA[k] === undefined) return;
+    /* Same channel filter for both current-year measures. */
     if (inWindow(r.d, seasonStart, currentEnd)) nowL[k]++;
     if (_admIsWon(r) && inWindow(_admWonDay(r), seasonStart, currentEnd)) nowA[k]++;
   });
@@ -36990,10 +37005,11 @@ function _admTrendRender(CFG) {
   var priorRows = (typeof LEAD_DATES !== 'undefined' && Array.isArray(LEAD_DATES))
     ? LEAD_DATES : [];
   priorRows.forEach(function (r) {
-    if (!r || !r.Branch) return;
+    if (!r || !r.Branch || !priorChannelMatch(r)) return;
     var k = branchKey(r.Branch);
     if (wasA[k] === undefined) return;
 
+    /* Channel filter applies to leads and admissions, not just the strip. */
     if (inWindow(r.Date, priorStart, priorEnd)) wasL[k]++;
 
     var stage = String(r.Stage || '').trim().toLowerCase();
@@ -37035,12 +37051,13 @@ function _admTrendRender(CFG) {
 
   yoyHtml = '<div class="bp-yoy"><div class="bp-yoy-head"><strong>2027-28 vs 2026-27 · ' + compareChannelLabel + '</strong>' +
     '<span>Same elapsed period · as on ' + _admEsc(_admDate(todayIso)) + '</span></div>' +
-    '<div class="bp-yoy-cols"><span>Branch</span><span>Admissions · all sources</span>' +
-    '<span>Total leads · all channels</span></div>' + branchRows + totalRow +
+    '<div class="bp-yoy-cols"><span>Branch</span>' +
+    '<span>Admissions · ' + _admEsc(compareChannelWord) + '</span>' +
+    '<span>Leads · ' + _admEsc(compareChannelWord) + '</span></div>' + branchRows + totalRow +
     '<div class="bp-yoy-note">2027-28: current admissions tracker. 2026-27: Touched Leads. ' +
     'Admissions use Updated On for 2026-27; leads use Created On. ' +
-    'Every channel is counted in both years \u2014 walk-in and digital together, ' +
-    'whichever source the strip above is set to \u2014 compared from 1 October through the same elapsed date.</div></div>';
+    'Both years are filtered to <b>' + _admEsc(compareChannelLabel) + '</b> \u2014 the same choice as the strip ' +
+    'above \u2014 and compared from 1 October through the same elapsed date.</div></div>';
 
   h += (CFG.yoy === false ? '</div>' : '<div class="bp-ft">' + yoyHtml + '</div></div>');
 
