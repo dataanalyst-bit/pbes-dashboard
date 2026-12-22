@@ -856,4 +856,4 @@ function filterByBranch(data, branch) {
   }
   out.TOTAL_STUDENTS = Object.values(out.STUDENTS_BY_BRANCH || {})[0] || 0;
   return out;
-}   
+}
