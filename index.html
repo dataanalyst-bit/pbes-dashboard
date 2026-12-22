@@ -1945,6 +1945,13 @@ tr.vb-sub td{background:rgba(128,128,128,.06);padding:8px 9px!important;white-sp
 #adm-tc .tc-ban h4 b{color:#F3D97A;font-weight:800}
 #adm-tc .tc-head{font-size:12px;color:var(--txm);margin:9px 2px 11px}
 #adm-tc .tc-head b{color:var(--tx)}
+#adm-tc .tc-sync{display:flex;align-items:flex-start;gap:9px;margin:0 2px 12px;padding:9px 13px;
+  border-radius:10px;border:1px solid #D9C98A;background:linear-gradient(180deg,#FBF7E8,#F4EED8)}
+[data-theme="dark"] #adm-tc .tc-sync{border-color:#3C5742;background:linear-gradient(180deg,#1C2E22,#16251B)}
+#adm-tc .tc-sync span{flex:none;font-size:14px;line-height:1.35;color:#9A7B12}
+[data-theme="dark"] #adm-tc .tc-sync span{color:#E2C45B}
+#adm-tc .tc-sync p{margin:0;font-size:12px;line-height:1.5;color:var(--txm)}
+#adm-tc .tc-sync b{color:var(--tx)}
 #adm-tc .fb-scroll{border:2px solid #C9A227;border-radius:0 0 13px 13px;overflow:auto}
 table.tc-t{width:100%;border-collapse:collapse;font-size:13px}
 table.tc-t thead th{background:linear-gradient(180deg,#145234,#0B3421);
@@ -8685,8 +8692,9 @@ table.cs-obt td.rm{white-space:normal;overflow-wrap:anywhere;min-width:280px;max
       <div class="au-sec">
         <h3>📞 Telecaller report · Niharika</h3>
         <div class="sub">Niharika works across all five branches, calling the leads a counsellor has not
-          reached yet. Her work is counted from the call log: a call counts once it is marked <b>done</b>
-          and her name signs the note, and the same call written into more than one slot counts once.
+          reached yet. Her work is counted from the call log: every dial her name signs counts once, <b>answered or
+          not</b> — a ring-no-response or a switched-off phone is a dial she made — and the same dial
+          written into more than one slot still counts once.
           <b>Avg calls per day</b> divides her calls by the days she actually called that branch, not by
           every day on the calendar — hover it for the day count. The last three columns are where her
           call left the lead. Click any figure for the leads behind it.</div>
@@ -30832,24 +30840,72 @@ function _tcLines(r) {
   if (fu.forEach) fu.forEach(function (f) { if (f) out.push(String(f)); });
   return out;
 }
-/* every completed call of hers on one lead, one entry per call */
+/* One moment, written one way. The export spells the same minute as
+   "1:57 pm" in one slot and "01:57 PM" in another, so two lines about one
+   dial would key apart and be counted twice. Everything is reduced to
+   YYYY-MM-DD HH:MM on a 24-hour clock before it is compared. */
+function _tcStamp(s) {
+  var t = String(s || '').replace(/\s+/g, ' ').trim();
+  var m = /(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4}),?\s*(\d{1,2}):(\d{2})\s*([ap])m/i.exec(t);
+  if (!m) return _admLogDay(t) || '';
+  var mi = _ADM_MONTHS3.indexOf(m[2].toLowerCase());
+  if (mi < 0) return '';
+  var h = (+m[4]) % 12 + (m[6].toLowerCase() === 'p' ? 12 : 0);
+  return m[3] + '-' + ('0' + (mi + 1)).slice(-2) + '-' + ('0' + m[1]).slice(-2) +
+         ' ' + ('0' + h).slice(-2) + ':' + m[5];
+}
+/* EVERY DIAL OF HERS ON ONE LEAD, ONE ENTRY PER DIAL (21 Dec 2026)
+
+   This used to require the line to be marked done(...), on the reasoning
+   that pending work is not a call. That reading cost her a fifth of her day.
+   A dial nobody answers is still a dial: the export writes it as a comment
+   and a stage change — "Niharika: RNR 21/12/26", "Niharika: Switched off",
+   "Niharika: Call disconnected after listening to school name" — and never
+   raises a completed-call line for it at all. On 21 December that silently
+   dropped 11 of her 73 logged dials, and ringing-no-response is the bulk of
+   her work, since she takes the leads a counsellor could not reach. Counting
+   only the answered ones reports her as idle for the hours she spent dialling
+   numbers that rang out.
+
+   So a dial is now a signed line of hers at a moment, answered or not:
+
+     pass 1  every completed-call line, keyed on the moment the call finished.
+     pass 2  every other signed line whose own moment is not already in pass 1
+             — the dials that never produced a completed-call line.
+
+   Pass 2 keys on the moment too, so the comment and the stage change the
+   export writes for one unanswered dial collapse into the one dial, and a
+   line that merely restates a call already counted in pass 1 is skipped. */
 function _tcCalls(r) {
-  var seen = {}, out = [];
-  _tcLines(r).forEach(function (ln) {
-    var t = String(ln || '');
-    if (!TC_WHO.test(t)) return;
-    var d = TC_DONE.exec(t); if (!d) return;       /* pending work is not a call */
-    var day = _admLogDay(d[1]) || _admLogDay(t);
-    if (!day) return;
-    var st = TC_STAGE.exec(t);
-    var k = day + '␟' + (d[1] || '').replace(/\s+/g, ' ').trim();
+  var seen = {}, mark = {}, lines = _tcLines(r);
+  function keep(k, day, t, st) {
     var cur = seen[k];
-    /* keep the richer of two lines for the same call */
+    /* keep the richer of two lines for the same dial */
     if (!cur || (st && !cur.stage) || (st && cur.stage && t.length > cur.len)) {
       seen[k] = { day: day, stage: st ? st[1].trim() : (cur && cur.stage) || '', len: t.length };
     }
+  }
+  lines.forEach(function (ln) {
+    var t = String(ln || '');
+    if (!TC_WHO.test(t)) return;
+    var d = TC_DONE.exec(t); if (!d) return;
+    var day = _admLogDay(d[1]) || _admLogDay(t);
+    if (!day) return;
+    var at = _tcStamp(d[1]) || day;
+    mark[at] = 1;
+    keep(at, day, t, TC_STAGE.exec(t));
   });
-  Object.keys(seen).forEach(function (k) { out.push(seen[k]); });
+  lines.forEach(function (ln) {
+    var t = String(ln || '');
+    if (!TC_WHO.test(t)) return;
+    if (TC_DONE.test(t)) return;
+    var day = _admLogDay(t); if (!day) return;
+    var at = _tcStamp(t);
+    if (!at || mark[at]) return;                 /* already counted as a call */
+    keep(at, day, t, TC_STAGE.exec(t));
+  });
+  var out = [];
+  Object.keys(seen).forEach(function (k) { out.push({ day: seen[k].day, stage: seen[k].stage, at: k }); });
   return out;
 }
 /* Where her call left the lead. The export numbers every status, and the
@@ -30914,11 +30970,40 @@ function _tcRange(p, last) {
   var pm = new Date(y, m - 1, 1);
   return [iso(pm), iso(new Date(y, m, 0))];
 }
+/* How far behind the clock the export is sitting, in words. Only shown
+   when it matters: the log's last moment is today but a while back, or the
+   log has not reached today at all. */
+function _tcSyncNote(at) {
+  var m = /^(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}):(\d{2}))?$/.exec(String(at || ''));
+  if (!m) return '';
+  var today = _admToday(), now = new Date();
+  var msg = '';
+  if (m[1] < today) {
+    msg = 'The call log has not reached today yet — its last entry is <b>' +
+      _admEsc(_tcNiceAt(at)) + '</b>. Calls made today appear once the export syncs.';
+  } else if (m[2]) {
+    var mins = (now.getHours() * 60 + now.getMinutes()) - (+m[2] * 60 + +m[3]);
+    if (mins < 75) return '';
+    msg = 'The call log runs to <b>' + _admEsc(_tcNiceAt(at)) +
+      '</b>. Anything dialled after that is not in this export yet, so today’s ' +
+      'figure is the day so far, not the day’s total.';
+  } else { return ''; }
+  return '<div class="tc-sync"><span>ⓘ</span><p>' + msg + '</p></div>';
+}
 function _tcLabel(p, rg) {
   var nm = '';
   TC_PERIOD.forEach(function (x) { if (x[0] === p) nm = x[1]; });
   if (!rg) return nm;
   return nm + ' · ' + (rg[0] === rg[1] ? _admNice(rg[0]) : _admNice(rg[0]) + ' to ' + _admNice(rg[1]));
+}
+/* "2026-12-21 16:07" -> "21 Dec, 4:07 pm" */
+function _tcNiceAt(at) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})(?:\s+(\d{2}):(\d{2}))?$/.exec(String(at || ''));
+  if (!m) return '';
+  var d = _admNice(m[1] + '-' + m[2] + '-' + m[3]);
+  if (!m[4]) return d;
+  var h = +m[4], ap = h < 12 ? 'am' : 'pm', h12 = (h % 12) || 12;
+  return d + ', ' + h12 + ':' + m[5] + ' ' + ap;
 }
 function _admNice(iso) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); if (!m) return iso || '';
@@ -30926,16 +31011,17 @@ function _admNice(iso) {
 }
 
 function _tcGather() {
-  var S = _admSet(), last = '', per = [];
+  var S = _admSet(), last = '', lastAt = '', per = [];
   S.rows.forEach(function (r) {
     var cs = _tcCalls(r);
     if (!cs.length) return;
     cs.forEach(function (c) {
       if (c.day > last) last = c.day;
+      if (c.at && c.at > lastAt) lastAt = c.at;
       per.push({ r: r, day: c.day, b: _tcBucket(c.stage, r) });
     });
   });
-  return { last: last, calls: per, rows: S.rows };
+  return { last: last, lastAt: lastAt, calls: per, rows: S.rows };
 }
 window._tcSet = function (p) { _tcPeriod = p; _admTele(); };
 window._tcOpen = function (b, bucket) {
@@ -30964,9 +31050,9 @@ function _admTele() {
   }).join('');
 
   if (!G.calls.length) {
-    el.innerHTML = '<div class="au-empty">No completed call in this scope carries Niharika’s name. ' +
-      'Her work is read from the call log, so a call shows here once it is marked done and her name is ' +
-      'on the note.</div>';
+    el.innerHTML = '<div class="au-empty">No call in this scope carries Niharika’s name. ' +
+      'Her work is read from the call log, so a dial shows here once her name is on the note — ' +
+      'answered or not.</div>';
     return;
   }
   var rg = _tcRange(_tcPeriod, G.last);
@@ -30983,7 +31069,7 @@ function _admTele() {
   });
   var bk = Object.keys(m).sort(function (a, b) { return m[b].n - m[a].n; });
   if (!bk.length) {
-    el.innerHTML = '<div class="au-empty">Niharika logged no completed call in <b>' +
+    el.innerHTML = '<div class="au-empty">Niharika logged no call in <b>' +
       _admEsc(_tcLabel(_tcPeriod, rg)) + '</b>. The log runs to ' +
       _admEsc(_admNice(G.last)) + '.</div>';
     return;
@@ -31020,11 +31106,17 @@ function _admTele() {
     '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><path d="M4 14h2.2a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM20 14h-2.2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1H19a1 1 0 0 0 1-1z"/>' +
     '<path d="M18.5 20v.6a2.4 2.4 0 0 1-2.4 2.4H13"/></svg></span>' +
     '<h4>Telecaller Performance Report <i>–</i> <b>Niharika</b></h4></div>';
-  h += '<div class="tc-head">Counting <b>' + _admN(tot.n) + '</b> completed call' +
+  var _at = _tcNiceAt(G.lastAt) || _admNice(G.last);
+  h += '<div class="tc-head">Counting <b>' + _admN(tot.n) + '</b> call' +
     (tot.n === 1 ? '' : 's') + ' across <b>' + _admN(Object.keys(tot.leads).length) +
     '</b> lead' + (Object.keys(tot.leads).length === 1 ? '' : 's') + ' on <b>' + dT +
     '</b> day' + (dT === 1 ? '' : 's') + ' of calling · ' +
-    _admEsc(_tcLabel(_tcPeriod, rg)) + ' · log runs to ' + _admEsc(_admNice(G.last)) + '</div>';
+    _admEsc(_tcLabel(_tcPeriod, rg)) + ' · log runs to ' + _admEsc(_at) + '</div>';
+  /* An export that has not caught up reads as a short day unless the page
+     says so. The log's own last moment is printed above; when it is behind
+     the clock this says plainly that the rest has not arrived yet, so a low
+     figure is read as "not synced" rather than as "no work done". */
+  h += _tcSyncNote(G.lastAt);
   function th(ic, a, b) {
     return '<th class="n"><span class="i">' + ICO[ic] + '</span><em>' + a +
       (b ? '<br>' + b : '') + '</em></th>';
