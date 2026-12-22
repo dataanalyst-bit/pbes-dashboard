@@ -36942,16 +36942,21 @@ function _admTrendRender(CFG) {
      the Walk-in / Digital toggle used by the daily strip. */
   var season = R.season || '2027-28';
   var lastAy = '2026-27';
-  var compareChannelLabel = M.k === 'all' ? 'All sources'
-        : M.k === 'walk' ? 'Walk-in' : 'Digital';
-  var priorChannelMatch = function (r) {
-    /* Touched Leads already supplies the normalized Channel column used by
-       the Admissions 2026-27 comparison elsewhere in this dashboard. */
-    if (M.k === 'all') return true;
-    return M.k === 'walk'
-      ? String(r.Channel || '').trim().toLowerCase() === 'walk-in'
-      : String(r.Channel || '').trim().toLowerCase() !== 'walk-in';
-  };
+  /* ── THIS PANEL IS ALL CHANNELS, WHATEVER THE TOGGLE SAYS (22 Dec 2026) ──
+
+     It used to apply the Walk-in / Digital toggle to both years while its own
+     column headers read "Admissions · all sources" and "Total leads · all
+     channels". With the toggle on Digital, Boduppal's 2026-27 column showed
+     201 leads and 9 admissions under a heading promising every channel; the
+     all-channel figures for that same window are 445 and 88. A reader had no
+     way to tell which of the two the number in front of them was.
+
+     The block comment above has always said this comparison takes every
+     channel. The headers say it. The code was the only part that disagreed,
+     so the filter is gone rather than the headers: this panel answers "how
+     does the whole season compare with last year", and the daily strip above
+     is where the channel split belongs. */
+  var compareChannelLabel = 'All sources';
   var seasonStart = _admSeasonStart(season);
   var priorStart = _admSeasonStart(lastAy);
   var elapsedDay = seasonStart && todayIso ? _admLyDays(seasonStart, todayIso) : -1;
@@ -36971,10 +36976,9 @@ function _admTrendRender(CFG) {
 
   /* Current 2027-28 tracker: all leads, with admissions counted separately. */
   S.rows.forEach(function (r) {
-    if (!r || !r.b || !M.f(r)) return;
+    if (!r || !r.b) return;
     var k = branchKey(r.b);
     if (nowA[k] === undefined) return;
-    /* Same channel filter for both current-year measures. */
     if (inWindow(r.d, seasonStart, currentEnd)) nowL[k]++;
     if (_admIsWon(r) && inWindow(_admWonDay(r), seasonStart, currentEnd)) nowA[k]++;
   });
@@ -36986,11 +36990,10 @@ function _admTrendRender(CFG) {
   var priorRows = (typeof LEAD_DATES !== 'undefined' && Array.isArray(LEAD_DATES))
     ? LEAD_DATES : [];
   priorRows.forEach(function (r) {
-    if (!r || !r.Branch || !priorChannelMatch(r)) return;
+    if (!r || !r.Branch) return;
     var k = branchKey(r.Branch);
     if (wasA[k] === undefined) return;
 
-    /* Channel filter applies to leads and admissions, not just the strip. */
     if (inWindow(r.Date, priorStart, priorEnd)) wasL[k]++;
 
     var stage = String(r.Stage || '').trim().toLowerCase();
@@ -37036,7 +37039,8 @@ function _admTrendRender(CFG) {
     '<span>Total leads · all channels</span></div>' + branchRows + totalRow +
     '<div class="bp-yoy-note">2027-28: current admissions tracker. 2026-27: Touched Leads. ' +
     'Admissions use Updated On for 2026-27; leads use Created On. ' +
-    'Both years are filtered to ' + compareChannelLabel + ' and compared from 1 October through the same elapsed date.</div></div>';
+    'Every channel is counted in both years \u2014 walk-in and digital together, ' +
+    'whichever source the strip above is set to \u2014 compared from 1 October through the same elapsed date.</div></div>';
 
   h += (CFG.yoy === false ? '</div>' : '<div class="bp-ft">' + yoyHtml + '</div></div>');
 
