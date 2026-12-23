@@ -965,13 +965,29 @@ table.va-t th.cur,table.va-t td.cur{box-shadow:inset 2px 0 0 #F2C230,inset -2px 
 body.syl-full{overflow:hidden}
 body.syl-full .content{max-width:none;padding:0;height:100vh;
   display:flex;flex-direction:column;overflow:hidden}
-body.syl-full #pane-syl{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+body.syl-full #pane-syl.active{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;
+  /* the loader is position:absolute/inset:0 — this is what it is pinned to */
+  position:relative}
 body.syl-full #pane-syl .exm-head{flex:0 0 auto;margin:0;padding:12px 22px 11px;
-  border-bottom:1px solid var(--bor);background:var(--sur)}
-body.syl-full #syl-loader{flex:1 1 auto;min-height:0;display:flex;align-items:center;
-  justify-content:center;gap:14px;margin:0}
+  border-bottom:1px solid var(--bor);background:var(--sur);position:relative;z-index:2}
+
+/* ── THE LOADER IS AN OVERLAY, NOT A PANEL ── (23 December 2026)
+   There was a rule here that gave #syl-loader `flex:1 1 auto; display:flex`.
+   It is gone, and it has to stay gone. The loader hides itself by taking the
+   class .hide, which carries `display:none` — but `.exm-loader.hide` is two
+   classes and `body.syl-full #syl-loader` contains an id, and an id outranks
+   any number of classes. So the rule quietly beat the .hide it knew nothing
+   about: the spinner could never be dismissed. Worse, `flex:1 1 auto` made it
+   a sibling of the frame rather than a cover over it, so the two shared the
+   column — the spinner took most of the screen and the real report was
+   squeezed into a strip along the bottom, both on display at once.
+
+   Nothing here may set `display` on #syl-loader. Its own .exm-loader rules own
+   that, and they already do the right thing in both states. All that is needed
+   in full mode is for the overlay to cover the frame and sit above it. */
+body.syl-full #syl-loader{z-index:3;background:var(--bg)}
 body.syl-full #syl-frame{flex:1 1 auto;min-height:0!important;height:auto!important;
-  border-radius:0;display:block}
+  border-radius:0;position:relative;z-index:1}
 @media(max-width:1000px){
   body.syl-full .content{height:100dvh}
   body.syl-full #pane-syl .exm-head{padding:10px 14px}
