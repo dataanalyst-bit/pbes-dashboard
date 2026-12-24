@@ -3552,7 +3552,7 @@ function applyLiveData(data){
     if (data.VIG_DATA)        VIG_DATA       = _dropHold('Vigilance', VIG_DATA);
     if (data.GRIEVANCE_DATA)  GRIEVANCE_DATA = _dropHold('Grievance', GRIEVANCE_DATA);
     if (data.PUR_DATA)        PUR_DATA       = _dropHold('Purchase', PUR_DATA);
-    if (data.HR_RECORDS)      HR_RECORDS     = _hrHandover(_dropHold('HR', HR_RECORDS));
+    if (data.HR_RECORDS)      HR_RECORDS     = _hrHandover(_hrPreJoin(_dropHold('HR', HR_RECORDS)));
     if (data.CARE_DATA)       CARE_DATA      = _dropHold('Care Calls', CARE_DATA);
     if (data.ADMP_DATA)       ADMP_DATA      = _dropHold('Admission Process', ADMP_DATA);
     if (data.GO_DATA)         GO_DATA        = _dropHold('Grievance Officer', GO_DATA);
@@ -13009,15 +13009,18 @@ const HR_COLORS = {
   'Swathi Priya':'#7C3AED','Preethi':'#DC2626','Stella':'#0D9488',
   'Niveditha':'#B45309','R Kavitha':'#0369A1','Savina':'#BE185D'
 };
-const HR_NAMES = ['Kavitha','Savina','Swathi Priya','Preethi','Stella','Niveditha','R Kavitha'];
+const HR_NAMES = ['Kavitha','Savina','Swathi Priya','Preethi','Stella','Niveditha','Deepthi','R Kavitha'];
 // Recruiters who have LEFT the organization: hidden from performance ranking & scorecard,
 // but the positions they posted (open or closed) still count in the KPI totals.
 // To bring someone back or add a new leaver, just edit this list.
 /* Recruiters who have left. Their closed roles still count in every KPI and
    record view — the work happened — but they are kept out of the live ranking,
    where a leaver cannot act on the result. Keesara is now held by Savina. */
-const HR_RESIGNED_LIST = ['Priya', 'Navya', 'Swathi Priya', 'Divya'];
-const HR_BRANCH_MAP = {Pocharam:'Kavitha',Boduppal:'R Kavitha',Keesara:'Savina',Gowdavalli:'Niveditha',Bachupally:['Preethi','Stella']};
+/* Niveditha added 24 Dec 2026: Deepthi took the Gowdavalli desk on 12 December.
+   A leaver stays out of the live scorecard and ranking, but every role she
+   closed still counts in the KPI tiles — the work was done. */
+const HR_RESIGNED_LIST = ['Priya', 'Navya', 'Swathi Priya', 'Divya', 'Niveditha'];
+const HR_BRANCH_MAP = {Pocharam:'Kavitha',Boduppal:'R Kavitha',Keesara:'Savina',Gowdavalli:'Deepthi',Bachupally:['Preethi','Stella']};
 
 /* ══ WHO HOLDS WHICH BRANCH, AND WHO IS COVERING ══ (24 December 2026)
 
@@ -13077,11 +13080,52 @@ function HR_IS_GROUP(b){
 
    When the next handover happens, add the line here and the leaver's name to
    HR_RESIGNED_LIST above — nothing else needs touching. */
-const HR_HANDOVER = { Gowdavalli:'Niveditha', Boduppal:'R Kavitha' };
+const HR_HANDOVER = { Gowdavalli:'Deepthi', Boduppal:'R Kavitha' };
 /* Month each recruiter started, shared by the scorecard and the ranking so
    both treat a new joiner the same way. */
 const HR_START_MONTH_SHARED={'kavitha':1,'priya':1,'navya':1,'swathi priya':1,'preethi':1,'stella':3,
-                             'divya':6,'savina':7,'niveditha':10,'r kavitha':10};
+                             'divya':6,'savina':7,'niveditha':10,'r kavitha':10,'deepthi':12};
+/* ══ A RENAMED TAB IS NOT A REASSIGNED RECORD ══ (24 December 2026)
+   When the Gowdavalli desk changed hands the workbook's "Niveditha-HR" tab
+   was RENAMED to "Deepthi-HR" rather than a new tab being added. Every row
+   on it came through carrying the new name, so four roles closed between
+   6 and 22 October arrived credited to a recruiter who joined on 12
+   December, and the name Niveditha vanished from the file entirely.
+
+   Left alone that is wrong twice over: Deepthi is rated on closures she did
+   not make, and her closings-per-month is divided by the months since
+   September instead of the one month she has actually worked.
+
+   So a row on that branch that carries the new holder's name but is dated
+   before she joined is handed back to whoever held the desk then. The
+   still-open ones are not kept there — _hrHandover runs next and moves any
+   open role to the current holder, which is right: an unfilled vacancy is
+   the new recruiter's to fill. Four closed stay Niveditha's, three open
+   become Deepthi's.
+
+   Post dates arrive from fmtDate as YYYY-MM-DD or '–', so a plain string
+   compare is safe; an undated row is left exactly as it came. */
+const HR_DESK_HISTORY = [
+  { branch:'Gowdavalli', now:'Deepthi', joined:'2026-12-12', before:'Niveditha' }
+];
+function _hrPreJoin(rows){
+  if (!Array.isArray(rows) || !HR_DESK_HISTORY.length) return rows;
+  return rows.map(function(r){
+    for (var i=0; i<HR_DESK_HISTORY.length; i++){
+      var d = HR_DESK_HISTORY[i];
+      if (String(r && r.Branch || '').trim() !== d.branch) continue;
+      if (String(r && r.HR     || '').trim() !== d.now)    continue;
+      var post = String(r && r.PostDate || '').slice(0,10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(post) || post >= d.joined) continue;
+      var o = Object.assign({}, r);
+      o.HRRelabelled = d.now;   // kept so a record view can show the sheet's own label
+      o.HR = d.before;
+      return o;
+    }
+    return r;
+  });
+}
+
 function _hrHandover(rows){
   if (!Array.isArray(rows)) return rows;
   var closed = /closed|filled/i;
@@ -13192,7 +13236,13 @@ function renderHR(){
     if(fBranch!=='ALL'){
       const bm=rows.map(r=>String(r.PostDate||'')).filter(x=>x&&x!=='–'&&x.length>=7)
                    .map(x=>(+x.slice(0,4))*12+(+x.slice(5,7)));
-      if(bm.length) activeMonths=Math.max(1,_curAbs-Math.min(...bm)+1);
+      /* The clock starts at the branch's earliest requisition OR the day she
+         joined, whichever is LATER. Taking the requisition date alone meant a
+         recruiter inheriting a desk was charged for the months the vacancies
+         had already been sitting open: Deepthi joined Gowdavalli on 12
+         December and three of the roles waiting for her were posted in
+         October, which read as three months of nothing closed. */
+      if(bm.length) activeMonths=Math.max(1,_curAbs-Math.max(Math.min(...bm),startAbs)+1);
     }
     const perMonth=+(closed/activeMonths).toFixed(1);          // raw closings per month (e.g. 10.4)
     const closeScore=acmBand(perMonth);                        // 1-5 score shown in the column (matches sheet)
