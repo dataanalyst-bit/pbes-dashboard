@@ -13218,7 +13218,19 @@ function renderHR(){
     // Hiring Speed: score EACH closed req from its days-to-close, then average (sheet col B)
     const dtc=closedRows.map(r=>hrCloseDays(r)).filter(v=>v!==null&&v>=0);
     const avgDays=dtc.length?+(dtc.reduce((a,b)=>a+b,0)/dtc.length).toFixed(1):null;
-    const hiring_speed=dtc.length?+(dtc.map(hsBand).reduce((a,b)=>a+b,0)/dtc.length).toFixed(1):0;
+    /* ══ AN UNMEASURED SPEED IS NOT A SPEED OF ZERO ══ (24 December 2026)
+       dtc holds one entry per closed requisition that carries enough dates to
+       work out how long it took. When a recruiter has closures but NONE of
+       them is dated, there is nothing to average — and this used to fall back
+       to 0, which is the worst possible band and carries 40% of the overall
+       score. R Kavitha's four closed roles at Boduppal all read "Enter Closed
+       Date" in the workbook, so she was rated 1.0 / Needs Focus for a gap in
+       data entry rather than for slow hiring. She is the only recruiter this
+       touches: the other 291 closures in the file are all dated.
+       hsKnown now carries whether the figure exists at all. */
+    const hsKnown=dtc.length>0;
+    const hiring_speed=hsKnown?+(dtc.map(hsBand).reduce((a,b)=>a+b,0)/dtc.length).toFixed(1):null;
+    const hsUndated=closed-dtc.length;
 
     // Avg Closing/Month: closed ÷ active-months → banded score (sheet col D)
     let startM=HR_START_MONTH[String(h).trim().toLowerCase()], startAbs;
@@ -13250,7 +13262,15 @@ function renderHR(){
     // Vacancy Closure Rate → /5 ;  Compliance not in raw data → held at 4.5 (10% weight)
     const vcr=total>0?+(closed/total*5).toFixed(1):0;
     const compliance=4.5;
-    const overall=+(((hiring_speed*0.40)+(closeScore*0.40)+(vcr*0.10)+(compliance*0.10))).toFixed(1);
+    /* With no measurable speed its 40% is not scored as zero — it is removed
+       and the remaining weights are renormalised, so the score reflects only
+       what the file can actually show. R Kavitha moves from 1.0 to 1.7:
+       still Needs Focus, which is fair on 4 of 11 closed with seven roles
+       aging past seven weeks, but now earned rather than imposed. */
+    const _wHS=hsKnown?0.40:0;
+    const _den=_wHS+0.40+0.10+0.10;
+    const overall=+((((hsKnown?hiring_speed*0.40:0)+(closeScore*0.40)+(vcr*0.10)+
+                      (compliance*0.10))/_den)).toFixed(1);
     /* A recruiter in her first month with nothing closed yet scores 0 on every
        band and lands at the bottom of the ranking — which is an artefact of
        having just arrived, not a judgement anyone should act on. Someone with
@@ -13259,7 +13279,8 @@ function renderHR(){
     const isNew = closed===0 && activeMonths<=1;
     const rating=isNew?'New':overall>=4.3?'Excellent':overall>=3.5?'Good':overall>=2.8?'Average':'Needs Focus';
     const _home=branchOf(h);
-    LIVE_KPI[h]={hiring_speed,vcr,avg_closing:closeScore,avg_closing_raw:perMonth,active_months:activeMonths,
+    LIVE_KPI[h]={hiring_speed,hsKnown,hsUndated,vcr,avg_closing:closeScore,avg_closing_raw:perMonth,
+      active_months:activeMonths,
       compliance,overall,rating,isNew,branch:_home,closed,open,hold,total,avgDays,
       /* true when this recruiter is covering a branch that is not her own */
       covering: fBranch!=='ALL' && !!_home && _home!==fBranch};
@@ -13346,7 +13367,11 @@ function renderHR(){
         <td style="padding:10px 14px;font-size:13px;font-weight:700;border-bottom:1px solid #E0E8FF;color:#0F172A;">${h}</td>
         <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-size:12px;color:#64748B;">${k.branch}${k.covering?`<span style="display:block;font-size:9.5px;font-weight:700;letter-spacing:.04em;color:#7C3AED;margin-top:2px;" title="${h} is ${k.branch}'s recruiter. This row counts only the requisitions she filled for ${fBranch}; her own branch's work is not in it.">COVERING ${String(fBranch).toUpperCase()}</span>`:''}</td>
         <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;">
-          <span style="display:inline-flex;align-items:center;gap:4px;"><span style="font-weight:800;font-size:14px;color:${k.hiring_speed>=4?'#059669':k.hiring_speed>=3?'#D97706':'#DC2626'}">${sc(k.hiring_speed)}</span><span style="color:#94A3B8;font-size:10px;">/5</span></span>
+          ${k.hsKnown
+            ? `<span style="display:inline-flex;align-items:center;gap:4px;"><span style="font-weight:800;font-size:14px;color:${k.hiring_speed>=4?'#059669':k.hiring_speed>=3?'#D97706':'#DC2626'}">${sc(k.hiring_speed)}</span><span style="color:#94A3B8;font-size:10px;">/5</span></span>`
+            : k.closed===0
+            ? `<span style="color:#94A3B8;">–</span>`
+            : `<span style="font-weight:700;font-size:12px;color:#94A3B8;cursor:help;border-bottom:1px dotted #CBD5E1;" title="${k.closed} closed position(s), none with a closing date in the workbook — so there is nothing to measure a speed from. This is NOT a slow score: the 40% it would carry has been removed and the other measures reweighted. Fill in the Closed date column to score it.">not recorded</span>`}
         </td>
         <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-weight:700;font-size:14px;color:${k.vcr>=4.5?'#059669':'#D97706'}">${sc(k.vcr)}</td>
         <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-weight:700;font-size:14px;" title="${k.avg_closing_raw} closings/month over ${k.active_months} active month(s) → score ${k.avg_closing}/5"><span style="color:${k.avg_closing>=4?'#059669':k.avg_closing>=3?'#D97706':'#DC2626'}">${sc(k.avg_closing)}</span><span style="color:#94A3B8;font-size:10px;"> /5</span></td>
