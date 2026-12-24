@@ -5244,6 +5244,23 @@ html.pbes-compact .au-tbl tbody tr{line-height:1.25}
 #adm-source .sw-t tbody td.sw-src button{display:inline-flex;align-items:center;gap:9px;
   color:inherit;border:0;background:none;padding:0;font-weight:800;font-size:14.5px;text-align:left}
 #adm-source .sw-t tbody td.sw-src button:hover{text-decoration:underline}
+/* ── the Referral row opens into who sent them (24 Dec 2026) ── */
+#adm-source .sw-ex{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;
+  margin-right:4px;vertical-align:middle;border:0;background:none;padding:0;cursor:pointer;
+  color:var(--txl);font-size:10px;line-height:1;border-radius:5px;transition:background .15s}
+#adm-source .sw-ex:hover{background:rgba(99,102,241,.14);color:var(--tx)}
+#adm-source .sw-ec{display:inline-flex;align-items:center;justify-content:center;min-width:16px;
+  height:16px;padding:0 4px;margin-left:7px;border-radius:5px;font-size:10.5px;font-weight:900;
+  background:rgba(var(--swTint),.16);color:rgb(var(--swTint))}
+/* The tint must be LAID OVER --swCell, never used in its place: the cells'
+   own inline shading is layered the same way, and a bare translucent colour
+   here lets the dark wrapper behind the table show straight through. */
+#adm-source .sw-t tbody tr.sw-sub td,
+#adm-source .sw-t tbody tr.sw-sub:nth-child(even) td{
+  background:linear-gradient(rgba(var(--swTint),.07),rgba(var(--swTint),.07)),var(--swCell)}
+#adm-source .sw-t tbody tr.sw-sub td.sw-src{padding-left:40px}
+#adm-source .sw-t tbody tr.sw-sub td.sw-src button{font-weight:700;font-size:13.5px;color:var(--txl)}
+#adm-source .sw-t tbody tr.sw-sub td.sw-src button::before{content:'\21b3';margin-right:7px;opacity:.55}
 #adm-source .sw-si{width:25px;height:25px;border-radius:7px;flex:0 0 auto;display:flex;
   align-items:center;justify-content:center;background:rgba(var(--swTint),.12)}
 #adm-source .sw-t td.sw-all{background:var(--swAll)!important;color:#fff}
@@ -10819,7 +10836,7 @@ function viewConfirmedAdmissions(season){
       var mine=A27.rows.filter(function(r){ return r.b===b; });
       /* where this branch's admissions actually came from */
       var bySrc={}, order=[];
-      mine.forEach(function(r){ var k=r.src||'';
+      mine.forEach(function(r){ var k=(typeof _admSrcKey==='function')?_admSrcKey(r):(r.src||'');
         if(!bySrc[k]){ bySrc[k]=0; order.push(k); } bySrc[k]++; });
       order.sort(function(x,y){ return bySrc[y]-bySrc[x]; });
       var sub = mine.length
@@ -13286,8 +13303,8 @@ function renderHR(){
         <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-weight:700;font-size:14px;color:${k.compliance>=4.5?'#059669':'#D97706'}">${k.compliance}</td>
         <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;"><span style="font-size:18px;font-weight:900;color:${scoreColor}">${sc(k.overall)}</span></td>
         <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;"><span style="padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;${badge};" title="${k.isNew?'Joined this month \u2014 nothing closed yet, so not rated':''}">${rIcon} ${k.rating==='New'?'New \u2014 joined this month':k.rating}</span></td>
-        <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-weight:700;color:#059669;font-size:13px;cursor:pointer;text-decoration:underline dotted rgba(100,116,139,.55);text-underline-offset:3px; onclick="event.stopPropagation();viewHRByRecruiter('${h.replace(/'/g,"\\'")}','Closed')" title="Click for ${h}'s ${k.closed} closed position(s) only">${k.closed}</td>
-        <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-weight:700;color:${k.open>5?'#DC2626':'#D97706'};font-size:13px;cursor:pointer;text-decoration:underline dotted rgba(100,116,139,.55);text-underline-offset:3px; onclick="event.stopPropagation();viewHRByRecruiter('${h.replace(/'/g,"\\'")}','Open')" title="Click for ${h}'s ${k.open} open position(s) only">${k.open}</td>
+        <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-weight:700;color:#059669;font-size:13px;cursor:pointer;text-decoration:underline dotted rgba(100,116,139,.55);text-underline-offset:3px;" onclick="event.stopPropagation();viewHRByRecruiter('${h.replace(/'/g,"\\'")}','Closed')" title="Click for ${h}'s ${k.closed} closed position(s) only">${k.closed}</td>
+        <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-weight:700;color:${k.open>5?'#DC2626':'#D97706'};font-size:13px;cursor:pointer;text-decoration:underline dotted rgba(100,116,139,.55);text-underline-offset:3px;" onclick="event.stopPropagation();viewHRByRecruiter('${h.replace(/'/g,"\\'")}','Open')" title="Click for ${h}'s ${k.open} open position(s) only">${k.open}</td>
       </tr>`;
     }).join('');
     }
@@ -13853,6 +13870,14 @@ function viewHRKpi(status){
 // Drill-down by recruiter (status: ALL/Open/Closed/Hold)
 function viewHRByRecruiter(hr,status){
   let rows=(typeof HR_RECORDS!=='undefined'&&Array.isArray(HR_RECORDS))?HR_RECORDS.filter(r=>r.HR===hr):[];
+  /* ── THE LIST IS THE SAME SET THE FIGURE COUNTED ── (24 December 2026)
+     The scorecard counts a branch's own requisitions, so this read every
+     requisition the recruiter ever handled and the list came back longer
+     than the number that was clicked. With a branch selected it now shows
+     that branch's rows only — which, for a recruiter covering another
+     campus, is the covering work and not her own. */
+  const _vbr=(typeof fBranch!=='undefined'&&fBranch)?fBranch:'ALL';
+  if(_vbr!=='ALL') rows=rows.filter(r=>String(r.Branch||'').trim()===_vbr);
   if(status==='Open') rows=rows.filter(r=>/^open$/i.test(String(r.Status||'').trim()));
   else if(status==='Closed') rows=rows.filter(r=>/closed|filled/i.test(String(r.Status||'')));
   else if(status==='Hold') rows=((window._HOLD&&window._HOLD.HR)||[]).filter(r=>r.HR===hr);
@@ -13889,7 +13914,7 @@ function viewHRByRecruiter(hr,status){
      score's working is still on the scorecard row itself. */
   const _HRLAB={ALL:'All positions',Open:'Open positions only',Closed:'Closed positions only',Hold:'On hold',
     Fast:'Closed fast — within 7 days',Medium:'Closed in 8–21 days',Slow:'Closed slow — over 21 days'};
-  openModal(`👥 ${hr} — ${_HRLAB[status]||status}`,
+  openModal(`👥 ${hr} — ${_HRLAB[status]||status}${_vbr!=='ALL'?` · ${_vbr}`:''}`,
     `${rows.length} positions`+(st?` · score ${st.score}`:'')+
     (status==='Closed'?' · latest closed first':''),rows,cols,null);
 }
@@ -29924,6 +29949,50 @@ function _admSrcLab(s) {
   if (!s) return '(not recorded)';
   return s.replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); });
 }
+/* ══ SOURCE AND CHANNEL ARE ONE ANSWER, NOT TWO ══ (24 December 2026)
+   The export carries Source and Channel side by side, and Channel is doing
+   two different jobs. On most rows it is the ERP's own Digital / Offline tag,
+   which only repeats what Source already says. But on the walk-in rows the
+   counsellor has typed WHO SENT THE FAMILY — "Sibling-5214", "Staff ref-
+   Pushpa mam", "Parent ref-4597" — and that is a source in its own right,
+   not a channel.
+
+   Reading Source alone filed every one of those under Walk-in, so the
+   Referral row showed 16 leads when the file holds 60. That matters because
+   referrals are the best leads in the book: 16 of the 44 hidden ones are
+   admitted. Averaged into 700-odd walk-ins they disappeared; as their own
+   row they are the highest-converting source the group has.
+
+   The move is INSIDE walk-in and changes no other figure on this tab:
+   walk_in and referral are both in the walk-in bucket, so the Digital vs
+   Walk-in split and the year-on-year channel comparison are untouched.
+   A Channel that says nothing but Digital/Offline/Walk-in is ignored, and
+   a value nobody anticipated leaves the lead on its stated Source rather
+   than being forced into a group. */
+var ADM_REF_KIND = [
+  ['sibling', /sibl/i,                    'Sibling of a current student'],
+  ['staff',   /staff|saff/i,              'Staff referral'],
+  ['parent',  /parent/i,                  'Parent referral'],
+  ['other',   /refer|referal|refferal/i,  'Referral · type not stated']
+];
+var ADM_CH_GENERIC = /^(digital|offline|walk[\s-]?in|online)$/i;
+function _admRefKind(r) {
+  var ch = String((r && r.ch) || '').trim();
+  if (!ch || ADM_CH_GENERIC.test(ch)) return '';
+  for (var i = 0; i < ADM_REF_KIND.length; i++)
+    if (ADM_REF_KIND[i][1].test(ch)) return ADM_REF_KIND[i][0];
+  return '';
+}
+function _admRefLab(k) {
+  for (var i = 0; i < ADM_REF_KIND.length; i++)
+    if (ADM_REF_KIND[i][0] === k) return ADM_REF_KIND[i][2];
+  return k;
+}
+/* the one key every source grouping should use */
+function _admSrcKey(r) { return _admRefKind(r) ? 'referral' : ((r && r.src) || ''); }
+var _admSrcExp = 0;
+function admSrcExp() { _admSrcExp = _admSrcExp ? 0 : 1; _admSource(); }
+
 function _admTarget(b) { return ((_admRaw && _admRaw.targets) || {})[b] || 0; }
 
 // ── what the file is, and what is wrong with it ────────────────────────────
@@ -33969,7 +34038,7 @@ function _admSource() {
 
   var m = {}, order = [];
   S.rows.forEach(function (r) {
-    var k = r.src || '';
+    var k = _admSrcKey(r);
     if (!m[k]) { m[k] = { k: k, t: [], b: {} }; order.push(k);
       brs.forEach(function (b) { m[k].b[b] = []; }); }
     m[k].t.push(r); if (m[k].b[r.b]) m[k].b[r.b].push(r);
@@ -33990,6 +34059,30 @@ function _admSource() {
     tail.forEach(function (d) { oth.t = oth.t.concat(d.t);
       brs.forEach(function (b) { oth.b[b] = oth.b[b].concat(d.b[b]); }); });
     data.push(oth);
+  }
+
+  /* Referral is now four kinds of referral, and which kind matters: a sibling
+     already has a family inside the school, a staff referral is a colleague
+     vouching, a parent referral is word of mouth. They are one row so the
+     table stays readable and open on a tap, each kind keeping its own cells
+     and its own drill-down. Built from the row's Channel text, so a kind with
+     no leads in this scope simply does not appear. */
+  var refD = null;
+  data.forEach(function (d) { if (d.k === 'referral') refD = d; });
+  if (refD) {
+    var sm = {}, sorder = [];
+    refD.t.forEach(function (r) {
+      /* A lead whose Source already said "referral" but whose Channel names
+         nobody is still a referral — it just does not say which kind. It
+         lands in "type not stated" rather than being dropped, so the four
+         sub-rows always add up to the row they opened from. */
+      var kk = _admRefKind(r) || 'other';
+      if (!sm[kk]) { sm[kk] = { k: kk, t: [], b: {} }; sorder.push(kk);
+        brs.forEach(function (b) { sm[kk].b[b] = []; }); }
+      sm[kk].t.push(r); if (sm[kk].b[r.b]) sm[kk].b[r.b].push(r);
+    });
+    refD.sub = sorder.map(function (kk) { return sm[kk]; })
+      .sort(function (a, b) { return b.t.length - a.t.length; });
   }
 
   var colT = {}; brs.forEach(function (b) { colT[b] = []; });
@@ -34143,17 +34236,35 @@ function _admSource() {
 
   data.forEach(function (d) {
     var nm = d.k === null ? d.nm : _admSrcLab(d.k);
+    var sub = (d.sub && d.sub.length) ? d.sub : null;
     /* The name opens the same set as the row's All-branches figure, in the
        mode on screen. */
     var nameId = pick(nm + ' · all branches', 'every ' + labFor + ' from this source',
                       listFor(d.t), 1);
-    h += '<tr><td class="sw-src"><button' +
+    h += '<tr><td class="sw-src">' +
+      (sub ? '<button class="sw-ex" onclick="admSrcExp()" aria-expanded="' +
+             (_admSrcExp ? 'true' : 'false') + '" title="' +
+             (_admSrcExp ? 'Hide' : 'Show') + ' who sent them">' +
+             (_admSrcExp ? '▾' : '▸') + '</button>' : '') +
+      '<button' +
       (d.k === null ? ' title="' + _admEsc(d.tip) + '"' : '') +
-      ' onclick="admOpenSrcCell(\'' + nameId + '\')">' + swIco(nm) + _admEsc(nm) + '</button></td>' +
+      ' onclick="admOpenSrcCell(\'' + nameId + '\')">' + swIco(nm) + _admEsc(nm) +
+      (sub ? '<span class="sw-ec">' + sub.length + '</span>' : '') + '</button></td>' +
       brs.map(function (b) { return cell(d.b[b], nm + ' · ' + b,
         'every ' + labFor + ' this source brought ' + b, 0, 0, 0); }).join('') +
       cell(d.t, nm + ' · all branches', 'every ' + labFor + ' from this source', 1, 1, 0) +
       '</tr>';
+
+    if (sub && _admSrcExp) sub.forEach(function (sd) {
+      var sn = _admRefLab(sd.k);
+      var sId = pick(sn + ' · all branches', 'every ' + labFor + ' of this kind', listFor(sd.t), 1);
+      h += '<tr class="sw-sub"><td class="sw-src"><button onclick="admOpenSrcCell(\'' + sId +
+        '\')">' + _admEsc(sn) + '</button></td>' +
+        brs.map(function (b) { return cell(sd.b[b], sn + ' · ' + b,
+          'every ' + labFor + ' of this kind at ' + b, 0, 0, 0); }).join('') +
+        cell(sd.t, sn + ' · all branches', 'every ' + labFor + ' of this kind', 1, 1, 0) +
+        '</tr>';
+    });
   });
   h += '</tbody><tfoot><tr>' +
     '<td class="sw-src"><span>' + BANI[mode] + ' Every source</span></td>' +
@@ -34198,12 +34309,18 @@ function _admSource() {
     'is still running and is only fair between two cells of the same age. A cell on fewer than twenty ' +
     'leads is shown in grey and left out of the comparison above — one admission out of three is ' +
     '33%, and it means nothing. Spend should follow the columns that convert, which is not always the ' +
-    'columns that are busiest.</div>';
+    'columns that are busiest.</div>' +
+    '<div class="au-note" style="margin-top:7px"><b>Source and Channel are read together.</b> ' +
+    'Where the counsellor has written who sent the family into the Channel column \u2014 a sibling\'s ' +
+    'admission number, a staff member\'s name, the parent who passed the school on \u2014 that lead ' +
+    'counts as a <b>Referral</b> rather than a plain walk-in, and the Referral row opens to show ' +
+    'which kind. A Channel that only repeats Digital or Offline is ignored, and anything unrecognised ' +
+    'leaves the lead on its stated source.</div>';
   el.innerHTML = h;
 }
 function admOpenSource(k) {
   var S = _admSet();
-  var rows = S.rows.filter(function (r) { return (r.src || '') === k; });
+  var rows = S.rows.filter(function (r) { return _admSrcKey(r) === k; });
   _admModal(_admSrcLab(k), _admN(rows.length) + ' leads · ' +
     _admN(rows.filter(_admIsWon).length) + ' admitted', _admByBranchAcc(rows));
 }
@@ -34889,7 +35006,7 @@ function _admLyModel() {
   var scope = S.scope;
   /* this season — the tracker, exactly the rows every other panel counts */
   S.rows.forEach(function (r) {
-    put(season, r.b, _admIsWalk(r) ? 0 : 1, _admSrcLab(r.src || '') || '(not recorded)', '',
+    put(season, r.b, _admIsWalk(r) ? 0 : 1, _admSrcLab(_admSrcKey(r)) || '(not recorded)', '',
         _admLyIsIso(r.d) ? _admLyDays(years[0].a, String(r.d).slice(0, 10)) : null);
   });
   /* last season — the CRM export, dated on the day the lead was created */
@@ -35498,7 +35615,7 @@ function _admEnqTable(rows, showBranch) {
 function _admSrcRows(rs) {
   var m = {};
   rs.forEach(function (r) {
-    var k = String(r.src || '');
+    var k = _admSrcKey(r);
     var o = m[k] || (m[k] = { k: k, n: 0, won: 0 });
     o.n++;
     if (_admIsWon(r)) o.won++;
@@ -35532,7 +35649,7 @@ function _admSrcTable(rs, br) {
 function admOpenSrcRows(br, src) {
   var S = _admSet();
   var rs = S.rows.filter(function (r) {
-    return String(r.src || '') === src && (!br || r.b === br);
+    return _admSrcKey(r) === src && (!br || r.b === br);
   });
   if (!rs.length) return;
   _admModal(_admSrcLab(src) + (br ? ' · ' + br : ''),
