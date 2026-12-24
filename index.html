@@ -13002,6 +13002,49 @@ const HR_NAMES = ['Kavitha','Savina','Swathi Priya','Preethi','Stella','Nivedith
 const HR_RESIGNED_LIST = ['Priya', 'Navya', 'Swathi Priya', 'Divya'];
 const HR_BRANCH_MAP = {Pocharam:'Kavitha',Boduppal:'R Kavitha',Keesara:'Savina',Gowdavalli:'Niveditha',Bachupally:['Preethi','Stella']};
 
+/* ══ WHO HOLDS WHICH BRANCH, AND WHO IS COVERING ══ (24 December 2026)
+
+   A recruiter belongs to one branch and hires for whichever branch needs her.
+   Preethi is Bachupally; this year she has also filled 5 roles for Gowdavalli
+   and 2 for Pocharam, and Kavitha of Pocharam has filled 2 for Boduppal.
+   Those are real hires for those branches, made by somebody else's recruiter.
+
+   Two questions follow and they have different answers, which is where this
+   went wrong:
+
+     "How is Preethi doing?"      — all 52 of her requisitions, wherever they
+                                    were for. She did the work.
+     "How is Gowdavalli hiring?"  — every requisition RAISED BY Gowdavalli,
+                                    whoever filled it. It is their vacancy.
+
+   Before today the branch view answered the first question and labelled it
+   with the second. Picking Gowdavalli showed Niveditha alone, scored on all
+   her work, and Preethi's 5 Gowdavalli hires appeared nowhere — while the KPI
+   tiles above the table counted them, so the tiles and the table disagreed.
+   Bachupally's rating meanwhile carried 7 roles Preethi filled for other
+   branches, which flattered or hurt Bachupally for work that was not its own.
+
+   Now: with no branch selected, every recruiter is scored on everything she
+   did. With a branch selected, every recruiter who worked FOR that branch is
+   listed and scored on that branch's requisitions only — so a branch is
+   measured on its own vacancies, and a recruiter covering from elsewhere is
+   shown as covering rather than counted as theirs or hidden. */
+const HR_HOME = (function(){
+  const m = {};
+  Object.keys(HR_BRANCH_MAP).forEach(function(b){
+    const v = HR_BRANCH_MAP[b];
+    (Array.isArray(v) ? v : [v]).forEach(function(n){ m[String(n).trim().toLowerCase()] = b; });
+  });
+  return m;
+})();
+function HR_HOME_OF(h){ return HR_HOME[String(h == null ? '' : h).trim().toLowerCase()] || ''; }
+/* a requisition with no branch, or raised for the whole group, is nobody's
+   campus work and must not be pushed onto the recruiter's own branch */
+function HR_IS_GROUP(b){
+  const t = String(b == null ? '' : b).trim().toLowerCase();
+  return !t || t === '–' || t === '-' || t === 'all branches';
+}
+
 /* ── 9 Oct 2026 · RECRUITER HANDOVER ──────────────────────────────────────
    Niveditha has taken Gowdavalli and R Kavitha has taken Boduppal; the people
    who held those two branches before them have left.
@@ -13056,7 +13099,23 @@ function renderHR(){
   const isHold=s=>/hold/i.test(String(s||''));
 
   // Build a LIVE per-recruiter KPI map from HR_RECORDS
+  /* ── A RECRUITER'S BRANCH IS A POSTING, NOT A HEAD COUNT ──────────────
+     (24 December 2026)
+
+     This used to answer "which branch is she?" by counting her requisitions
+     and taking whichever branch had the most. That is not where somebody
+     works — it is where the work happened to fall that year, and it moves.
+     Preethi is Bachupally and has filled 5 roles for Gowdavalli and 2 for
+     Pocharam; the day she fills more for one of them than for her own, this
+     would have quietly relabelled her as belonging to that branch.
+
+     HR_BRANCH_MAP already records who holds which branch, so that is the
+     answer now. The row count is kept only for somebody not in the map at
+     all — a leaver, or a name that has not been assigned yet — where a guess
+     beats a dash. */
   function branchOf(h){
+    const home=HR_HOME_OF(h);
+    if(home) return home;
     const rows=allRecHR.filter(r=>r.HR===h);
     const cnt={}; rows.forEach(r=>{const b=r.Branch||'–'; if(b!=='–'&&b!=='All Branches')cnt[b]=(cnt[b]||0)+1;});
     const keys=Object.keys(cnt);
@@ -13079,9 +13138,16 @@ function renderHR(){
   const _W=getDateWindows();
   const _curAbs=(()=>{ const t=(_W&&_W.today)?_W.today:new Date().toISOString().slice(0,10);
     const y=+t.slice(0,4), m=+t.slice(5,7); return y*12+m; })();
+  /* With a branch selected, every figure below is computed on THAT branch's
+     requisitions only. Preethi under Gowdavalli is scored on the 5 roles she
+     filled for Gowdavalli, not on all 52 of hers — so Gowdavalli reads as
+     Gowdavalli's hiring, and her Bachupally work neither lifts nor drags it.
+     With no branch selected the filter is inert and she is scored on
+     everything, which is her own record. */
+  const inView = r => (fBranch==='ALL') ? true : (String(r.Branch||'').trim()===fBranch);
   const LIVE_KPI={};
   recruiterNames.forEach(h=>{
-    const rows=allRecHR.filter(r=>r.HR===h);
+    const rows=allRecHR.filter(r=>r.HR===h && inView(r));
     const closedRows=rows.filter(r=>isClosed(r.Status));
     const closed=closedRows.length;
     const open=rows.filter(r=>isOpen(r.Status)).length;
@@ -13101,7 +13167,16 @@ function renderHR(){
                    .map(s=>(+s.slice(0,4))*12+(+s.slice(5,7)));
       startAbs=ms.length?Math.min(...ms):_curAbs;
     }
-    const activeMonths=Math.max(1,_curAbs-startAbs+1);
+    /* Closings per month is closed ÷ months active. Under a branch filter the
+       months must be the months she worked FOR THAT BRANCH, or somebody who
+       covered two roles in December is divided by the ten months she has been
+       at her own campus and scores near zero for work she did promptly. */
+    let activeMonths=Math.max(1,_curAbs-startAbs+1);
+    if(fBranch!=='ALL'){
+      const bm=rows.map(r=>String(r.PostDate||'')).filter(x=>x&&x!=='–'&&x.length>=7)
+                   .map(x=>(+x.slice(0,4))*12+(+x.slice(5,7)));
+      if(bm.length) activeMonths=Math.max(1,_curAbs-Math.min(...bm)+1);
+    }
     const perMonth=+(closed/activeMonths).toFixed(1);          // raw closings per month (e.g. 10.4)
     const closeScore=acmBand(perMonth);                        // 1-5 score shown in the column (matches sheet)
 
@@ -13116,19 +13191,30 @@ function renderHR(){
        unranked until there is something to measure. */
     const isNew = closed===0 && activeMonths<=1;
     const rating=isNew?'New':overall>=4.3?'Excellent':overall>=3.5?'Good':overall>=2.8?'Average':'Needs Focus';
+    const _home=branchOf(h);
     LIVE_KPI[h]={hiring_speed,vcr,avg_closing:closeScore,avg_closing_raw:perMonth,active_months:activeMonths,
-      compliance,overall,rating,isNew,branch:branchOf(h),closed,open,hold,total,avgDays};
+      compliance,overall,rating,isNew,branch:_home,closed,open,hold,total,avgDays,
+      /* true when this recruiter is covering a branch that is not her own */
+      covering: fBranch!=='ALL' && !!_home && _home!==fBranch};
   });
 
   // Which recruiters to show based on branch filter
+  /* Who belongs in a branch's table: anyone who raised or filled a requisition
+     for it. That is the branch's own recruiter and anyone who covered for her.
+     It used to be whoever HR_BRANCH_MAP named, which hid every covering hire
+     from the branch that received it and left the table contradicting the KPI
+     tiles directly above it. The branch's own recruiter is still listed even
+     with nothing to show, so an empty quarter reads as an empty quarter. */
   let activeHRs;
   if(fBranch==='ALL'){ activeHRs=recruiterNames; }
-  else { activeHRs=recruiterNames.filter(h=>{
+  else {
+    const worked={};
+    allRecHR.forEach(r=>{ if(String(r.Branch||'').trim()===fBranch && r.HR) worked[r.HR]=1; });
     const mapped=HR_BRANCH_MAP[fBranch];
-    if(Array.isArray(mapped)) return mapped.includes(h);
-    if(mapped) return h===mapped;
-    return LIVE_KPI[h]&&LIVE_KPI[h].branch===fBranch;
-  }); if(activeHRs.length===0) activeHRs=recruiterNames.filter(h=>LIVE_KPI[h]&&LIVE_KPI[h].branch===fBranch); }
+    (Array.isArray(mapped)?mapped:(mapped?[mapped]:[])).forEach(n=>{ worked[n]=1; });
+    activeHRs=recruiterNames.filter(h=>worked[h]);
+    if(!activeHRs.length) activeHRs=recruiterNames.filter(h=>LIVE_KPI[h]&&LIVE_KPI[h].branch===fBranch);
+  }
 
   // KPI totals (LIVE) — count EVERY position (incl. resigned recruiters' posted roles),
   // filtered only by branch. Priya resigned but her open "Western Music" role still counts.
@@ -13175,7 +13261,13 @@ function renderHR(){
       const bl=fBranch==='ALL'?'this selection':fBranch;
       tbodyEl.innerHTML=`<tr><td colspan="9" style="padding:18px;text-align:center;color:#94A3B8;font-size:12.5px;">No active recruiter for ${bl} — the previous recruiter has resigned. Posted positions still count in the totals above and in Open/Pending.</td></tr>`;
     } else {
-    tbodyEl.innerHTML=activeHRs.map((h,i)=>{
+    /* the branch's own recruiter first, anyone covering beneath her */
+    const _ordered=activeHRs.slice().sort((a,b)=>{
+      const ca=(LIVE_KPI[a]&&LIVE_KPI[a].covering)?1:0, cb=(LIVE_KPI[b]&&LIVE_KPI[b].covering)?1:0;
+      if(ca!==cb) return ca-cb;
+      return ((LIVE_KPI[b]&&LIVE_KPI[b].overall)||0)-((LIVE_KPI[a]&&LIVE_KPI[a].overall)||0);
+    });
+    tbodyEl.innerHTML=_ordered.map((h,i)=>{
       const k=LIVE_KPI[h]; if(!k)return'';
       const bg=i%2===0?'#fff':'#F8FAFF';
       const badge=RATING_BADGE[k.rating]||RATING_BADGE.Average;
@@ -13185,7 +13277,7 @@ function renderHR(){
       const sc=v=>k.isNew?'<span style="color:#94A3B8">–</span>':v;
       return `<tr style="background:${bg};cursor:pointer;" onclick="viewHRByRecruiter('${h.replace(/'/g,"\\\\'")}','ALL')" title="Click to view ${h}'s positions">
         <td style="padding:10px 14px;font-size:13px;font-weight:700;border-bottom:1px solid #E0E8FF;color:#0F172A;">${h}</td>
-        <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-size:12px;color:#64748B;">${k.branch}</td>
+        <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;font-size:12px;color:#64748B;">${k.branch}${k.covering?`<span style="display:block;font-size:9.5px;font-weight:700;letter-spacing:.04em;color:#7C3AED;margin-top:2px;" title="${h} is ${k.branch}'s recruiter. This row counts only the requisitions she filled for ${fBranch}; her own branch's work is not in it.">COVERING ${String(fBranch).toUpperCase()}</span>`:''}</td>
         <td style="padding:10px 14px;text-align:center;border-bottom:1px solid #E0E8FF;">
           <span style="display:inline-flex;align-items:center;gap:4px;"><span style="font-weight:800;font-size:14px;color:${k.hiring_speed>=4?'#059669':k.hiring_speed>=3?'#D97706':'#DC2626'}">${sc(k.hiring_speed)}</span><span style="color:#94A3B8;font-size:10px;">/5</span></span>
         </td>
@@ -13634,14 +13726,27 @@ function renderHRRanking(){
   try{ renderHRForecast(); }catch(e){ console.error('HR forecast:',e&&e.message); }
   const tbody=document.getElementById('hr-rank-tbody');
   if(!tbody)return;
-  const allRec=(typeof HR_RECORDS!=='undefined'&&Array.isArray(HR_RECORDS))?HR_RECORDS:[];
+  /* ── THE RANKING FOLLOWS THE BRANCH IN VIEW ── (24 December 2026)
+     This read every requisition in the file whatever branch was selected, so
+     picking Gowdavalli left the ranking showing the whole group — the table
+     above it had changed and this one had not. With a branch selected it now
+     ranks that branch's requisitions, which is the same set the scorecard and
+     the KPI tiles are counting, so the three panels agree. */
+  const _allRecRaw=(typeof HR_RECORDS!=='undefined'&&Array.isArray(HR_RECORDS))?HR_RECORDS:[];
+  const _rkBranch=(typeof fBranch!=='undefined'&&fBranch)?fBranch:'ALL';
+  const allRec=_rkBranch==='ALL'?_allRecRaw
+    :_allRecRaw.filter(r=>String(r.Branch||'').trim()===_rkBranch);
   const isClosed=s=>/closed|filled/i.test(String(s||''));
   const isOpen=s=>/^open$/i.test(String(s||'').trim());
   const HR_RESIGNED=(typeof HR_RESIGNED_LIST!=='undefined')?HR_RESIGNED_LIST:['Priya'];
   const isResigned=h=>HR_RESIGNED.some(x=>String(x).trim().toLowerCase()===String(h).trim().toLowerCase());
   // Resigned recruiters are excluded from ranking (their positions still count in KPIs elsewhere)
   const names=[...new Set(allRec.map(r=>r.HR).filter(h=>h&&h!=='–'))].filter(h=>!isResigned(h));
+  /* the branch she holds, from HR_BRANCH_MAP — see the note on the other
+     branchOf above; the row count is only a fallback for an unmapped name */
   function branchOf(h){
+    const home=HR_HOME_OF(h);
+    if(home) return home;
     const rows=allRec.filter(r=>r.HR===h); const cnt={};
     rows.forEach(r=>{const b=r.Branch||'–'; if(b!=='–'&&b!=='All Branches')cnt[b]=(cnt[b]||0)+1;});
     const keys=Object.keys(cnt); return keys.length?keys.reduce((a,b)=>cnt[a]>=cnt[b]?a:b):'–';
