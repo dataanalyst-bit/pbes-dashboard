@@ -33646,6 +33646,26 @@ function _admFollow() {
   }
 
   /* one state per lead, computed once */
+  /* ══ A CALL IS NOT LATE THE MOMENT THE DATE TURNS ══ (26 December 2026)
+     Overdue was every lead whose booked date had slipped past asOf by even a
+     day, and on this file that was 590 of the 1,759 open leads — a third of
+     the whole book, which no counsellor can act on. Breaking it down by how
+     late the work actually was shows why:
+
+         1 day late   379      3-6 days   36
+         2 days       91       7-13 days  29      14+ days  55
+
+     379 of the 590, nearly two thirds, were ONE day late. A call booked for
+     Thursday that gets made on Friday morning is an ordinary week in an
+     admissions office, not a failure — but at midnight the dashboard called
+     it a failure, and the 55 leads that really have been sitting for a
+     fortnight were buried under them.
+
+     So a booked date now gets a grace period before it counts as late. Work
+     due today, or a day or two behind, sits in its own quiet state: it is in
+     hand, not owed. Past that the lead is genuinely late and Overdue says so.
+     One number to change if the office wants it tighter or looser. */
+  var OD_GRACE = 2;
   var stateOf = function (r) {
     if (r.__fs) return r.__fs;
     var out;
@@ -33654,7 +33674,10 @@ function _admFollow() {
       var n = _admNextStep(r);
       var day = (n && n.day) ? n.day : '';
       if (!day) out = { k: 'none', day: '' };
-      else if (day < asOf) out = { k: 'overdue', day: day };   /* not < today */
+      /* Anything inside the grace period stays PLANNED, so the identity the
+         panel rests on — Untouched + Overdue + Planned + nothing-booked =
+         Open leads — still holds exactly. */
+      else if (_admDayNum(day) < _admDayNum(asOf) - OD_GRACE) out = { k: 'overdue', day: day };
       else out = { k: 'planned', day: day };
     }
     try { r.__fs = out; } catch (e) {}
@@ -33723,9 +33746,11 @@ function _admFollow() {
             'no follow-up booked',
       sel: function (rows) { return rows.filter(function (r) { return stateOf(r).k === 'untouched'; }); } },
     { k: 'overdue', lab: 'Overdue', grp: 'Owed now', col: '#DC2626',
-      note: 'the follow-up date has passed and the lead has not been worked since. '
-            + 'Judged against the last day the data covers, not the clock — work due on the '
-            + 'final day in the file counts as due, not late',
+      note: 'the booked date is more than ' + OD_GRACE + ' days behind and the lead has not been '
+            + 'worked since. Judged against the last day the data covers, not the clock, and a call '
+            + 'made a day or two after the date it was booked for is an ordinary week in an '
+            + 'admissions office, not a failure \u2014 so those sit in Planned and only a lead that '
+            + 'is genuinely late counts here',
       sel: function (rows) { return rows.filter(function (r) { return stateOf(r).k === 'overdue'; }); } },
 
     { k: 'tom', lab: 'Tomorrow', grp: 'Booked ahead', col: '#1E4FD8', first: 1,
@@ -34425,10 +34450,14 @@ function _admClassPanel() {
   var cell = function (rows, b, t, sub, bold) {
     if (b && na(b)) return '<td class="gq-na" title="' + e(b) + ' runs CBSE only">–</td>';
     if (!rows.length) return '<td class="gq-z">–</td>';
-    var nw = rows.filter(isNew).length;
+    /* The small green figure used to be "new in the last seven days" and was
+       read as admissions twice, which is fair: on a table of enquiries the
+       number anybody wants beside a count is how many of them converted.
+       It now IS that — enquiries, then admissions completed. */
+    var ad = rows.filter(function (r) { return r.st === 'admitted'; }).length;
     var a = peak ? Math.min(.30, .04 + .26 * (rows.length / peak)) : 0;
     var inner = '<b>' + _admN(rows.length) + '</b>' +
-      (nw ? '<i class="gq-up">+' + nw + '</i>' : '');
+      (ad ? '<i class="gq-up" title="' + ad + ' admission(s) completed">\u2713' + ad + '</i>' : '');
     return '<td' + (bold ? ' class="gq-tot"' : ' style="background:rgba(139,92,246,' +
       a.toFixed(3) + ')"') + '>' + hit(inner, t, sub, rows, 'gq-c') + '</td>';
   };
@@ -34459,15 +34488,18 @@ function _admClassPanel() {
 
   /* ── right column ── */
   var tot = allT.length, nw = allT.filter(isNew).length;
+  var admT = allT.filter(function (r) { return r.st === 'admitted'; }).length;
   var top = data.filter(function (d) { return !d.loose; })
     .slice().sort(function (a, b) { return b.t.length - a.t.length; })[0];
   h += '<aside class="gq-side">' +
     '<div class="gq-card gq-k1"><span class="gq-ki b">' + _vcI('people', 22) + '</span>' +
       '<span class="gq-kw"><em>Total Enquiries</em>' +
       '<b>' + hit(_admN(tot), 'Every lead on this view', STREAM, allT, 'gq-big') + '</b></span>' +
-      '<span class="gq-kd">' + (nw
-        ? '<i class="gq-pill up">↑ +' + _admN(nw) + '</i><em>new in last 7 days</em>'
-        : '<em>none added this week</em>') + '</span></div>' +
+      '<span class="gq-kd">' + (admT
+        ? '<i class="gq-pill up">\u2713 ' + _admN(admT) + '</i><em>admission' +
+          (admT === 1 ? '' : 's') + ' completed \u00b7 ' +
+          (tot ? (100 * admT / tot).toFixed(1) : '0') + '% of these leads</em>'
+        : '<em>no admission completed yet on this view</em>') + '</span></div>' +
 
     '<div class="gq-card gq-k2"><span class="gq-ki p">' + _vcI('target', 22) + '</span>' +
       '<span class="gq-kw"><em>Highest Enquiry</em>' +
@@ -34620,21 +34652,80 @@ function admClsView(v) { _admClsView = v; _admClassPanel(); }
    number above it. */
 var _admSrcPick = {}, _admClsPick = {};
 
+/* ══ THE STATUS PILLS ARE THE FILTER ══ (26 December 2026)
+   Every cell on this tab opened its leads with a row of pills along the top
+   — Admission Completed 392, Not Connected 418 — which told you the split and
+   then made you scroll 500 rows to see any one of them. They were labels
+   pretending to be controls. They now do what they look like they do: tap one
+   and the table below is that status only, tap it again for all of them. The
+   column headings sort as well, so the same list answers "who converted here"
+   and "who is oldest" without leaving the modal. */
+var _admCell = { rows: [], showBr: false, st: '', key: 'd', dir: -1 };
+function _admCellPills() {
+  var rows = _admCell.rows, st = {}, so = [];
+  rows.forEach(function (r) { if (!st[r.st]) { st[r.st] = 0; so.push(r.st); } st[r.st]++; });
+  so.sort(function (a, b) { return st[b] - st[a]; });
+  var pill = function (k, lab, n, on) {
+    var c = k ? _admStageCol(k) : '#475569';
+    return '<button type="button" class="na-pill" onclick="admCellFilter(&#39;' + k + '&#39;)" ' +
+      'style="cursor:pointer;font-family:inherit;border:1.5px solid ' + c +
+      (on ? ';background:' + c + ';color:#fff' : '33;background:' + c + '1A;color:' + c) +
+      ';font-weight:700">' + _admEsc(lab) + ' ' + n + '</button>';
+  };
+  return '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:13px">' +
+    pill('', 'All', rows.length, !_admCell.st) +
+    so.map(function (k) { return pill(k, _admStageLab(k), st[k], _admCell.st === k); }).join('') +
+    '</div>';
+}
+function _admCellRows() {
+  var out = _admCell.st
+    ? _admCell.rows.filter(function (r) { return r.st === _admCell.st; })
+    : _admCell.rows.slice();
+  var k = _admCell.key, d = _admCell.dir;
+  var val = function (r) {
+    if (k === 'st')  return _admStageLab(r.st);
+    if (k === 'src') return _admSrcLab(r.src);
+    if (k === 'cls') return (r.lvl === '' || r.lvl == null) ? 99 : Number(r.lvl);
+    return String(r[k] == null ? '' : r[k]);
+  };
+  out.sort(function (a, b) {
+    var x = val(a), y = val(b);
+    if (typeof x === 'number' && typeof y === 'number') return (x - y) * d;
+    return String(x).localeCompare(String(y)) * d;
+  });
+  return out;
+}
+function _admCellBody() {
+  var rows = _admCellRows();
+  if (!rows.length) return '<div class="au-empty">No lead here with that status.</div>';
+  /* an All-Branches cell opens as the branch accordion, a single cell as the
+     table; both are rebuilt by the pills, so the filter works either way */
+  return _admCell.bb ? _admByBranchAcc(rows, 1) : _admEnqTable(rows, _admCell.showBr, 1);
+}
+function _admCellPaint() {
+  var p = document.getElementById('adm-cell-pills');
+  var b = document.getElementById('adm-cell-body');
+  if (p) p.innerHTML = _admCellPills();
+  if (b) b.innerHTML = _admCellBody();
+}
+function admCellFilter(k) {
+  _admCell.st = (_admCell.st === k) ? '' : k;
+  _admCellPaint();
+}
+function admCellSort(k) {
+  if (_admCell.key === k) _admCell.dir = -_admCell.dir;
+  else { _admCell.key = k; _admCell.dir = (k === 'd' || k === 'upd') ? -1 : 1; }
+  _admCellPaint();
+}
+
 function _admCellOpen(P) {
   if (!P) return;
   var rows = P.rows || [];
   if (!rows.length) return;
   var won = rows.filter(_admIsWon).length;
 
-  /* what these leads are actually doing, before the list itself */
-  var st = {}, so = [];
-  rows.forEach(function (r) { if (!st[r.st]) { st[r.st] = 0; so.push(r.st); } st[r.st]++; });
-  so.sort(function (a, b) { return st[b] - st[a]; });
-  var head = '<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:13px">' +
-    so.map(function (k) {
-      return '<span class="na-pill" style="background:' + _admStageCol(k) + '1A;color:' +
-        _admStageCol(k) + ';font-weight:700">' + _admEsc(_admStageLab(k)) + ' ' + st[k] + '</span>';
-    }).join('') + '</div>';
+  _admCell = { rows: rows, showBr: !!P.bb, bb: !!P.bb, st: '', key: 'd', dir: -1 };
+  var head = '<div id="adm-cell-pills">' + _admCellPills() + '</div>';
 
   var lede = _admN(rows.length) + (P.ev ? ' parent' : ' lead') +
     (rows.length === 1 ? '' : 's') +
@@ -34644,8 +34735,7 @@ function _admCellOpen(P) {
       : '');
   _admModal(P.t, lede + ' \u00b7 ' + _admN(won) + ' admitted \u00b7 ' + P.s,
     head + (P.full ? _admVisitRecord(rows, P.evid)
-                   : P.bb ? _admByBranchAcc(rows)
-                          : _admEnqTable(rows, false)));
+                   : '<div id="adm-cell-body">' + _admCellBody() + '</div>'));
 }
 function admOpenSrcCell(id) { _admCellOpen(_admSrcPick[id]); }
 function admOpenClsCell(id) { _admCellOpen(_admClsPick[id]); }
@@ -35535,13 +35625,27 @@ function admOpenHist(ay, branch) {
    read this month. Where the two differ the cell is marked and its tooltip
    gives the admission date, so the drift is visible on the row rather than
    argued about later. */
-function _admEnqTable(rows, showBranch) {
+function _admEnqTable(rows, showBranch, sortable) {
   if (!rows.length) return '<div class="au-empty">Nothing here.</div>';
-  var h = '<table class="au-tbl"><thead><tr><th>Child</th><th>Parent</th><th class="n">Phone</th>' +
-    (showBranch ? '<th>Branch</th>' : '') + '<th>Class</th><th>Curriculum</th><th>Source</th>' +
-    '<th>Stage</th><th>Last note</th><th class="n">Created</th><th class="n">Updated</th>' +
+  /* sortable is passed only from a cell drill-down, where _admCell holds the
+     sort; everywhere else the table renders exactly as it always did */
+  var th = function (lab, key, cls) {
+    var c = cls ? ' class="' + cls + '"' : '';
+    if (!sortable || !key) return '<th' + c + '>' + lab + '</th>';
+    var on = _admCell.key === key;
+    return '<th' + c + ' onclick="admCellSort(&#39;' + key + '&#39;)" style="cursor:pointer;' +
+      'user-select:none;white-space:nowrap"' + ' title="Sort by ' + lab + '">' + lab +
+      '<span style="opacity:' + (on ? '1' : '.25') + ';font-size:9px;margin-left:3px">' +
+      (on ? (_admCell.dir > 0 ? '\u25b2' : '\u25bc') : '\u25bc') + '</span></th>';
+  };
+  var h = '<table class="au-tbl"><thead><tr>' +
+    th('Child', 'name') + th('Parent', 'parent') + th('Phone', '', 'n') +
+    (showBranch ? th('Branch', 'b') : '') + th('Class', 'cls') + th('Curriculum', 'cur') +
+    th('Source', 'src') + th('Stage', 'st') + th('Last note', '') +
+    th('Created', 'd', 'n') + th('Updated', 'upd', 'n') +
     '</tr></thead><tbody>';
-  rows.slice().sort(function (a, b) { return (b.d || '').localeCompare(a.d || ''); })
+  (sortable ? rows : rows.slice().sort(function (a, b) {
+      return (b.d || '').localeCompare(a.d || ''); }))
     .forEach(function (r) {
       var upd = String(r.upd || '').slice(0, 10);
       var won = _admIsWon(r) ? _admWonDay(r) : '';
@@ -35650,10 +35754,10 @@ function _admLeadsTree(rows) {
     return (typeof _naAcc === 'function') ? _naAcc(head, _admSrcTable(rs, b)) : _admSrcTable(rs, b);
   }).join('');
 }
-function _admByBranchAcc(rows) {
+function _admByBranchAcc(rows, sortable) {
   var S = _admSet();
   if (!rows.length) return '<div class="au-empty">Nothing here.</div>';
-  if (S.scope) return _admEnqTable(rows, false);
+  if (S.scope) return _admEnqTable(rows, false, sortable);
   var m = {}, order = [];
   rows.forEach(function (r) { if (!m[r.b]) { m[r.b] = []; order.push(r.b); } m[r.b].push(r); });
   order.sort(function (a, b) { return m[b].length - m[a].length; });
@@ -35663,9 +35767,9 @@ function _admByBranchAcc(rows) {
       _admDot(b) + '<b style="flex:1">' + _admEsc(b) + '</b>' +
       '<span style="font-weight:800">' + _admN(rs.length) + '</span>' +
       '<span style="color:var(--txm);font-size:14px">leads · ' + won + ' admitted</span></span>';
-    return (typeof _naAcc === 'function') ? _naAcc(head, _admEnqTable(rs, false))
+    return (typeof _naAcc === 'function') ? _naAcc(head, _admEnqTable(rs, false, sortable))
       : '<div><div style="font-weight:700;margin:10px 0 6px">' + _admEsc(b) + '</div>' +
-        _admEnqTable(rs, false) + '</div>';
+        _admEnqTable(rs, false, sortable) + '</div>';
   }).join('');
 }
 function _admModal(title, sub, html) {
