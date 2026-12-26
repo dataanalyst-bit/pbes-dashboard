@@ -20751,6 +20751,69 @@ function _modalToTop() {
   });
 }
 
+/* ══ A STATUS SWITCH ON EVERY RECORD LIST ══ (26 December 2026)
+   Clicking any figure on the Admissions tab opens its leads, but the list
+   arrived mixed: the 523 Nursery enquiries hold untouched leads, live
+   follow-ups, lost ones and completed admissions together, and the only way
+   to see how many actually converted was to read 523 rows. The chips sit in
+   the strip beside the record count, which was already built for filters and
+   had never been used, so nothing moves on screen.
+
+   They are built from the rows in hand, so a status with nobody in it never
+   appears, each chip carries its own count, and the labels are the CRM's own
+   wording rather than a second vocabulary to learn. Any list whose rows carry
+   a stage gets them; everything else opens exactly as before. Search and the
+   chips stack, and the pager and the CSV export both follow the filtered set,
+   so what is exported is what is on screen. */
+var modalStatusVal = '';
+var MODAL_ST_LAB = { 'new': '01 Untouched', not_connected: '02 Not Connected',
+  contacted: '03 Followup', interested: '04 Interested',
+  visit_scheduled: '05 Visit Scheduled', visited: '06 Visited',
+  admission_form_issued: '07 Application Done', lost: '08 Lost',
+  not_interested: '09 Not Interested', admitted: '10 Admission Completed' };
+function _modalStLab(k) {
+  return MODAL_ST_LAB[k] || String(k || '').replace(/_/g, ' ')
+    .replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+}
+function _modalStatusOk(r) {
+  return !modalStatusVal || String((r && r.st) || '') === modalStatusVal;
+}
+function filterModalStatus(v) {
+  modalStatusVal = v; modalPage = 1;
+  var mf = document.getElementById('modal-filters');
+  if (mf) [].forEach.call(mf.querySelectorAll('button'), function (b) {
+    var on = (b.getAttribute('data-st') || '') === v;
+    b.style.background  = on ? '#1E4FD8' : '#fff';
+    b.style.color       = on ? '#fff' : '#475569';
+    b.style.borderColor = on ? '#1E4FD8' : '#D7E0F5';
+  });
+  renderModalTable();
+}
+function _modalBuildStatusChips(rows) {
+  var mf = document.getElementById('modal-filters');
+  if (!mf) return;
+  mf.innerHTML = ''; modalStatusVal = '';
+  if (!Array.isArray(rows) || rows.length < 2) return;
+  var cnt = {}, order = [], any = 0;
+  rows.forEach(function (r) {
+    var k = r && r.st; if (!k) return;
+    any++; if (!cnt[k]) { cnt[k] = 0; order.push(k); } cnt[k]++;
+  });
+  /* only where the rows really are leads, and only when there is a choice to
+     make — one status is not a filter, it is a label */
+  if (!any || any < rows.length * 0.6 || order.length < 2) return;
+  order.sort(function (a, b) { return _modalStLab(a) < _modalStLab(b) ? -1 : 1; });
+  var chip = function (v, lab, n, on) {
+    return '<button type="button" data-st="' + v + '" onclick="filterModalStatus(&#39;' + v +
+      '&#39;)" style="cursor:pointer;font-family:inherit;font-size:11px;font-weight:700;' +
+      'padding:3px 10px;border-radius:999px;border:1.5px solid ' + (on ? '#1E4FD8' : '#D7E0F5') +
+      ';background:' + (on ? '#1E4FD8' : '#fff') + ';color:' + (on ? '#fff' : '#475569') +
+      ';white-space:nowrap;">' + _admEsc(lab) + ' <b style="opacity:.75">' + n + '</b></button>';
+  };
+  mf.innerHTML = chip('', 'All', rows.length, true) +
+    order.map(function (k) { return chip(k, _modalStLab(k), cnt[k], false); }).join('');
+}
+
 function openModal(title, sub, rows, columns, fx) {
   var exActions = document.getElementById('ex-export-actions');
   if (exActions) exActions.style.display = 'none';
@@ -20765,6 +20828,7 @@ function openModal(title, sub, rows, columns, fx) {
   /* Every record modal carries its working, whether or not the caller passed one. */
   showModalFx(fx || deriveFx(title, rows));
   document.getElementById('modal-search').value = '';
+  _modalBuildStatusChips(rows);
   
   // Build header
   const thead = document.getElementById('modal-thead');
@@ -20924,6 +20988,7 @@ function exportModalCSV(){
   const cols=(window._modalColumns||[]).filter(c=>c && c.key);
   let rows=(typeof modalAllRows!=='undefined'&&Array.isArray(modalAllRows))?modalAllRows:[];
   const sv=(typeof modalSearchVal!=='undefined'&&modalSearchVal)?modalSearchVal:'';
+  if(typeof _modalStatusOk==='function') rows=rows.filter(_modalStatusOk);
   if(sv) rows=rows.filter(r=>cols.some(c=>String(r[c.key]||'').toLowerCase().includes(sv)));
   const strip=v=>String(v==null?'':v).replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/\s+/g,' ').trim();
   const esc=v=>{ const s=strip(v); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; };
@@ -20967,6 +21032,7 @@ function filterModalTable(val) {
 function renderModalTable() {
   const cols = window._modalColumns || [];
   let filtered = modalAllRows.filter(r => {
+    if (!_modalStatusOk(r)) return false;
     if (!modalSearchVal) return true;
     return cols.some(c => {
       const v = r[c.key];
@@ -21038,6 +21104,7 @@ function pgBtnStyle(disabled, type='') {
 function goPage(p) {
   const cols = window._modalColumns || [];
   let filtered = modalAllRows.filter(r => {
+    if (!_modalStatusOk(r)) return false;
     if (!modalSearchVal) return true;
     return cols.some(c => String(r[c.key] || '').toLowerCase().includes(modalSearchVal));
   });
@@ -30574,6 +30641,14 @@ function _admToday() { return _admDay(new Date()); }
 function _admShiftDay(n) {
   var d = new Date(); d.setDate(d.getDate() + n); return _admDay(d);
 }
+/* the same shift, but from a date you name rather than from the clock */
+function _admDayShift(iso, n) {
+  var p = String(iso || '').slice(0, 10).split('-');
+  if (p.length !== 3) return _admShiftDay(n);
+  var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
 
 /* ══ COUNSELLOR PERFORMANCE ═══════════════════════════════════════════════ */
 /* ══ COUNSELLOR PERFORMANCE ═══════════════════════════════════════════════
@@ -33591,6 +33666,46 @@ function _admFollow() {
     return false;
   };
 
+  /* ══ A BOOKING IS NOT COLD JUST BECAUSE IT IS A BOOKING ══ (24 December 2026)
+
+     "Booked but cold" was: planned, AND not worked between seven days ago and
+     YESTERDAY. Two things were wrong with that, and the second is the one a
+     counsellor would have spotted straight away.
+
+     First, the window stopped at yesterday, because Worked/Today and
+     Worked/Yesterday have columns of their own and "Last 7 days" was written
+     to sit beside them without double counting. Reused as a NEGATION that is
+     a trap: a lead worked this morning has no touch in the seven days to
+     yesterday, so the moment a counsellor rings a parent the lead turns cold.
+     On this file 76 leads were being called cold on the very day they were
+     worked. The window here now runs to asOf inclusive — and asOf, not the
+     clock, so a snapshot a day behind does not age every lead by a day.
+
+     Second, and worse: silence was measured on its own, with no regard for
+     when the next call is actually due. A parent says "we will decide after
+     New Year", the counsellor books 2 January and writes it down — textbook
+     handling — and seven days later the lead is branded cold although nothing
+     has gone wrong and the date has not even arrived. Leads were showing with
+     a last contact of TODAY and a call booked for the day after tomorrow.
+
+     So cold now means what it means to the person doing the job: nobody has
+     spoken to this family for a week, AND there is nothing about to happen
+     either. A call due within the next three days is imminent, not cold — the
+     lead is queued, and if that date passes untouched Overdue picks it up,
+     which is Overdue's job and not this column's. What is left is the lead
+     genuinely parked: a date sitting far out on the calendar that everybody
+     has stopped thinking about. That is the list worth working. */
+  var COLD_GAP = 7, COLD_SOON = 3;
+  var parked = function (r) {
+    var t = _admTouchDays(r);
+    var last = t.length ? t[t.length - 1] : '';
+    if (!last) return true;                       // booked, but never actually spoken to
+    if (_admDayNum(asOf) - _admDayNum(last) < COLD_GAP) return false;   // worked recently
+    var n = _admNextStep(r), day = (n && n.day) ? n.day : '';
+    if (day && _admDayNum(day) - _admDayNum(asOf) <= COLD_SOON) return false;  // due any day now
+    return true;
+  };
+
   var COLS = [
     { k: 'wtoday', lab: 'Today', grp: 'Worked', col: '#047857',
       note: 'a note written, a stage changed or a follow-up ticked against this lead today',
@@ -33633,10 +33748,12 @@ function _admFollow() {
        the one Planned on its own hides. It sits INSIDE Planned, like Tomorrow
        and Next 2–3 days, and is never added to it. */
     { k: 'cold', lab: 'Booked but cold', grp: 'Booked ahead', col: '#DC2626',
-      note: 'a follow-up is booked, but nobody has touched the lead in the last seven days. ' +
-            'Inside Planned, not additional to it — a date on the calendar is not contact',
+      note: 'a follow-up is booked, nobody has spoken to the family for ' + COLD_GAP +
+            '+ days, and the booked date is still more than ' + COLD_SOON + ' days away — the lead ' +
+            'is parked. One due in the next ' + COLD_SOON + ' days is queued, not cold, and one whose ' +
+            'date has passed is counted under Overdue. Inside Planned, never added to it',
       sel: function (rows) { return rows.filter(function (r) {
-        return stateOf(r).k === 'planned' && !workedIn(r, wkA, wkB); }); } }
+        return stateOf(r).k === 'planned' && parked(r); }); } }
   ];
 
   var pid = 0; _admFPick = {};
@@ -34226,7 +34343,14 @@ function _admClassPanel() {
   var strayRows = S.rows.filter(function (r) {
     return curOf(r) === 'caie' && !ADM_CAIE_BR[r.b]; });
 
-  var wkA = _admShiftDay(-6), today = _admToday();
+  /* "New in last 7 days" counts against the last day the DATA covers, not the
+     clock. Measured from today, a snapshot taken a couple of days ago spends
+     part of its window on days the file knows nothing about, and the figure
+     shrinks a little every day the sheet is not refreshed — on a file ending
+     24 December, read on the 26th, 326 instead of 442. asOf makes the seven
+     days seven days of actual data. */
+  var _gqEnd = _admAsOf() || _admToday();
+  var wkA = _admDayShift(_gqEnd, -6), today = _gqEnd;
   var isNew = function (r) {
     var d = String(r.d || '').slice(0, 10);
     return d && d >= wkA && d <= today; };
