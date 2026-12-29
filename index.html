@@ -1910,11 +1910,12 @@ table.vckt tr.vck-c td.nm{font-weight:600;color:var(--tx)}
    held to a narrow fixed measure, since it is five rows and three tiles and
    reads better compact than stretched. Both stretch to the taller of the two,
    so the row has one bottom edge rather than a step in the middle. */
-/* 29 Dec 2026: the split is the other way round now. The left card is one
-   channel at a time, the right one is every source together, and the right
-   one is the card that gets read — so the room follows the reading rather
-   than the column count. */
-#pane-adm27 .amb-row{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);
+/* 29 Dec 2026: one card, full width. The card that sat on the left showed a
+   single channel at a time; now that every day cell carries walk-in and
+   digital on its own lines, that card was asking the reader to hold a number
+   in their head to learn something the cell already says. It is gone, and the
+   all-sources card has the whole row. */
+#pane-adm27 .amb-row{display:grid;grid-template-columns:minmax(0,1fr);
   gap:14px;align-items:stretch}
 /* the channel split on the all-sources card: two small counts that read as
    one line of the header, not as another control bar */
@@ -1932,6 +1933,18 @@ table.vckt tr.vck-c td.nm{font-weight:600;color:var(--tx)}
 #pane-adm27 .bp-s.nil{background:rgba(255,255,255,.045);border-color:transparent;color:#64748B;cursor:default}
 #pane-adm27 button.bp-sw:hover{background:rgba(16,185,129,.3);border-color:rgba(16,185,129,.6)}
 #pane-adm27 button.bp-sd:hover{background:rgba(59,130,246,.3);border-color:rgba(59,130,246,.6)}
+/* the year-on-year channel switch, sitting in that panel's own header */
+/* margin-right:auto keeps the switch beside the title and pushes the
+   "same elapsed period" note to the far end, rather than letting
+   space-between strand all three apart */
+#pane-adm27 .bp-yoy-head>span.bp-yw{display:inline-flex;gap:4px;margin-left:10px;margin-right:auto;
+  flex-wrap:wrap;font-size:11px}
+#pane-adm27 .bp-yb{cursor:pointer;font-family:inherit;font-size:11px;font-weight:800;line-height:1;
+  padding:5px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.3);
+  background:rgba(255,255,255,.07);color:#D1FAE5;white-space:nowrap;
+  transition:background .15s,border-color .15s,color .15s}
+#pane-adm27 .bp-yb:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.55)}
+#pane-adm27 .bp-yb.on{background:#FCD34D;border-color:#FCD34D;color:#1F2937}
 #pane-adm27 .bp-tw{display:flex;flex-direction:column;gap:4px;min-width:0}
 /* .bp-t carries its own margin-left:5px from when it sat directly in the
    row; inside the wrapper that offset belongs to the wrapper, or the pill
@@ -8834,7 +8847,6 @@ table.cs-obt td.rm{white-space:normal;overflow-wrap:anywhere;min-width:280px;max
       <!-- The group's own circulated format, sitting beside the tiles rather
            than in a section of its own: it is a headline, not an analysis. -->
       <div class="amb-row" id="adm-month-row" style="display:none">
-        <div id="adm-trend"></div>
         <div id="adm-month"></div>
       </div>
 
@@ -37401,6 +37413,21 @@ var _ambPick = {};
    total was the two added together, and the question this strip is read for
    is which kind of lead a branch is converting. */
 var _admDayMetric = 'walk';
+/* ══ THE YEAR-ON-YEAR PANEL HAS ITS OWN CHANNEL ══ (29 December 2026)
+   This comparison used to take its channel from the strip above it, because
+   the strip had a Walk-in / Digital toggle and it would have been odd for the
+   two halves of one card to disagree. The strip no longer has a toggle — it
+   shows both channels in every cell — so the comparison needs a choice of its
+   own, and it is a real choice: whether this year beats last year is a
+   different question for a walk-in than for a Facebook lead. All sources is
+   the default, because that is the number the group reports. */
+var _admYoyCh = 'all';
+var ADM_YOY_CH = [
+  { k: 'all',  lab: 'All sources', word: 'all sources', f: function () { return true; } },
+  { k: 'walk', lab: 'Walk-in',     word: 'walk-in',     f: function (r) { return _admIsWalk(r); } },
+  { k: 'dig',  lab: 'Digital',     word: 'digital',     f: function (r) { return _admIsDigital(r); } }
+];
+function admSetYoyCh(k) { _admYoyCh = k; _ambMonthStatus(); }
 /* One term per button, and each cell carries the pair: admissions over the
    leads of the same kind. Two counts in one cell is the whole point — a day
    with 40 digital leads and no digital admission says something a column of
@@ -37749,16 +37776,15 @@ function _admTrendRender(CFG) {
      nothing is worse than one that is mislabelled. So the filter stays and the
      three headings below are built from the same label the strip uses. Set the
      strip to Digital and every line of this panel says Digital. */
-  var compareChannelLabel = M.k === 'all' ? 'All sources'
-        : M.k === 'walk' ? 'Walk-in' : 'Digital';
+  var YM = ADM_YOY_CH.filter(function (x) { return x.k === _admYoyCh; })[0] || ADM_YOY_CH[0];
+  var compareChannelLabel = YM.lab;
   /* lower case, for the middle of a sentence and for the column headings */
-  var compareChannelWord = M.k === 'all' ? 'all sources'
-        : M.k === 'walk' ? 'walk-in' : 'digital';
+  var compareChannelWord = YM.word;
   var priorChannelMatch = function (r) {
     /* Touched Leads already supplies the normalized Channel column used by
        the Admissions 2026-27 comparison elsewhere in this dashboard. */
-    if (M.k === 'all') return true;
-    return M.k === 'walk'
+    if (YM.k === 'all') return true;
+    return YM.k === 'walk'
       ? String(r.Channel || '').trim().toLowerCase() === 'walk-in'
       : String(r.Channel || '').trim().toLowerCase() !== 'walk-in';
   };
@@ -37781,7 +37807,7 @@ function _admTrendRender(CFG) {
 
   /* Current 2027-28 tracker: all leads, with admissions counted separately. */
   S.rows.forEach(function (r) {
-    if (!r || !r.b || !M.f(r)) return;
+    if (!r || !r.b || !YM.f(r)) return;
     var k = branchKey(r.b);
     if (nowA[k] === undefined) return;
     /* Same channel filter for both current-year measures. */
@@ -37840,7 +37866,12 @@ function _admTrendRender(CFG) {
     '<div class="bp-yoy-metric"><b>' + _admN(totalL) + '</b><span>vs ' + _admN(totalPL) +
     '</span>' + pct(totalL, totalPL) + '</div></div>';
 
-  yoyHtml = '<div class="bp-yoy"><div class="bp-yoy-head"><strong>2027-28 vs 2026-27 · ' + compareChannelLabel + '</strong>' +
+  var yoySw = '<span class="bp-yw">' + ADM_YOY_CH.map(function (x) {
+    return '<button type="button" class="bp-yb' + (x.k === YM.k ? ' on' : '') +
+      '" aria-pressed="' + (x.k === YM.k) + '" onclick="admSetYoyCh(&#39;' + x.k + '&#39;)" ' +
+      'title="Compare ' + _admEsc(x.word) + ' only">' + _admEsc(x.lab) + '</button>';
+  }).join('') + '</span>';
+  yoyHtml = '<div class="bp-yoy"><div class="bp-yoy-head"><strong>2027-28 vs 2026-27 · ' + compareChannelLabel + '</strong>' + yoySw +
     '<span>Same elapsed period · as on ' + _admEsc(_admDate(todayIso)) + '</span></div>' +
     '<div class="bp-yoy-cols"><span>Branch</span>' +
     '<span>Admissions · ' + _admEsc(compareChannelWord) + '</span>' +
@@ -37868,12 +37899,11 @@ function admOpenMix(id, k) {
     s: _admN(rows.length) + ' lead' + (rows.length === 1 ? '' : 's') + ' raised in ' + B.win });
 }
 var _admDayOpenAll = {};
-function _admTrend() {
-  var M = ADM_DAY_METRICS.filter(function (m) { return m.k === _admDayMetric; })[0]
-       || ADM_DAY_METRICS[0];
-  _admTrendRender({ el: 'adm-trend', id: 'main', metric: M, open: _admDayOpen,
-                    bag: '_DAY_BAG', bar: true, yoy: true });
-}
+/* The single-channel strip was retired on 29 December 2026 — its card is no
+   longer in the markup. The function is kept as a no-op because the branch
+   toggle, the day/week switch and the main refresh all call it, and a silent
+   return is safer than hunting every call site for a card that has gone. */
+function _admTrend() { return; }
 
 /* ── The same strip, every source counted together ──────────────────
    Replaces the old "Admission Status" target card, 16 December 2026.
