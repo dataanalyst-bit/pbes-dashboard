@@ -815,6 +815,11 @@ function filterByBranch(data, branch) {
     "ADMIN_DATA", "PUR_DATA", "VIG_DATA", "OWNER_STATS",
     "COMBINED_ADM", "ADM1_DATA", "ADM2_DATA", "LEAD_DATES", "AVIS_DATA",
     "ADMP_DATA",
+    // RNR_OBS (29 December 2026) — the R&R observation marks out of 100. It
+    // names individual teachers and carries the observer's remarks, so a
+    // branch account sees only its own campus, unlike OBS_DATA above which is
+    // kept whole for the all-branch Head-to-Head completion figure.
+    "RNR_OBS",
   ];
   /* The observation log: a branch account sees its own branch's entries plus
      anything filed by a group-wide account (which carries no branch), since
