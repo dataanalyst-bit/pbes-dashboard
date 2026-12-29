@@ -1910,8 +1910,26 @@ table.vckt tr.vck-c td.nm{font-weight:600;color:var(--tx)}
    held to a narrow fixed measure, since it is five rows and three tiles and
    reads better compact than stretched. Both stretch to the taller of the two,
    so the row has one bottom edge rather than a step in the middle. */
-#pane-adm27 .amb-row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);
+/* 29 Dec 2026: the split is the other way round now. The left card is one
+   channel at a time, the right one is every source together, and the right
+   one is the card that gets read — so the room follows the reading rather
+   than the column count. */
+#pane-adm27 .amb-row{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);
   gap:14px;align-items:stretch}
+/* the channel split on the all-sources card: two small counts that read as
+   one line of the header, not as another control bar */
+#pane-adm27 .bp-mix{display:inline-flex;flex-wrap:wrap;gap:5px;margin-left:7px;vertical-align:middle}
+#pane-adm27 .bp-mx{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:inherit;
+  font-size:11.5px;font-weight:700;line-height:1;padding:4px 9px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#E2E8F0;
+  white-space:nowrap;transition:background .15s,border-color .15s}
+#pane-adm27 .bp-mx:hover{background:rgba(255,255,255,.17);border-color:rgba(255,255,255,.4)}
+#pane-adm27 .bp-mx b{font-size:12.5px;font-weight:900}
+#pane-adm27 .bp-mx-w{border-color:rgba(52,211,153,.5);color:#6EE7B7}
+#pane-adm27 .bp-mx-w b{color:#A7F3D0}
+#pane-adm27 .bp-mx-d{border-color:rgba(96,165,250,.5);color:#93C5FD}
+#pane-adm27 .bp-mx-d b{color:#BFDBFE}
+#pane-adm27 .bp-mx-o{border-color:rgba(148,163,184,.45);color:#CBD5E1}
 #pane-adm27 .amb-row>#adm-trend>.amt,
 #pane-adm27 .amb-row>#adm-month>.amb{height:100%}
 #pane-adm27 .amb-row>#adm-month>.amb{display:flex;flex-direction:column}
@@ -37504,6 +37522,7 @@ function _admTrendRender(CFG) {
      Created column — and an admission on the day it was completed, which the
      stage-change log records and the Updated column is meant to. */
   var A = {}, L = {}, aTot = {}, lTot = {}, aAll = 0, lAll = 0, seasonAByBranch = {}, seasonLByBranch = {};
+  var wAll = 0, dAll = 0, oAll = 0, bagW = [], bagD = [], bagO = [];
   var who = {};                               // branch -> { counsellor: 1 }
   /* the rows behind every figure, so a disc can open what it counts */
   var bagA = {}, bagL = {};
@@ -37538,10 +37557,17 @@ function _admTrendRender(CFG) {
     (who[r.b] || (who[r.b] = {}))[c] = 1;
     var creBucket = cre ? bucketFor(cre) : '';
     var wonBucket = won ? bucketFor(won) : '';
-    if (creBucket && pos[creBucket] !== undefined) { bump(L, lTot, r.b, c, creBucket, bagL, r); lAll++; }
+    if (creBucket && pos[creBucket] !== undefined) { bump(L, lTot, r.b, c, creBucket, bagL, r); lAll++;
+      /* the same leads this card is already counting, split by how they came
+         in — so the all-sources card can say what "all sources" is made of */
+      if (_admIsWalk(r)) { wAll++; bagW.push(r); }
+      else if (_admIsDigital(r)) { dAll++; bagD.push(r); } else { oAll++; bagO.push(r); } }
     if (wonBucket && pos[wonBucket] !== undefined) { bump(A, aTot, r.b, c, wonBucket, bagA, r); aAll++; }
   });
   window[CFG.bag] = { a: bagA, l: bagL, lab: M.lab };
+  /* parked per card, so the two strips never read each other's rows */
+  (window._MIX_BAG || (window._MIX_BAG = {}))[CFG.id] = { w: bagW, d: bagD, o: bagO,
+    win: (WEEK_MODE ? 'the last five calendar weeks' : 'the last ' + ADM_STRIP_DAYS + ' days') };
 
   var q = function (s) { return JSON.stringify(s).replace(/"/g, '&quot;'); };
   var disc = function (a, l, key, lab) {
@@ -37582,7 +37608,23 @@ function _admTrendRender(CFG) {
         (WEEK_MODE ? 'Last 5 Calendar Weeks' : 'Last ' + ADM_STRIP_DAYS + ' Days') + '</div>' +
       '<div class="bp-sub">' + _admEsc(CFG.sub || 'Admissions / Leads') + '</div></div>' +
     '<div class="amt-bar">' + (CFG.bar === false
-      ? '<span class="amt-b on amt-fixed" aria-hidden="true">' + _admEsc(M.lab) + '</span>'
+      ? '<span class="amt-b on amt-fixed" aria-hidden="true">' + _admEsc(M.lab) + '</span>' +
+        /* "All sources" says nothing about what the mix actually is, and the
+           card beside it can only show one channel at a time. The tag carries
+           the split of the very leads this card counts, each half opening its
+           own records. Walk-in first: it is the bigger half of the book and
+           the one the branches are judged on. */
+        (lAll ? '<span class="bp-mix">' +
+          '<button type="button" class="bp-mx bp-mx-w" onclick="admOpenMix(&#39;' + CFG.id + '&#39;,&#39;w&#39;)" ' +
+            'title="' + _admN(wAll) + ' walk-in lead(s) in this window — click to view">' +
+            _vcI('walk', 12) + 'Walk-in <b>' + _admN(wAll) + '</b></button>' +
+          '<button type="button" class="bp-mx bp-mx-d" onclick="admOpenMix(&#39;' + CFG.id + '&#39;,&#39;d&#39;)" ' +
+            'title="' + _admN(dAll) + ' digital lead(s) in this window — click to view">' +
+            _vcI('screen', 12) + 'Digital <b>' + _admN(dAll) + '</b></button>' +
+          (oAll ? '<button type="button" class="bp-mx bp-mx-o" onclick="admOpenMix(&#39;' + CFG.id +
+            '&#39;,&#39;o&#39;)" title="' + _admN(oAll) + ' lead(s) with no channel recorded — click to view">' +
+            'Not recorded <b>' + _admN(oAll) + '</b></button>' : '') +
+          '</span>' : '')
       : ADM_DAY_METRICS.map(function (m) {
           return '<button class="amt-b' + (m.k === M.k ? ' on' : '') + '" aria-pressed="' + (m.k === M.k) +
             '" onclick="admSetDayMetric(\'' + m.k + '\')">' + m.lab + '</button>'; }).join('')) +
@@ -37750,6 +37792,13 @@ function _admTrendRender(CFG) {
    the Day / Week period is deliberately shared, so the two strips always show
    the same window and can be read side by side. */
 var ADM_ALL_METRIC = { k: 'all', lab: 'All sources', f: function () { return true; } };
+function admOpenMix(id, k) {
+  var B = (window._MIX_BAG || {})[id]; if (!B) return;
+  var rows = B[k] || []; if (!rows.length) return;
+  var lab = k === 'w' ? 'Walk-in' : k === 'd' ? 'Digital' : 'Channel not recorded';
+  _admCellOpen({ t: lab + ' leads', rows: rows, bb: !_admSet().scope,
+    s: _admN(rows.length) + ' lead' + (rows.length === 1 ? '' : 's') + ' raised in ' + B.win });
+}
 var _admDayOpenAll = {};
 function _admTrend() {
   var M = ADM_DAY_METRICS.filter(function (m) { return m.k === _admDayMetric; })[0]
