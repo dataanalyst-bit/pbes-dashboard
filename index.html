@@ -6752,7 +6752,14 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-cont .cs-hd.obs{background:linear-gradient(100deg,#4c1d95,#7c3aed)}
 #pane-cont .cs-obs{padding:16px 18px;display:flex;flex-direction:column;gap:16px}
 #pane-cont .cs-cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
-@media(max-width:900px){#pane-cont .cs-cmp{grid-template-columns:minmax(0,1fr)}}
+/* the HR section has four cards, not three — give that row its own track count
+   so the fourth does not drop to a line of its own */
+#cs-hr .cs-cmp{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1180px){#cs-hr .cs-cmp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#cs-hr .cs-cmpc .v{font-size:27px;line-height:1.1}
+#cs-hr .cs-cmpc .v em{display:block;font-style:normal;font-size:11.5px;color:#64748b;
+  font-weight:500;margin-top:4px;line-height:1.35}
+@media(max-width:900px){#pane-cont .cs-cmp,#cs-hr .cs-cmp{grid-template-columns:minmax(0,1fr)}}
 #pane-cont .cs-cmpc{display:flex;flex-direction:column;gap:7px;text-align:left;cursor:pointer;
   font-family:inherit;background:var(--bg);border:2px solid var(--bor);border-radius:15px;
   padding:14px 16px;transition:border-color .15s,transform .15s}
@@ -6790,7 +6797,20 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-cont table.cs-people td.rl{color:var(--txm);font-weight:600;font-size:11px}
 #pane-cont .cs-more{margin-top:10px;border:1px solid var(--bor);background:var(--sur);cursor:pointer;
   border-radius:999px;padding:5px 15px;font:inherit;font-size:11px;font-weight:700;color:var(--p)}
-#pane-cont .cs-rnh{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:7px;margin-top:4px}
+#pane-cont .cs-hrcov{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin:2px 0 10px}
+.cs-hrcov>div{position:relative;background:#fff;border:1px solid #e2e8f0;border-radius:10px;
+  padding:11px 13px 14px;overflow:hidden}
+.cs-hrcov>div b{font-size:21px;font-weight:800;color:#0f172a;margin-right:7px;
+  font-variant-numeric:tabular-nums}
+.cs-hrcov>div span{font-size:12.5px;color:#64748b}
+.cs-hrcov>div i{position:absolute;left:0;bottom:0;height:4px;background:#2563eb;border-radius:0 3px 3px 0}
+.cs-people tr.cs-moved td{background:#eff6ff}
+.cs-chg{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;color:#1d4ed8;
+  background:#dbeafe;border-radius:5px;padding:1px 6px;vertical-align:middle;letter-spacing:.2px}
+.cs-hrt th{width:190px;text-align:left;color:#64748b;font-weight:600;font-size:12px;
+  vertical-align:top;padding-right:12px}
+.cs-hrt td{color:#0f172a;font-size:12.5px;line-height:1.45}
+.cs-rnh{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:7px;margin-top:4px}
 .cs-rnh .cs-rnhb{display:grid;grid-template-columns:1fr 92px 44px;align-items:center;gap:9px;
   background:#fff;border:1px solid #e2e8f0;border-radius:9px;padding:8px 11px;cursor:pointer;
   text-align:left;font:inherit;transition:border-color .12s,box-shadow .12s}
@@ -33290,6 +33310,7 @@ function contOpen(id) {
       (notes.length ? '<div style="font-size:13px;line-height:1.6;margin-top:7px">' +
         notes.join('') + '</div>' : '') +
       (typeof csObsBlock === 'function' ? csObsBlock(r) : '') +
+      (typeof csHrBlock === 'function' ? csHrBlock(r) : '') +
       (typeof csRnBlock === 'function' ? csRnBlock(r) : '') +
     '</div>';
   }).join('');
@@ -33389,6 +33410,7 @@ function _contRender() {
     : '';
   el.innerHTML = csRender(C, note);
   try { csPaintObs(); } catch (err) {}
+  try { csHrPaint(); } catch (err) {}
   try { csRnPaint(); } catch (err) {}
 }
 
@@ -53516,7 +53538,10 @@ function csRnGroup(k){
 function csRnPaint(){
   var host = document.getElementById('cs-rn'); if (!host || !CS_RN) return;
   if (!CS_RN.cands) return void (host.innerHTML =
-    '<div class="cs-none">The RNR Teachers Observation tab has no marked rows yet.</div>');
+    '<div class="cs-none"><b>No R&amp;R marks have reached the dashboard yet.</b><br>' +
+    'The RNR Teachers Observation tab is read by the Apps Script. If the tab has rows, ' +
+    'the script has not been redeployed since this section was added \u2014 deploy it and ' +
+    'reload.</div>');
   var sch = CS_RN.school;
 
   var sw = '<div class="cs-bsw"><span>BRANCH</span>' +
@@ -53652,11 +53677,176 @@ function csRnBlock(r){
     '</tbody></table></div>';
 }
 
+/* ══ HR FOLLOW-UP AND THE FINAL DECISION ═══════════════════════════════════
+   HR works through the people who said they would leave or wanted to talk,
+   and records a FINAL decision that can differ from what the teacher first
+   ticked on the form. Both are kept: the form answer is what the teacher
+   said, the final decision is where it actually landed. The movement between
+   the two is the point of this section. */
+var CS_HR = null, CS_HBR = '', CS_HPICK = 'moved', CS_HMORE = false;
+var CS_HFIN = { stay:'Continuing', leave:'Not continuing', discuss:'Still to decide', other:'Other' };
+function csHrOf(r){
+  return { st:   String(r.hrStatus     || '').trim(),
+           rem:  String(r.hrRemarks    || '').trim(),
+           fin:  String(r.finalAnswer  || '').trim(),
+           raw:  String(r.finalRaw     || '').trim(),
+           rec:  String(r.hrFinal      || '').trim(),
+           prin: String(r.principalNote|| '').trim() };
+}
+function csHrAny(r){ var h = csHrOf(r); return !!(h.st || h.rem || h.fin || h.rec || h.prin); }
+function csHrJoin(T, A){
+  var rows = [];
+  (T || []).concat(A || []).forEach(function (r) {
+    var h = csHrOf(r);
+    var was = String(r.answer || '').toLowerCase();
+    rows.push({ row: r, name: r.name, branch: r.branch,
+                role: r.designation || r.department || '',
+                was: was, now: h.fin, h: h,
+                spoken: !!(h.st || h.rem || h.prin),
+                decided: !!h.fin,
+                moved: !!(h.fin && was && h.fin !== was) });
+  });
+  return rows;
+}
+function csHrScope(){
+  return CS_HR.filter(function (x) { return !CS_HBR || x.branch === CS_HBR; });
+}
+function csHrBranches(){
+  var seen = {}, out = [];
+  CS_HR.forEach(function (x) { if (x.branch && !seen[x.branch]) { seen[x.branch] = 1; out.push(x.branch); } });
+  var order = ['Bachupally','Boduppal','Keesara','Pocharam','Gowdavalli'];
+  return order.filter(function (b) { return seen[b]; })
+    .concat(out.filter(function (b) { return order.indexOf(b) < 0; }));
+}
+window.csHrBranch = function (b) { CS_HBR = b; CS_HMORE = false; csHrPaint(); };
+window.csHrPick   = function (k) { CS_HPICK = k; CS_HMORE = false; csHrPaint(); };
+window.csHrMore   = function () { CS_HMORE = !CS_HMORE; csHrPaint(); };
+function csHrCard(){
+  return '<div class="cs-card"><div class="cs-hd obs"><span class="ic">\uD83E\uDD1D</span>' +
+    '<h4>HR follow-up and where each answer finally landed</h4><span class="bar"></span>' +
+    '<span class="sub">HR discussion status, remarks and the final decision</span></div>' +
+    '<div class="cs-obs" id="cs-hr"></div></div>';
+}
+var CS_HSETS = [
+  ['moved',    'Changed after HR spoke',  function (x) { return x.moved; },
+   'the form said something else, and HR recorded a different final decision'],
+  ['leaving',  'Final answer: leaving',   function (x) { return x.now === 'leave'; },
+   'HR has settled that they will not continue'],
+  ['staying',  'Final answer: staying',   function (x) { return x.now === 'stay'; },
+   'HR has settled that they will continue'],
+  ['open',     'Still to settle',         function (x) { return !x.decided; },
+   'no final decision recorded yet']
+];
+function csHrPaint(){
+  var host = document.getElementById('cs-hr'); if (!host || !CS_HR) return;
+  var any = CS_HR.some(function (x) { return csHrAny(x.row); });
+  if (!any) return void (host.innerHTML =
+    '<div class="cs-none"><b>No HR follow-up has reached the dashboard yet.</b><br>' +
+    'The four HR columns are read from each branch\u2019s response sheet by the import. ' +
+    'Run <b>importContinuation</b> once HR has filled them in, then reload.</div>');
+
+  var scope = csHrScope();
+  var sw = '<div class="cs-bsw"><span>BRANCH</span>' +
+    '<button class="' + (CS_HBR ? '' : 'on') + '" onclick="window.csHrBranch(\'\')">All branches</button>' +
+    csHrBranches().map(function (b) {
+      return '<button class="' + (CS_HBR === b ? 'on' : '') + '" onclick="window.csHrBranch(' +
+        JSON.stringify(b).replace(/"/g, '&quot;') + ')">' + csEsc(b) + '</button>'; }).join('') +
+    '</div>';
+
+  var n = scope.length || 1;
+  var spoken = scope.filter(function (x) { return x.spoken; }).length;
+  var decided = scope.filter(function (x) { return x.decided; }).length;
+  var cov = '<div class="cs-hrcov">' +
+    '<div><b>' + spoken + '</b><span>of ' + scope.length + ' have an HR discussion recorded</span>' +
+      '<i style="width:' + (spoken / n * 100).toFixed(1) + '%"></i></div>' +
+    '<div><b>' + decided + '</b><span>of ' + scope.length + ' have a final decision recorded</span>' +
+      '<i style="width:' + (decided / n * 100).toFixed(1) + '%"></i></div>' +
+    '</div>';
+
+  var cards = '<div class="cs-cmp">' + CS_HSETS.map(function (c) {
+    var L = scope.filter(c[2]);
+    var col = c[0] === 'leaving' ? '#dc2626' : c[0] === 'staying' ? '#16a34a'
+            : c[0] === 'moved' ? '#2563eb' : '#94a3b8';
+    return '<button class="cs-cmpc' + (c[0] === CS_HPICK ? ' on' : '') +
+      '" onclick="window.csHrPick(\'' + c[0] + '\')">' +
+      '<span class="t">' + c[1] + '</span>' +
+      '<span class="v" style="color:' + col + '">' + L.length + '<em>' + c[3] + '</em></span>' +
+      '</button>'; }).join('') + '</div>';
+
+  var set = CS_HSETS.filter(function (c) { return c[0] === CS_HPICK; })[0] || CS_HSETS[0];
+  var list = scope.filter(set[2]);
+  /* the ones who moved first, then by branch, so the changes are read first */
+  list.sort(function (a, b) {
+    return (b.moved - a.moved) || String(a.branch).localeCompare(String(b.branch)) ||
+           String(a.name).localeCompare(String(b.name)); });
+  var shown = CS_HMORE ? list : list.slice(0, 15);
+  var lab = function (k) { return CS_LBL[k] || (k ? CS_HFIN[k] || k : '\u2013'); };
+  var pill = function (k, fin) {
+    if (!k) return '<span class="cs-pct">\u2013</span>';
+    var g = k === 'stay' ? 'g' : k === 'leave' ? 'r' : 'a';
+    return '<span class="cs-pct ' + g + '">' + csEsc(fin ? (CS_HFIN[k] || k) : lab(k)) + '</span>';
+  };
+
+  var who = list.length
+    ? '<div class="cs-mini wide"><h5>' + csEsc(set[1]) +
+      (CS_HBR ? ' at ' + csEsc(CS_HBR) : ' across all branches') +
+      ' \u2014 ' + csEsc(set[3]) + '. Tap a name for their full record.</h5>' +
+      '<table class="cs-t2 cs-people"><thead><tr><th>Name</th><th>Branch</th><th>Role</th>' +
+      '<th>Said on the form</th><th>Final decision</th><th>HR remark</th></tr></thead><tbody>' +
+      shown.map(function (x) {
+        var note = x.h.rem || x.h.prin || x.h.rec;
+        var id = csPick(x.name, x.branch + ' \u00b7 form answer ' + lab(x.was) +
+          (x.now ? ' \u00b7 final decision ' + (CS_HFIN[x.now] || x.now) : ' \u00b7 no final decision yet'),
+          [x.row]);
+        return '<tr' + (x.moved ? ' class="cs-moved"' : '') +
+          '><td><span class="cs-dot" style="background:' + (CS_COL[x.branch] || '#94a3b8') +
+          '"></span><button class="cs-n plain" onclick="contOpen(\'' + id + '\')">' +
+          csEsc(x.name) + '</button></td>' +
+          '<td>' + csEsc(x.branch) + '</td><td class="rl">' + csEsc(x.role || '\u2013') + '</td>' +
+          '<td>' + pill(x.was, 0) + '</td>' +
+          '<td>' + pill(x.now, 1) + (x.moved ? '<span class="cs-chg">changed</span>' : '') + '</td>' +
+          '<td class="rm">' + (note ? csEsc(note)
+            : '<span class="cs-mut">no remark written</span>') + '</td></tr>'; }).join('') +
+      '</tbody></table>' +
+      (list.length > 15 ? '<button class="cs-more" onclick="window.csHrMore()">' +
+        (CS_HMORE ? 'Show the first 15' : 'Show all ' + list.length) + '</button>' : '') + '</div>'
+    : '<div class="cs-none">Nobody falls in this group' +
+      (CS_HBR ? ' at ' + csEsc(CS_HBR) : '') + ' yet.</div>';
+
+  var foot = '<div class="cs-foot">The form answer is what the teacher ticked; the final ' +
+    'decision is what HR recorded after speaking to them. Where the two differ the row is ' +
+    'marked <b>changed</b>. Nothing here overwrites the answers above \u2014 the figures in ' +
+    'the rest of this tab are still the teachers\u2019 own answers.</div>';
+
+  host.innerHTML = sw + cov + cards + who + foot;
+}
+/* HR's follow-up on one person, appended to their card in the drill-down */
+function csHrBlock(r){
+  var h = csHrOf(r);
+  if (!(h.st || h.rem || h.fin || h.rec || h.prin)) return '';
+  var was = String(r.answer || '').toLowerCase();
+  var moved = h.fin && was && h.fin !== was;
+  var line = function (k, v) { return v ? '<tr><th>' + k + '</th><td>' + csEsc(v) + '</td></tr>' : ''; };
+  return '<div class="cs-ob">' +
+    '<div class="cs-ob-h"><b>HR follow-up</b><span>' +
+      (h.fin ? 'final decision \u2014 ' + csEsc(CS_HFIN[h.fin] || h.raw) +
+        (moved ? ' \u00b7 changed from \u201c' + csEsc(CS_LBL[was] || was) + '\u201d on the form' : '')
+       : 'no final decision recorded yet') + '</span></div>' +
+    '<table class="cs-t2 cs-hrt"><tbody>' +
+      line('Discussion status', h.st) +
+      line('HR remarks', h.rem) +
+      line('Teacher\u2019s final decision', h.raw) +
+      line('HR recommendation', h.rec) +
+      line('Principal interaction', h.prin) +
+    '</tbody></table></div>';
+}
+
 /* ---- entry point --------------------------------------------------------- */
 function csRender(C, note){
   var T=C.teacher||[], A=C.admin||[];
   CS_OBS=csJoinAll(T, A);
   CS_RN=csRnJoin(T, A);
+  CS_HR=csHrJoin(T, A);
   var head=(C.asOf?'Imported from the live forms '+csEsc(C.asOf):'') +
            (note?(C.asOf?' \u00b7 ':'')+csEsc(note):'');
   return '<div class="cs-wrap">' +
@@ -53665,7 +53855,7 @@ function csRender(C, note){
     '<div class="cs-main"><div class="cs-col">' +
       csTable(T,'Teaching Staff','teach') + csTable(A,'Admin Staff','admin') +
     '</div>' + csSide(T, A) + '</div>' +
-    csObsCard() + csRnCard() + '</div>';
+    csHrCard() + csObsCard() + csRnCard() + '</div>';
 }
 
 </script>
