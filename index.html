@@ -7309,6 +7309,15 @@ table.cs-obt td.rm{white-space:normal;overflow-wrap:anywhere;min-width:280px;max
     <span class="fnote" id="adm-fn">All Branches</span>
   </div>
 
+  <!-- ── The 2027-28 reports, run over the 2026-27 lead file (29 Dec 2026) ──
+       Same panels, same code; only the rows and these container names differ. -->
+  <div class="amb-row" id="adm26-month-row" style="display:none">
+    <div id="adm26-month"></div>
+  </div>
+  <div id="adm26-follow"></div>
+  <div id="adm26-class"></div>
+  <div id="adm26-source"></div>
+
   <!-- Source explainer banner -->
   <div style="background:linear-gradient(135deg,#EEF2FF,#F5F3FF);border:1px solid #C7D2FE;border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
     <div style="display:flex;align-items:center;gap:8px;">
@@ -13962,6 +13971,8 @@ function viewAvisMonth(ym){
 }
 
 function renderAdmissions(){
+  /* the 2027-28 report set, run over this season's leads — see _adm26Panels */
+  try { _adm26Panels(); } catch (e) { }
   const bl=fBranch==='ALL'?'All Branches':fBranch;
   document.getElementById('adm-fn').textContent=bl;
   document.getElementById('adm-tag').textContent='Lead-to-Admission Pipeline · Confirmed Enrollments · '+bl;
@@ -29780,7 +29791,141 @@ function _admStatus(t, bad) {
    are not leads. Test rows are excluded from every figure — a row somebody
    typed to check the form is not a parent, and leaving it in drags a branch\'s
    conversion rate down by a whole point on forty leads. */
+/* ══ ONE SET OF PANELS, TWO SEASONS ══ (29 December 2026)
+
+   The Admissions 2026-27 tab now carries the same reports as 2027-28. They
+   are not a second copy: the panels are the same functions, run a second time
+   over a different row set and told to write somewhere else.
+
+   Two things make that possible. _ADM_CTX holds the rows and the container
+   names for the season being drawn, and while it is set _admSet() hands back
+   those rows instead of the tracker's; _admEl() maps a panel's usual
+   container id to the one for this season. Both are null the rest of the
+   time, so the 2027-28 tab behaves exactly as it always did.
+
+   The gain is not brevity. It is that a fix to the follow-up logic, or to how
+   a source is grouped, lands on both years at once — which a copied panel
+   would quietly stop doing the first time one of them was edited. */
+var _ADM_CTX = null;
+
+/* ── 2026-27, in the shape the panels read ───────────────────────────────
+   LEAD_DATES is the Touched Leads export: one row per lead, with the stage,
+   the channel, the class, the counsellor and what was last written against
+   it. The panels expect the 2027-28 tracker's field names, so this maps one
+   to the other once, here, rather than teaching every panel a second schema.
+
+   Three things are worth knowing about the result. The stage strings arrive
+   as "08-Admission Completed" and are reduced to the same keys the tracker
+   uses, so "admitted" means the same thing on both tabs. The comment history
+   is one column here against the tracker's twenty, so a 2026-27 lead carries
+   at most one note and the follow-up panel is correspondingly thinner. And
+   the next action is a real booked date, which is what the follow-up panel
+   needs, so Overdue and Planned work exactly as they do for 2027-28. */
+var _ADM26_CACHE = null;
+function _adm26Stage(v) {
+  var t = String(v || '').toLowerCase();
+  if (/admission completed|^08/.test(t)) return 'admitted';
+  if (/application done|^05/.test(t))    return 'admission_form_issued';
+  if (/not interested|^07/.test(t))      return 'not_interested';
+  if (/lost|^06/.test(t))                return 'lost';
+  if (/interested|^04/.test(t))          return 'interested';
+  if (/followup|follow up|^03/.test(t))  return 'contacted';
+  if (/not connected|^02/.test(t))       return 'not_connected';
+  if (/untouched|^01/.test(t))           return 'new';
+  if (/visit scheduled/.test(t))         return 'visit_scheduled';
+  if (/visited/.test(t))                 return 'visited';
+  return 'new';
+}
+function _adm26Iso(v) {
+  var t = String(v || '').trim();
+  var m = t.match(/^(\d{1,2})-(\d{1,2})-(\d{4})/);
+  if (m) return m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+  m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? m[0] : '';
+}
+/* The class panel groups on lvl, a number the server works out from the
+   class the parent asked for. These rows come straight off Touched Leads, so
+   the same reduction is done here — EY/Nursery and the pre-primary names sit
+   below Grade 1 on negative levels, a range like "Grade 1 - 5" names no
+   single class and is left without one, which is exactly how the panel's
+   "Range or not stated" row gets filled. */
+var ADM26_ROM = { I:1, II:2, III:3, IV:4, V:5, VI:6, VII:7, VIII:8, IX:9, X:10, XI:11, XII:12 };
+function _adm26Class(v) {
+  var t = String(v || '').trim();
+  if (!t) return { lab: '(not recorded)', lvl: '' };
+  var u = t.toUpperCase().replace(/[\u2013\u2014]/g, '-').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^(NUR|NURSERY)\b/.test(u) || /^(EY|EARLY YEAR)\s*-?\s*(1|I)\b/.test(u)) return { lab: 'Nursery', lvl: -3 };
+  if (/^LKG\b/.test(u) || /^(EY|EARLY YEAR)\s*-?\s*(2|II)\b/.test(u) || /PP\s*-?\s*1\b/.test(u)) return { lab: 'LKG', lvl: -2 };
+  if (/^UKG\b/.test(u) || /^(EY|EARLY YEAR)\s*-?\s*(3|III)\b/.test(u) || /PP\s*-?\s*2\b/.test(u)) return { lab: 'UKG', lvl: -1 };
+  var nums = u.match(/\d{1,2}/g) || [];
+  if ((/-|\bTO\b/.test(u) && nums.length > 1) &&
+      !/^(STAGE|GRADE|CLASS|STD|EY|PP)?\s*-?\s*\d{1,2}$/.test(u)) return { lab: t, lvl: '' };
+  var core = u.replace(/^(?:STAGE|GRADE|CLASS|STD)\s*-?\s*/, '');
+  var m = core.match(/^(\d{1,2})(?:ST|ND|RD|TH)?\b/);
+  if (m && +m[1] >= 1 && +m[1] <= 12) return { lab: 'Grade ' + (+m[1]), lvl: +m[1] };
+  m = core.match(/^(XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)\b/);
+  if (m) return { lab: 'Grade ' + ADM26_ROM[m[1]], lvl: ADM26_ROM[m[1]] };
+  return { lab: t, lvl: '' };
+}
+function _adm26Rows() {
+  var LD = (typeof LEAD_DATES !== 'undefined' && Array.isArray(LEAD_DATES)) ? LEAD_DATES : [];
+  var sig = LD.length + '|' + (typeof fBranch !== 'undefined' ? fBranch : '');
+  if (_ADM26_CACHE && _ADM26_CACHE.sig === sig) return _ADM26_CACHE.rows;
+  var scope = window._USER_BRANCH ||
+    ((typeof fBranch !== 'undefined' && fBranch !== 'ALL') ? fBranch : '');
+  var out = [];
+  LD.forEach(function (r, i) {
+    if (!r) return;
+    var b = _pbesBr ? _pbesBr(r.Branch) : String(r.Branch || '').trim();
+    if (!b) return;
+    if (scope && b !== scope) return;
+    var note = String(r.Note || '').trim();
+    var na = _adm26Iso(r.NextAction);
+    var _cl26 = _adm26Class(r.Cls);
+    out.push({
+      b: b,
+      st: _adm26Stage(r.Stage),
+      src: String(r.PrimarySource || r.ChannelStated || '').trim().toLowerCase(),
+      ch: String(r.Channel || '').trim(),
+      cl: String(r.Cls || '').trim(),
+      clab: _cl26.lab, lvl: _cl26.lvl,
+      d: _adm26Iso(r.Date), upd: _adm26Iso(r.Updated),
+      n: String(r.Student || '').trim() || '–',
+      ph: String(r.Mobile || '').trim() || '',
+      cns: String(r.Owner || '').trim() || 'Not recorded',
+      /* one comment column, written in the counsellor's own words; given the
+         update date so the follow-up panel can tell when it was last worked */
+      cm: note ? [ _adm26Iso(r.Updated) + ' \u00b7 comment \u00b7 ' + note ] : [],
+      addl: String(r.Remark || '').trim(),
+      /* a booked next action becomes a pending follow-up in the tracker's own
+         wording, so _admNextStep reads it without a second parser */
+      fu: na ? [ na + ' \u00b7 call task \u00b7 Pending' ] : [],
+      id: 'L26-' + i
+    });
+  });
+  _ADM26_CACHE = { sig: sig, rows: out };
+  return out;
+}
+function _pbesBr(v) {
+  var t = String(v || '').trim();
+  if (!t) return '';
+  var u = t.toUpperCase();
+  if (/BACHUPALL/.test(u))  return 'Bachupally';
+  if (/BODUPPAL/.test(u))   return 'Boduppal';
+  if (/GOWDAVALL/.test(u))  return 'Gowdavalli';
+  if (/KEESARA/.test(u))    return 'Keesara';
+  if (/POCHARAM|SINGAPORE/.test(u)) return 'Pocharam';
+  return '';
+}
+
+function _admEl(id) {
+  var m = _ADM_CTX && _ADM_CTX.idMap;
+  return document.getElementById((m && m[id]) || id);
+}
+
 function _admSet() {
+  if (_ADM_CTX) return { rows: _ADM_CTX.rows, hist: [], trend: [],
+                         scope: _ADM_CTX.scope || '', season: _ADM_CTX.season || '' };
   var R = _admRaw;
   if (!R || !R.enq) return { rows: [], hist: [], trend: [], scope: '', season: '' };
   var scope = window._USER_BRANCH ||
@@ -33659,7 +33804,7 @@ function _admAsOf() {
 }
 
 function _admFollow() {
-  var el = document.getElementById('adm-follow'); if (!el) return;
+  var el = _admEl('adm-follow'); if (!el) return;
   var S = _admSet();
 
   /* ══ THE FOLLOW-UP BOOK, REBUILT ══ (4 December 2026)
@@ -34048,7 +34193,7 @@ function admTog(k) {
 }
 
 function _admSource() {
-  var el = document.getElementById('adm-source'); if (!el) return;
+  var el = _admEl('adm-source'); if (!el) return;
   var S = _admSet();
   if (!S.rows.length) { el.innerHTML = '<div class="au-empty">No leads in this scope.</div>'; return; }
 
@@ -34389,7 +34534,7 @@ function _admClsIco(k) {
 var ADM_GQ_SEG = ['#3B82F6', '#8B5CF6', '#EC4899', '#F97316', '#FACC15', '#22C55E'];
 
 function _admClassPanel() {
-  var el = document.getElementById('adm-class'); if (!el) return;
+  var el = _admEl('adm-class'); if (!el) return;
   var S = _admSet(), e = _admEsc;
   var cur = _admClsCur || 'all', view = _admClsView || 'single';
   var brs = ADM_BR_ORDER.filter(function (b) {
@@ -37758,8 +37903,9 @@ function _admTrendRender(CFG) {
      Both seasons are cut to the same elapsed day from 1 October. All channels
      are included: this comparison is overall admissions and total leads, not
      the Walk-in / Digital toggle used by the daily strip. */
-  var season = R.season || '2027-28';
-  var lastAy = '2026-27';
+  var season = CFG.season || R.season || '2027-28';
+  var lastAy = CFG.lastAy || '2026-27';
+  var claimCount = 0;
   /* ── THE TOGGLE DRIVES THIS PANEL, AND THE HEADINGS SAY SO (22 Dec 2026) ──
 
      The filter was always right; the headings were the bug. They were written
@@ -37819,6 +37965,34 @@ function _admTrendRender(CFG) {
      - admissions: Stage 08 + Updated On date (not Created On);
      - leads: every row + Created On date.
      Do not use All AY Admissions / All Enquiries for this year. */
+  if (CFG.prior === 'hist') {
+    /* ── The 2026-27 tab compares against 2025-26 (29 December 2026) ──
+       That season is not in the CRM export at all; it lives in the "All
+       Enquiries" sheet, which keeps finished seasons and uses its own
+       vocabulary: the date is the enquiry date and the outcome is a status
+       string rather than a stage number. An admission there is an
+       ERP-VERIFIED one. A "register claim - not on ERP list" is a branch
+       saying a child joined without the ERP agreeing, and folding those in
+       would flatter last year by a few hundred and make this year's growth
+       look worse than it is. They are counted separately and named under the
+       table so the number is not simply missing. */
+    var HH = (_admRaw && _admRaw.leadHist && _admRaw.leadHist.rows) || [];
+    claimCount = 0;
+    HH.forEach(function (r) {
+      if (!r || r.ay !== lastAy) return;
+      if (YM.k !== 'all') {
+        var isW = r.c === 0 || /walk/i.test(String(r.c));
+        if (YM.k === 'walk' ? !isW : isW) return;
+      }
+      var k = branchKey(r.b);
+      if (wasA[k] === undefined) return;
+      if (inWindow(r.d, priorStart, priorEnd)) {
+        wasL[k]++;
+        if (r.won) wasA[k]++;
+        if (r.claim) claimCount++;
+      }
+    });
+  } else {
   var priorRows = (typeof LEAD_DATES !== 'undefined' && Array.isArray(LEAD_DATES))
     ? LEAD_DATES : [];
   priorRows.forEach(function (r) {
@@ -37837,6 +38011,7 @@ function _admTrendRender(CFG) {
     /* Updated is the requested 2026-27 admission date column. */
     if (admitted && inWindow(r.Updated, priorStart, priorEnd)) wasA[k]++;
   });
+  }
 
   var pct = function (current, previous) {
     if (!previous) return '<em class="flat">—</em>';
@@ -37871,12 +38046,20 @@ function _admTrendRender(CFG) {
       '" aria-pressed="' + (x.k === YM.k) + '" onclick="admSetYoyCh(&#39;' + x.k + '&#39;)" ' +
       'title="Compare ' + _admEsc(x.word) + ' only">' + _admEsc(x.lab) + '</button>';
   }).join('') + '</span>';
-  yoyHtml = '<div class="bp-yoy"><div class="bp-yoy-head"><strong>2027-28 vs 2026-27 · ' + compareChannelLabel + '</strong>' + yoySw +
+  /* the years are named from the card, not written in: this panel now runs
+     for 2026-27 vs 2025-26 as well as 2027-28 vs 2026-27 */
+  yoyHtml = '<div class="bp-yoy"><div class="bp-yoy-head"><strong>' + _admEsc(season) + ' vs ' +
+    _admEsc(lastAy) + ' \u00b7 ' + compareChannelLabel + '</strong>' + yoySw +
     '<span>Same elapsed period · as on ' + _admEsc(_admDate(todayIso)) + '</span></div>' +
     '<div class="bp-yoy-cols"><span>Branch</span>' +
     '<span>Admissions · ' + _admEsc(compareChannelWord) + '</span>' +
     '<span>Leads · ' + _admEsc(compareChannelWord) + '</span></div>' + branchRows + totalRow +
-    '<div class="bp-yoy-note">2027-28: current admissions tracker. 2026-27: Touched Leads. ' +
+    (claimCount ? '<div class="bp-yoy-note">' + _admN(claimCount) + ' more ' + _admEsc(lastAy) +
+      ' lead(s) are marked in the branch register as admitted but are not on the ERP list, so they ' +
+      'are not counted above. Including them would raise ' + _admEsc(lastAy) + ' and lower this ' +
+      'year\u2019s growth.</div>' : '') +
+    '<div class="bp-yoy-note">' + _admEsc(season) + ': current admissions tracker. ' +
+      _admEsc(lastAy) + ': ' + (CFG.prior === 'hist' ? 'All Enquiries' : 'Touched Leads') + '. ' +
     'Admissions use Updated On for 2026-27; leads use Created On. ' +
     'Both years are filtered to <b>' + _admEsc(compareChannelLabel) + '</b> \u2014 the same choice as the strip ' +
     'above \u2014 and compared from 1 October through the same elapsed date.</div></div>';
@@ -37926,6 +38109,45 @@ function _ambMonthStatus() {
                              bar: false, yoy: true, split: true,
                              sub: 'Total admissions / Total leads \u00b7 split by channel' });
   show(!!ok);
+}
+
+/* ── The whole 2026-27 report set, drawn from the same functions ─────────
+   Everything is wrapped in the context: _admSet() hands the panels the
+   2026-27 rows, _admEl() sends their output to the adm26- containers, and
+   the finally clause puts both back however the render goes, so a thrown
+   panel can never leave the 2027-28 tab reading last year's leads.
+
+   Each panel is called on its own and guarded, because these rows are
+   thinner than the tracker's — one comment column, no visit log — and a
+   panel that cannot draw should leave the others standing. */
+var _adm26DayOpen = {};
+function _adm26Panels() {
+  var row = document.getElementById('adm26-month-row');
+  if (!row) return;
+  var rows = _adm26Rows();
+  if (!rows.length) { row.style.display = 'none'; return; }
+  var save = _ADM_CTX;
+  _ADM_CTX = {
+    rows: rows, season: '2026-27',
+    scope: window._USER_BRANCH ||
+      ((typeof fBranch !== 'undefined' && fBranch !== 'ALL') ? fBranch : ''),
+    idMap: { 'adm-follow': 'adm26-follow', 'adm-class': 'adm26-class',
+             'adm-source': 'adm26-source' }
+  };
+  try {
+    var ok = false;
+    try {
+      ok = _admTrendRender({ el: 'adm26-month', id: 'all26', metric: ADM_ALL_METRIC,
+                             open: _adm26DayOpen, bag: '_DAY_BAG_26',
+                             bar: false, yoy: true, split: true,
+                             season: '2026-27', lastAy: '2025-26', prior: 'hist',
+                             sub: 'Total admissions / Total leads \u00b7 split by channel' });
+    } catch (e) { ok = false; }
+    row.style.display = ok ? 'grid' : 'none';
+    try { _admFollow(); }     catch (e) {}
+    try { _admClassPanel(); } catch (e) {}
+    try { _admSource(); }     catch (e) {}
+  } finally { _ADM_CTX = save; }
 }
 
 // ── 2. the fixed monthly plan, against what has come in ────────────────────
