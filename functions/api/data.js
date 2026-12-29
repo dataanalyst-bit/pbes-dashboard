@@ -6,7 +6,7 @@
 //      name, trigger names and source workbook ids, which is operator
 //      information and no part of running a campus; and it needs no branch
 //      filter for the same reason — there is nothing in it belonging to a
-//      campus.
+//      campus.   
 // v7 — ?section=tlog → the GPS travel log behind the Transport tab's Travel
 //      Logs switch. Added to ALLOWED_SECTIONS, and branch-filtered in step 4:
 //      the rows name every vehicle and every movement time at every campus, and
