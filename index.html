@@ -1918,6 +1918,28 @@ table.vckt tr.vck-c td.nm{font-weight:600;color:var(--tx)}
   gap:14px;align-items:stretch}
 /* the channel split on the all-sources card: two small counts that read as
    one line of the header, not as another control bar */
+/* the per-day channel split on the all-sources card */
+#pane-adm27 .bp-cw{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+#pane-adm27 .bp-s{display:flex;align-items:center;justify-content:center;gap:2px;width:100%;
+  font:inherit;font-size:9.5px;font-weight:800;line-height:1;padding:2px 3px;border-radius:5px;
+  border:1px solid transparent;cursor:pointer;white-space:nowrap;letter-spacing:-.2px;
+  transition:background .14s,border-color .14s}
+#pane-adm27 .bp-s i{font-style:normal;font-size:8px;font-weight:900;opacity:.72;margin-right:1px}
+#pane-adm27 .bp-s b{font-size:10.5px;font-weight:900}
+#pane-adm27 .bp-s em{font-style:normal;font-size:9px;opacity:.8}
+#pane-adm27 .bp-sw{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.34);color:#6EE7B7}
+#pane-adm27 .bp-sd{background:rgba(59,130,246,.16);border-color:rgba(59,130,246,.34);color:#93C5FD}
+#pane-adm27 .bp-s.nil{background:rgba(255,255,255,.045);border-color:transparent;color:#64748B;cursor:default}
+#pane-adm27 button.bp-sw:hover{background:rgba(16,185,129,.3);border-color:rgba(16,185,129,.6)}
+#pane-adm27 button.bp-sd:hover{background:rgba(59,130,246,.3);border-color:rgba(59,130,246,.6)}
+#pane-adm27 .bp-tw{display:flex;flex-direction:column;gap:4px;min-width:0}
+/* .bp-t carries its own margin-left:5px from when it sat directly in the
+   row; inside the wrapper that offset belongs to the wrapper, or the pill
+   and the two lines under it do not line up */
+#pane-adm27 .bp-tw{margin-left:5px}
+#pane-adm27 .bp-tw>.bp-t{width:100%;margin-left:0}
+#pane-adm27 .bp-tsplit{display:flex;gap:4px;width:100%}
+#pane-adm27 .bp-tsplit>.bp-s{flex:1 1 0;min-width:0}
 #pane-adm27 .bp-mix{display:inline-flex;flex-wrap:wrap;gap:5px;margin-left:7px;vertical-align:middle}
 #pane-adm27 .bp-mx{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font:inherit;
   font-size:11.5px;font-weight:700;line-height:1;padding:4px 9px;border-radius:999px;
@@ -37523,6 +37545,16 @@ function _admTrendRender(CFG) {
      stage-change log records and the Updated column is meant to. */
   var A = {}, L = {}, aTot = {}, lTot = {}, aAll = 0, lAll = 0, seasonAByBranch = {}, seasonLByBranch = {};
   var wAll = 0, dAll = 0, oAll = 0, bagW = [], bagD = [], bagO = [];
+  /* ══ BOTH CHANNELS IN THE CELL, NOT BEHIND A BUTTON ══ (29 December 2026)
+     The all-sources card showed one pair per day — 3 over 29 — and the only
+     way to see what that 29 was made of was the card beside it, one channel
+     at a time, which means holding the walk-in number in your head while you
+     read the digital one. These four maps carry the same counts split by how
+     the lead arrived, keyed exactly like A and L so a cell, a counsellor row
+     and the window total all read from the same place. */
+  var AW = {}, LW = {}, AD = {}, LD = {};
+  var awTot = {}, lwTot = {}, adTot = {}, ldTot = {};
+  var bagAW = {}, bagLW = {}, bagAD = {}, bagLD = {};
   var who = {};                               // branch -> { counsellor: 1 }
   /* the rows behind every figure, so a disc can open what it counts */
   var bagA = {}, bagL = {};
@@ -37557,26 +37589,50 @@ function _admTrendRender(CFG) {
     (who[r.b] || (who[r.b] = {}))[c] = 1;
     var creBucket = cre ? bucketFor(cre) : '';
     var wonBucket = won ? bucketFor(won) : '';
+    var isW = _admIsWalk(r), isD = !isW && _admIsDigital(r);
     if (creBucket && pos[creBucket] !== undefined) { bump(L, lTot, r.b, c, creBucket, bagL, r); lAll++;
       /* the same leads this card is already counting, split by how they came
          in — so the all-sources card can say what "all sources" is made of */
-      if (_admIsWalk(r)) { wAll++; bagW.push(r); }
-      else if (_admIsDigital(r)) { dAll++; bagD.push(r); } else { oAll++; bagO.push(r); } }
-    if (wonBucket && pos[wonBucket] !== undefined) { bump(A, aTot, r.b, c, wonBucket, bagA, r); aAll++; }
+      if (isW) { wAll++; bagW.push(r); bump(LW, lwTot, r.b, c, creBucket, bagLW, r); }
+      else if (isD) { dAll++; bagD.push(r); bump(LD, ldTot, r.b, c, creBucket, bagLD, r); }
+      else { oAll++; bagO.push(r); } }
+    if (wonBucket && pos[wonBucket] !== undefined) { bump(A, aTot, r.b, c, wonBucket, bagA, r); aAll++;
+      if (isW) bump(AW, awTot, r.b, c, wonBucket, bagAW, r);
+      else if (isD) bump(AD, adTot, r.b, c, wonBucket, bagAD, r); }
   });
   window[CFG.bag] = { a: bagA, l: bagL, lab: M.lab };
   /* parked per card, so the two strips never read each other's rows */
+  /* one bag per channel, in the shape admOpenDayCell already reads, so a
+     split line opens its own records with the opener the card already uses */
+  window[CFG.bag + '_W'] = { a: bagAW, l: bagLW, lab: 'Walk-in' };
+  window[CFG.bag + '_D'] = { a: bagAD, l: bagLD, lab: 'Digital' };
   (window._MIX_BAG || (window._MIX_BAG = {}))[CFG.id] = { w: bagW, d: bagD, o: bagO,
     win: (WEEK_MODE ? 'the last five calendar weeks' : 'the last ' + ADM_STRIP_DAYS + ' days') };
 
   var q = function (s) { return JSON.stringify(s).replace(/"/g, '&quot;'); };
+  /* the two lines under a cell: walk-in then digital, admissions over leads.
+     Each opens that channel's records for that very day. A channel with
+     nothing on the day is drawn flat rather than hidden, so the eye can run
+     down a column without the rows shifting. */
+  var splitLine = function (cls, tag, a, l, key, lab, bagSuffix) {
+    var has = a || l;
+    return '<' + (has ? 'button onclick="admOpenDayCell(' + q(key) + ',' + q(CFG.bag + bagSuffix) + ')"' : 'span') +
+      ' class="bp-s ' + cls + (has ? '' : ' nil') + '" title="' + _admEsc(lab + ' \u00b7 ' + tag +
+        ' \u2014 ' + a + ' admission' + (a === 1 ? '' : 's') + ', ' + l + ' lead' + (l === 1 ? '' : 's') +
+        (has ? ' \u00b7 click to view them' : '')) + '">' +
+      '<i>' + tag.charAt(0) + '</i><b>' + a + '</b><em>/' + l + '</em></' + (has ? 'button' : 'span') + '>';
+  };
   var disc = function (a, l, key, lab) {
     var has = a || l;
-    return '<' + (has ? 'button onclick="admOpenDayCell(' + q(key) + ',' + q(CFG.bag) + ')"' : 'span') +
+    var cell = '<' + (has ? 'button onclick="admOpenDayCell(' + q(key) + ',' + q(CFG.bag) + ')"' : 'span') +
       ' class="bp-c' + (a ? ' hit' : '') + (has ? '' : ' nil') + '" title="' +
       _admEsc(lab + ' — ' + a + ' admission' + (a === 1 ? '' : 's') + ', ' + l + ' lead' +
         (l === 1 ? '' : 's') + (has ? ' · click to view them' : '')) + '">' +
       '<b>' + a + '</b><small>/' + l + '</small></' + (has ? 'button' : 'span') + '>';
+    if (!CFG.split) return cell;
+    return '<span class="bp-cw">' + cell +
+      splitLine('bp-sw', 'Walk-in', AW[key] || 0, LW[key] || 0, key, lab, '_W') +
+      splitLine('bp-sd', 'Digital', AD[key] || 0, LD[key] || 0, key, lab, '_D') + '</span>';
   };
   var total = function (a, l, key, lab) {
     var has = a || l;
@@ -37584,6 +37640,16 @@ function _admTrendRender(CFG) {
       ' class="bp-t" title="' + _admEsc(lab + ' — ' + (WEEK_MODE ? 'the last 5 calendar weeks' : 'the last ' + ADM_STRIP_DAYS + ' days') +
         (has ? ' · click to view them' : '')) + '"><small>' + (WEEK_MODE ? '5-week total' : ADM_STRIP_DAYS + '-day total') + '</small>' +
       '<span><b>' + _admN(a) + '</b> / ' + _admN(l) + '</span></' + (has ? 'button' : 'span') + '>';
+  };
+  /* The window total is its own grid column, so its split has to sit INSIDE
+     that column rather than after it — appended as a sibling it became the
+     next cell in the row and wrapped under the branch name. */
+  var totalSplit = function (key, lab) {
+    if (!CFG.split) return '';
+    var k = key.split('|')[0];
+    return '<span class="bp-tsplit">' +
+      splitLine('bp-sw', 'Walk-in', awTot[k] || 0, lwTot[k] || 0, key, lab, '_W') +
+      splitLine('bp-sd', 'Digital', adTot[k] || 0, ldTot[k] || 0, key, lab, '_D') + '</span>';
   };
   var strip = function (key, label, sub, open, b) {
     /* the literal hue, not the theme variable: this card looks the same in
@@ -37600,7 +37666,9 @@ function _admTrendRender(CFG) {
     return '<div class="bp-r' + (sub ? ' cns' : '') + '" style="--bc:' + col + '">' + name +
       DAYS.map(function (d) {
         return disc(A[key + '|' + d] || 0, L[key + '|' + d] || 0, key + '|' + d, label + ' · ' + bucketLabel(d));
-      }).join('') + total(aTot[key] || 0, lTot[key] || 0, key + '|*', label) + '</div>';
+      }).join('') +
+      '<span class="bp-tw">' + total(aTot[key] || 0, lTot[key] || 0, key + '|*', label) +
+        totalSplit(key + '|*', label) + '</span>' + '</div>';
   };
 
   var h = '<div class="amt bp"><div class="bp-hd"><div>' +
@@ -37825,8 +37893,8 @@ function _ambMonthStatus() {
   var show = function (on) { if (row) row.style.display = on ? 'grid' : 'none'; };
   var ok = _admTrendRender({ el: 'adm-month', id: 'all', metric: ADM_ALL_METRIC,
                              open: _admDayOpenAll, bag: '_DAY_BAG_ALL',
-                             bar: false, yoy: true,
-                             sub: 'Total admissions / Total leads' });
+                             bar: false, yoy: true, split: true,
+                             sub: 'Total admissions / Total leads \u00b7 split by channel' });
   show(!!ok);
 }
 
