@@ -1,6 +1,6 @@
 // functions/api/data.js
 // v8 — ?section=diag → the System Health monitor. Three things make it unlike
-//      every other section: it is NEVER served from the edge cache and never
+//      every other section: it is NEVER served from the edge cache and never 
 //      put into it (a stale health report is worse than none); it is refused
 //      to branch-scoped accounts, because it reports script properties by
 //      name, trigger names and source workbook ids, which is operator
