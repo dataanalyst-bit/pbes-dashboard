@@ -2499,6 +2499,18 @@ html[data-theme="dark"] #pane-ptm4 tr.p4-d3 td { background: rgba(255,255,255,.0
 #pane-ptm4 tr.p4-sub td.t4 { background: rgba(216,150,40,.08) }
 #pane-ptm4 tr.p4-sub td.t5 { background: rgba(195,60,60,.07) } #pane-ptm4 .p4-bt th.c4 { background: #4a3f8c }
 #pane-ptm4 .p4-bt th.c5 { background: #8a5a1e } #pane-ptm4 .p4-bt th.c6 { background: #7d2340 }
+/* Reached — the follow-up column, kept visually apart from the seven
+   measurement columns because it reports what the branch DID, not what the
+   parents said. */
+#pane-ptm4 .p4-bt th.c7 { background: #0f5c66 }
+#pane-ptm4 tr.p4-sub td.t6 { background: rgba(15,92,102,.07) }
+#pane-ptm4 .p4-rch { display: inline-flex; flex-direction: column; align-items: flex-end;
+  gap: 2px; line-height: 1.2; min-width: 84px }
+#pane-ptm4 .p4-rch b { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums }
+#pane-ptm4 .p4-rch small { font-size: 10px; color: var(--txl); white-space: nowrap }
+#pane-ptm4 .p4-rch i { display: block; width: 100%; height: 4px; border-radius: 3px;
+  background: rgba(15,92,102,.14); overflow: hidden; margin-top: 1px }
+#pane-ptm4 .p4-rch u { display: block; height: 100%; border-radius: 3px; text-decoration: none }
 #pane-ptm4 .p4-t td { padding: 11px 13px; border-bottom: 1px solid var(--bor); white-space: nowrap }
 #pane-ptm4 .p4-t tbody tr:last-child td { border-bottom: none }
 #pane-ptm4 .p4-t td.nm { font-weight: 800; color: var(--tx) }
@@ -55858,7 +55870,12 @@ function _dgSettings(D) {
         student: get(r, 'Student Name'), curr: get(r, 'Curriculum'),
         cls: String(get(r, 'Class') || '').trim(), sec: get(r, 'Section'),
         nps: num(get(r, 'Net Promoter Score (NPS)')),
-        txt: String(get(r, 'Your Feedback') || '').trim(), q: {}
+        txt: String(get(r, 'Your Feedback') || '').trim(),
+        /* Branch Remarks (30 December 2026) — what the branch wrote after
+           reaching the parent. Free text, so the only reliable reading is
+           "written" or "not written": anything in it means the branch went
+           back to that parent and recorded the outcome. */
+        rem: String(get(r, 'Branch Remarks') || '').trim(), q: {}
       };
       o.grp = clsGroup(o.cls);
       P4Q.forEach(function (q) { o.q[q] = num(get(r, q)); });
@@ -55935,7 +55952,8 @@ function _dgSettings(D) {
   function p4Rec(r) {
     var o = { Branch: r.br, Parent: r.parent, Student: r.student, Curriculum: r.curr,
               Class: r.cls, Section: r.sec, NPS: r.nps == null ? '' : r.nps,
-              Average: r.avg == null ? '' : f1(r.avg), Feedback: r.txt };
+              Average: r.avg == null ? '' : f1(r.avg), Feedback: r.txt,
+              'Branch Remark': r.rem };
     P4Q.forEach(function (q) { o[P4SHORT[q]] = r.q[q] == null ? '' : r.q[q]; });
     return o;
   }
@@ -55952,7 +55970,7 @@ function _dgSettings(D) {
     /* One opener for every depth of the branch tree. `a` is an index into
        _p4Path, never the path itself, so no branch or section name has to
        survive a trip through an HTML attribute. */
-    else if (what === 'node' || what === 'nodenps') {
+    else if (what === 'node' || what === 'nodenps' || what === 'nodereach') {
       var seg = String(_p4Path[a] == null ? '' : _p4Path[a]).split('\u0001');
       L = R.filter(function (r) {
         return (seg[0] == null || r.br === seg[0]) &&
@@ -55963,6 +55981,11 @@ function _dgSettings(D) {
       var what2 = ['branch', 'class group', 'grade', 'section'][seg.length - 1] || 'selection';
       title = seg.join(' · ');
       sub = 'every response from this ' + what2;
+      if (what === 'nodereach') {
+        L = L.filter(function (r) { return r.rem; });
+        title += ' \u00b7 Reached';
+        sub = 'the branch went back to these parents and wrote what it did';
+      }
       if (what === 'nodenps') {
         L = L.filter(function (r) { return r.nps != null &&
           (b === 'p' ? r.nps >= 9 : b === 'd' ? r.nps <= 6 : r.nps >= 7 && r.nps <= 8); });
@@ -56167,7 +56190,24 @@ function _dgSettings(D) {
         '<td' + clkc('t2', 'node', pid) + '>' + (nn ? (nn.s > 0 ? '+' + nn.s : nn.s) : '—') + '</td>' +
         '<td' + nps('t3', 'p') + '>' + (nn ? '<b>' + nn.p + '</b> (' + pc(nn.p, nn.n) + ')' : '—') + '</td>' +
         '<td' + nps('t4', 'a') + '>' + (nn ? '<b>' + nn.pa + '</b> (' + pc(nn.pa, nn.n) + ')' : '—') + '</td>' +
-        '<td' + nps('t5', 'd') + '>' + (nn ? '<b>' + nn.d + '</b> (' + pc(nn.d, nn.n) + ')' : '—') + '</td>';
+        '<td' + nps('t5', 'd') + '>' + (nn ? '<b>' + nn.d + '</b> (' + pc(nn.d, nn.n) + ')' : '—') + '</td>' +
+        '<td' + clkc('t6', 'nodereach', pid) + '>' + reachCell(L) + '</td>';
+    }
+    /* ── REACHED (30 December 2026) ──
+       How many parents the branch went back to, counted out of the parents
+       who WROTE something — not out of every response. A branch answers the
+       comments; the silent replies leave it nothing to answer, and measuring
+       against all 1,847 would read as 1% however diligent the branch had
+       been. The colour is the share of comments answered. */
+    function reachCell(L) {
+      var wrote = L.filter(function (r) { return r.txt; }).length;
+      var done  = L.filter(function (r) { return r.rem; }).length;
+      if (!wrote) return '<span class="p4-dash">—</span>';
+      var p = 100 * done / wrote;
+      var col = !done ? '#94a3b8' : p >= 75 ? '#16a06a' : p >= 40 ? '#d97706' : '#dc2626';
+      return '<span class="p4-rch"><b style="color:' + col + '">' + done + '</b>' +
+        '<small>of ' + wrote + ' who wrote</small>' +
+        '<i><u style="width:' + p.toFixed(1) + '%;background:' + col + '"></u></i></span>';
     }
     /* THE FOUR LEVELS: branch → class group → grade → section. Each row is
        keyed by its own path, so opening Keesara · 3 to 5 leaves every other
@@ -56220,7 +56260,9 @@ function _dgSettings(D) {
       '<th class="c0">📍 Branch</th><th class="c1">👥 Responses</th><th class="c1b">📬 Reply rate</th>' +
       '<th class="c2">⭐ Average</th>' +
       '<th class="c3">📊 NPS</th><th class="c4">👍 Promoters</th><th class="c5">😐 Passives</th>' +
-      '<th class="c6">👎 Detractors</th></tr></thead><tbody>' +
+      '<th class="c6">👎 Detractors</th>' +
+      '<th class="c7" title="Parents the branch went back to, out of those who wrote a comment">' +
+      '📞 Reached</th></tr></thead><tbody>' +
       bk.map(function (b) { return branchRows(b, brs[b]); }).join('') + '</tbody></table></div>';
 
     /* ── the eight questions ── */
