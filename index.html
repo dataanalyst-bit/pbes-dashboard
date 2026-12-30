@@ -3392,7 +3392,6 @@ function applyLiveData(data){
     if (data.DM_GOOGLE)        window._DM_GOOGLE  = data.DM_GOOGLE;
     if (data.DM_DIAG)          window._DM_DIAG    = data.DM_DIAG;
     if (data.DM_ROLL)          window._DM_ROLL    = data.DM_ROLL;
-    if (data.IT_DATA_ALL)      window._IT = data.IT_DATA_ALL;
     /* On hold is taken out here, once, for every department (see _dropHold).
        Only arrays this payload actually carried are touched, so a partial
        payload cannot wipe the record of what is on hold. */
@@ -6813,6 +6812,83 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-cont .cs-effn{margin:0 0 2px;padding:7px 13px;background:#eff6ff;border-top:1px solid #dbeafe;
   font-size:12px;color:#1e40af;line-height:1.4}
 .cs-effn b{font-weight:700}
+/* ── IT inspection & assets (30 December 2026) ───────────────────────────── */
+#pane-it .it-bsw{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+#pane-it .it-bsw span{font-size:10.5px;letter-spacing:.09em;color:#8A94A8;font-weight:700;margin-right:3px}
+#pane-it .it-bsw button{font:inherit;font-size:12.5px;font-weight:600;padding:6px 13px;border-radius:999px;
+  border:1px solid #E0E8FF;background:#fff;color:#52607A;cursor:pointer}
+#pane-it .it-bsw button:hover{border-color:#94a3b8}
+#pane-it .it-bsw button.on{background:#0F3D2E;border-color:#0F3D2E;color:#fff}
+#pane-it .it-none{padding:26px 18px;text-align:center;color:#64748b;font-size:13.5px;line-height:1.6}
+#pane-it .it-scroll{overflow-x:auto}
+#pane-it table.it-t{width:100%;border-collapse:collapse;font-size:13px}
+#pane-it table.it-t thead th{background:#F4F7FF;color:#52607A;font-size:10.5px;letter-spacing:.05em;
+  text-transform:uppercase;font-weight:700;text-align:right;padding:9px 11px;border-bottom:1px solid #E0E8FF;white-space:nowrap}
+#pane-it table.it-t thead th:first-child{text-align:left}
+#pane-it table.it-t td{padding:8px 11px;text-align:right;border-bottom:1px solid #EEF2FA;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+#pane-it table.it-t td.nm{text-align:left;font-weight:600;color:#101828}
+#pane-it table.it-t td.sub{text-align:left;color:#8A94A8;font-size:12px}
+#pane-it table.it-t td.it-na{color:#CBD5E1}
+#pane-it table.it-t td.it-c{cursor:pointer}
+#pane-it table.it-t td.it-c:hover{background:#EFF6FF;box-shadow:inset 0 0 0 1.5px #2563eb}
+#pane-it table.it-t td.it-c b{font-weight:800}
+#pane-it table.it-t td.it-c em{font-style:normal;color:#8A94A8;font-size:11px}
+#pane-it table.it-t td.it-c u{display:inline-block;margin-left:6px;text-decoration:none;font-size:10.5px;
+  font-weight:700;color:#b45309;background:#FEF3C7;border-radius:4px;padding:0 5px}
+#pane-it .it-bar{display:inline-flex;width:110px;height:8px;border-radius:4px;overflow:hidden;background:#EEF2FA;vertical-align:middle}
+#pane-it .it-bar i{display:block;height:100%}
+#pane-it .it-pill{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+#pane-it .it-pill.g{background:#DCFCE7;color:#166534}
+#pane-it .it-pill.a{background:#FEF3C7;color:#92400E}
+#pane-it .it-pill.r{background:#FEE2E2;color:#991B1B}
+#pane-it .it-legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:10px 4px 2px;
+  font-size:11.5px;color:#52607A}
+#pane-it .it-legend span{display:inline-flex;align-items:center;gap:6px}
+#pane-it .it-legend span.r{margin-left:auto;color:#8A94A8}
+#pane-it .it-legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+#pane-it .it-legend i.ok{background:#16a34a}
+#pane-it .it-legend i.late{background:#f59e0b}
+#pane-it .it-legend i.no{background:#E6EAF2;box-shadow:inset 0 0 0 1px #D3DAE8}
+/* the coverage grid: one column a day, two marks a cell */
+#pane-it .it-covwrap{overflow-x:auto;padding-bottom:4px}
+#pane-it .it-covhd,#pane-it .it-covrow{display:grid;grid-template-columns:132px repeat(var(--itd,16),minmax(22px,1fr)) 96px;
+  gap:3px;align-items:center;min-width:760px}
+#pane-it .it-covhd{font-size:10px;color:#8A94A8;font-weight:700;padding-bottom:4px}
+#pane-it .it-covhd span{text-align:center}
+#pane-it .it-covhd span.tot{text-align:right;letter-spacing:.06em}
+#pane-it .it-covrow{padding:3px 0}
+#pane-it .it-covrow .nm{text-align:left;font-size:12.5px;font-weight:600;overflow:hidden}
+#pane-it .it-covrow .nm button{font:inherit;font-weight:600;background:none;border:0;padding:0;
+  color:#101828;cursor:pointer;text-align:left}
+#pane-it .it-covrow .nm button:hover{color:#2563eb;text-decoration:underline;text-underline-offset:3px}
+#pane-it .it-covrow .cell{display:flex;gap:2px;justify-content:center}
+#pane-it .it-covrow .cell i{display:block;width:7px;height:15px;border-radius:2px;cursor:pointer}
+#pane-it .it-covrow .cell i.ok{background:#16a34a}
+#pane-it .it-covrow .cell i.late{background:#f59e0b}
+#pane-it .it-covrow .cell i.no{background:#E6EAF2;box-shadow:inset 0 0 0 1px #D3DAE8}
+#pane-it .it-covrow .cell i:hover{outline:2px solid #101828;outline-offset:1px}
+#pane-it .it-covrow .tot{position:relative;text-align:right;font-size:12px;padding-bottom:5px}
+#pane-it .it-covrow .tot b{font-weight:800;font-variant-numeric:tabular-nums}
+#pane-it .it-covrow .tot em{font-style:normal;color:#8A94A8;font-size:10.5px;margin-left:3px}
+#pane-it .it-covrow .tot u{position:absolute;left:0;right:auto;bottom:0;height:3px;border-radius:2px;text-decoration:none}
+/* the little figure buttons used by issues, tickets and the ledger */
+#pane-it .it-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+#pane-it .it-m{background:#fff;border:1px solid #E0E8FF;border-radius:10px;padding:11px 13px;cursor:pointer;
+  text-align:left;font:inherit}
+#pane-it .it-m:hover{border-color:#94a3b8}
+#pane-it .it-m b{display:block;font-size:21px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+#pane-it .it-m span{display:block;font-size:11.5px;color:#64748b;margin-top:3px;line-height:1.35}
+#pane-it .it-bars{display:grid;gap:6px}
+#pane-it .it-cb{display:grid;grid-template-columns:minmax(120px,1fr) 1fr 34px;gap:10px;align-items:center;
+  background:none;border:0;padding:4px 2px;cursor:pointer;font:inherit;border-radius:6px}
+#pane-it .it-cb:hover{background:#F4F7FF}
+#pane-it .it-cb .l{text-align:left;font-size:12.5px;color:#334155;font-weight:600;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+#pane-it .it-cb .t{height:9px;border-radius:5px;background:#EEF2FA;overflow:hidden}
+#pane-it .it-cb .t i{display:block;height:100%;border-radius:5px;background:#2563eb}
+#pane-it .it-cb .v{text-align:right;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
+#pane-it .it-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
 .cs-hrcov{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin:2px 0 10px}
 .cs-hrcov>div{position:relative;background:#fff;border:1px solid #e2e8f0;border-radius:10px;
   padding:11px 13px 14px;overflow:hidden}
@@ -8042,64 +8118,41 @@ table.cs-obt td.rm{white-space:normal;overflow-wrap:anywhere;min-width:280px;max
 </div>
 
 <div id="pane-it" class="pane">
-  <div class="sh"><div class="sh-l"><span class="sh-ico">💻</span><div><h2>IT Infrastructure Report</h2><p id="it-tag" class="sh-sub">Assets · Health · Uptime</p></div></div>
+  <div class="sh"><div class="sh-l"><span class="sh-ico">💻</span><div><h2>IT Inspection &amp; Assets</h2><p id="it-tag" class="sh-sub">Twice-daily checks · asset register · issues · tickets</p></div></div>
     <span class="fnote" id="it-fn">All Branches</span>
   </div>
-  <div class="krow k4">
-    <div class="kc blue clickable" onclick="viewIT('all')" title="Click to view all assets"><div class="kc-ico">🖥️</div><div class="kc-lbl">Total Assets</div><div class="kc-val" id="it-total">–</div><div class="kc-sub" id="it-total-s">Across all systems · click to view</div></div>
-    <div class="kc green"><div class="kc-ico">✅</div><div class="kc-lbl">Avg Health</div><div class="kc-val" id="it-health">–</div><div class="kc-sub" id="it-health-s">Working ÷ total</div></div>
-    <div class="kc red clickable" onclick="viewIT('down')" title="Click to view not-working assets"><div class="kc-ico">🔴</div><div class="kc-lbl">Not Working</div><div class="kc-val" id="it-down">–</div><div class="kc-sub">Needs repair · click to view</div></div>
-    <div class="kc amber clickable" onclick="viewIT('pending')" title="Click to view pending assets"><div class="kc-ico">⏳</div><div class="kc-lbl">Pending</div><div class="kc-val" id="it-pend">–</div><div class="kc-sub">Awaiting action · click to view</div></div>
-    <div class="kc green clickable" onclick="viewITMoved('added')" title="Click to view what was added"><div class="kc-ico">➕</div><div class="kc-lbl">Added</div><div class="kc-val" id="it-added">–</div><div class="kc-sub" id="it-added-s">Against last check</div></div>
-    <div class="kc red clickable" onclick="viewITMoved('removed')" title="Click to view what was retired"><div class="kc-ico">➖</div><div class="kc-lbl">Retired</div><div class="kc-val" id="it-removed">–</div><div class="kc-sub" id="it-removed-s">Against last check</div></div>
-  </div>
-
-<div class="card" style="margin-bottom:16px;">
-    <div class="ch"><h3>&#128197; Monthly asset check &mdash; branch &times; system &middot; <span id="it-monthly-cur-lbl">latest month</span></h3>
-      <span class="fnote">The latest month first; what changed since the previous check follows directly below it, then the earlier months. Rows are branches, columns are systems, and each cell
-        reads <b>working / total</b>. The total comes from the IT Assets master, so it stays the same from month to
-        month &mdash; only the working figure moves. Click any cell for that month's records.</span></div>
-    <div class="cb-0" id="it-monthly"></div>
-  </div>
-
-
-  <div class="card" style="margin-bottom:16px;">
-    <div class="ch"><h3>&#128260; What changed since the previous check</h3>
-      <span class="fnote">Each branch and system compared against its own previous month. A rise means equipment
-        was added, a fall means it was retired. Systems whose count did not move are not listed.</span></div>
-    <div class="cb-0" style="overflow-x:auto"><table class="dt" id="it-moved"></table></div>
-  </div>
-
-  <div class="card" style="margin-bottom:16px;" id="it-monthly-rest-card">
-    <div class="ch"><h3>&#128197; Monthly asset check &mdash; earlier months</h3>
-      <span class="fnote">The same table for every earlier month, newest first. Click any cell for that month's records.</span></div>
-    <div class="cb-0" id="it-monthly-rest"></div>
-  </div>
-
-  <div class="card" style="margin-bottom:16px;">
-    <div class="cb" style="padding:12px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-      <div id="it-logo" style="width:64px;height:64px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;"></div>
-      <div style="flex:1;min-width:220px;">
-        <div style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">System Category</div>
-        <select id="it-sys-sel" onchange="renderIT()" style="padding:9px 14px;border:1.5px solid #E0E8FF;border-radius:9px;font-size:13px;font-weight:600;font-family:Inter,sans-serif;min-width:260px;background:#fff;cursor:pointer;">
-          <option value="ALL">All Systems</option>
-        </select>
-      </div>
-      <div id="it-sys-summary" style="font-size:12px;color:#334155;text-align:right;min-width:200px;"></div>
+  <div id="it-loader" class="exm-loader"><div class="sp"></div>
+    <div>Reading the IT inspection system&hellip;<br><span>Checks, assets, issues and tickets · every branch</span></div></div>
+  <div id="it-body" style="display:none">
+    <div id="it-sw"></div>
+    <div class="krow k4" id="it-kpis"></div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="ch"><h3>&#128197; Did the branch inspect? &mdash; every session, day by day</h3></div>
+      <div class="cb-0" id="it-cov"></div>
     </div>
-  </div>
-  <style>
-    /* Pinned first column for the monthly matrix. */
-    table.itfreeze th:first-child, table.itfreeze td:first-child{
-      position:sticky; left:0; z-index:2; background:#fff;
-      box-shadow:1px 0 0 #E0E8FF;
-    }
-    table.itfreeze thead th:first-child{ z-index:3; background:#F8FAFF; }
-    table.itfreeze tr[style*="F8FAFF"] td:first-child{ background:#F8FAFF; }
-  </style>
-  <div class="row r2">
-    <div class="card"><div class="ch"><h3>🏫 Assets by Branch</h3><span class="fnote">Click a bar to view that branch's assets</span></div><div class="cb"><div class="cw tall"><canvas id="it-branch"></canvas></div></div></div>
-    <div class="card"><div class="ch"><h3>🩺 System Health — Working vs Down vs Pending</h3><span class="fnote">Top systems by asset count</span></div><div class="cb"><div class="cw tall"><canvas id="it-system"></canvas></div></div></div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="ch"><h3>&#128230; Asset position &mdash; branch &times; category</h3></div>
+      <div class="cb-0" id="it-stock"></div>
+    </div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="ch"><h3>&#128269; What the checks found</h3></div>
+      <div class="cb-0" id="it-checks"></div>
+    </div>
+    <div class="it-duo">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="ch"><h3>&#9888;&#65039; Issues raised</h3></div>
+        <div class="cb-0" id="it-issues"></div>
+      </div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="ch"><h3>&#127915; Ticket desk</h3></div>
+        <div class="cb-0" id="it-tickets"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:16px;">
+      <div class="ch"><h3>&#128260; Asset movement</h3></div>
+      <div class="cb-0" id="it-ledger"></div>
+    </div>
+    <p class="fnote" id="it-foot" style="margin:4px 2px 20px"></p>
   </div>
 </div>
 
@@ -10493,17 +10546,29 @@ function renderOvDept(){
   }
 
   /* \u2500\u2500 IT assets: this month's check \u2500\u2500 */
-  var IT=window._IT||null;                // likewise — not IT_DATA_ALL
-  if(IT && IT.health && IT.health.length){
-    var hs=IT.health.filter(function(r){ return scope.indexOf(r.Branch)>=0; });
-    var mx=''; hs.forEach(function(r){ var d=String(r.Date||'').slice(0,7); if(d>mx) mx=d; });
-    var cur=hs.filter(function(r){ return String(r.Date||'').slice(0,7)===mx; });
-    var tot=0,wk=0,dn=0,pd=0;
-    cur.forEach(function(r){ tot+=(+r.Total||0); wk+=(+r.Working||0); dn+=(+r.NotWorking||0); pd+=(+r.Pending||0); });
+  /* The IT register now arrives with its own tab, so this tile appears once
+     that tab has been opened and is simply absent before — an estate reported
+     as 0% working would be read as a crisis rather than as data not yet in. */
+  var IT=window._IT||null;
+  if(IT && IT.tabs && IT.tabs.Asset_Stock && IT.tabs.Asset_Stock.rows &&
+     IT.tabs.Asset_Stock.rows.length){
+    var _t=IT.tabs.Asset_Stock, _ix={};
+    _t.hdr.forEach(function(h,i){ _ix[String(h).trim()]=i; });
+    var _bn={};
+    if(IT.tabs.Cfg_Branches){ var _bx={};
+      IT.tabs.Cfg_Branches.hdr.forEach(function(h,i){ _bx[String(h).trim()]=i; });
+      (IT.tabs.Cfg_Branches.rows||[]).forEach(function(r){ _bn[r[_bx.Branch_ID]]=r[_bx.Branch_Name]; }); }
+    var _n=function(v){ var x=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,'')); return isFinite(x)?x:0; };
+    var tot=0,wk=0,dn=0;
+    _t.rows.forEach(function(r){
+      var bn=_bn[r[_ix.Branch_ID]]||r[_ix.Branch_ID];
+      if(scope.indexOf(bn)<0) return;
+      tot+=_n(r[_ix.Total]); wk+=_n(r[_ix.Working]); dn+=_n(r[_ix.Under_Repair]);
+    });
     var p=tot?Math.round(wk/tot*100):null;
-    tile({icon:'mon',label:'IT assets working',val:p==null?'\u2014':p+'%',col:col(p,95,85),tab:'it',pct:p,
-      sub:tot?fi(wk)+' of '+fi(tot)+' checked'+(dn?' \u00b7 '+dn+' down':'')+(pd?' \u00b7 '+pd+' pending':''):'nothing checked yet'});
-  }
+    if(tot) tile({icon:'mon',label:'IT assets working',val:p==null?'\u2014':p+'%',col:col(p,95,85),tab:'it',pct:p,
+      sub:fi(wk)+' of '+fi(tot)+' held'+(dn?' \u00b7 '+dn+' under repair':'')});
+    }
 
   /* \u2500\u2500 Care-call concerns still open \u2500\u2500
      The KPI row counts calls made and satisfaction; neither says how many
@@ -18358,527 +18423,571 @@ function _vehicleDetailHTML(v){
 function _TR_VCOLS(){ return [{key:'Branch',label:'Branch'},{key:'VehicleNo',label:'Vehicle No'},{key:'Category',label:'Type'},{key:'Seats',label:'Seats'},{key:'Fuel',label:'Fuel'},{key:'Driver',label:'Driver',maxW:'150px'},{key:'GPS',label:'GPS'},{key:'Compliance',label:'Compliance',pill:true},{key:'DaysToExpiry',label:'Days To Expiry'},{key:'EarliestDocExp',label:'Earliest Doc Exp',date:true}]; }
 
 // ══════════════════ IT REPORT ══════════════════
-function _itData(){ return (window._IT&&typeof window._IT==='object')?window._IT:{assets:[],health:[]}; }
-// Animated SVG logo per system category (CSS keyframes injected once).
-function _itAnimStyle(){
-  if(document.getElementById('it-anim-style'))return;
-  const s=document.createElement('style'); s.id='it-anim-style';
-  s.textContent='@keyframes itpulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}'
-    +'@keyframes itspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}'
-    +'@keyframes itblink{0%,100%{opacity:1}50%{opacity:.25}}'
-    +'.it-ic{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:30px;box-shadow:0 6px 16px rgba(30,79,216,.18);}'
-    +'.it-ic.a1{animation:itpulse 1.8s ease-in-out infinite}.it-ic.a2{animation:itblink 1.6s ease-in-out infinite}.it-ic.a3{animation:itspin 6s linear infinite}';
-  document.head.appendChild(s);
-}
-function _itLogo(system){
-  const s=String(system||'').toLowerCase();
-  let emoji='🖥️',bg='linear-gradient(135deg,#EEF2FF,#DBEAFE)',anim='a1';
-  if(/cctv|camera/.test(s)){emoji='📹';bg='linear-gradient(135deg,#FEE2E2,#FECACA)';anim='a2';}
-  else if(/nvr|dvr/.test(s)){emoji='🎛️';bg='linear-gradient(135deg,#E0E7FF,#C7D2FE)';anim='a1';}
-  else if(/pa system|speaker|announce/.test(s)){emoji='📢';bg='linear-gradient(135deg,#FEF3C7,#FDE68A)';anim='a2';}
-  else if(/intercom|phone/.test(s)){emoji='☎️';bg='linear-gradient(135deg,#DCFCE7,#BBF7D0)';anim='a1';}
-  else if(/wifi|internet|network|switch|router/.test(s)){emoji='📶';bg='linear-gradient(135deg,#DBEAFE,#BFDBFE)';anim='a2';}
-  else if(/firewall|security/.test(s)){emoji='🛡️';bg='linear-gradient(135deg,#FEE2E2,#FCA5A5)';anim='a1';}
-  else if(/gps/.test(s)){emoji='🛰️';bg='linear-gradient(135deg,#E0E7FF,#A5B4FC)';anim='a3';}
-  else if(/smart board|ifp|projector/.test(s)){emoji='📽️';bg='linear-gradient(135deg,#F3E8FF,#E9D5FF)';anim='a1';}
-  else if(/computer|desktop|pc/.test(s)){emoji='🖥️';bg='linear-gradient(135deg,#EEF2FF,#DBEAFE)';anim='a1';}
-  else if(/laptop/.test(s)){emoji='💻';bg='linear-gradient(135deg,#EEF2FF,#DBEAFE)';anim='a1';}
-  else if(/printer/.test(s)){emoji='🖨️';bg='linear-gradient(135deg,#F1F5F9,#E2E8F0)';anim='a2';}
-  else if(/biometric|attendance/.test(s)){emoji='🫆';bg='linear-gradient(135deg,#DCFCE7,#A7F3D0)';anim='a1';}
-  else if(/email|erp|account|user/.test(s)){emoji='📧';bg='linear-gradient(135deg,#DBEAFE,#BFDBFE)';anim='a2';}
-  else if(/server/.test(s)){emoji='🗄️';bg='linear-gradient(135deg,#E2E8F0,#CBD5E1)';anim='a3';}
-  else if(/ups|power|battery/.test(s)){emoji='🔋';bg='linear-gradient(135deg,#DCFCE7,#BBF7D0)';anim='a2';}
-  else if(/all systems/.test(s)){emoji='🧩';bg='linear-gradient(135deg,#EEF2FF,#F0FDFA)';anim='a3';}
-  return `<div class="it-ic ${anim}" style="background:${bg}">${emoji}</div>`;
-}
-/* ══════════════════ IT — monthly asset check ══════════════════
-   Rows are branches, columns are systems, one table per month.
+/* ══ IT INSPECTION & ASSET SYSTEM ═════════════════════════════════════════
+   (30 December 2026)
 
-   The denominator is deliberately NOT taken from the monthly check. It comes
-   from the IT Assets master, which is the standing count of what the branch
-   owns. A month where somebody only checked half the computers would otherwise
-   show a smaller total and read as though assets had disappeared — the total
-   should only change when the school actually buys or retires equipment.
-   Where the master has no entry for a branch and system, the month's own total
-   is used and the cell says so. */
+   The old IT tab read two hand-kept tabs — a static asset count and an
+   occasional health snapshot. Both are gone. The work now runs in its own
+   app, which records a morning and an evening inspection per branch, keeps a
+   live asset register, raises issues off failed checks and runs a ticket
+   desk. This tab reads that app.
 
-const IT_MONTHS = ['January','February','March','April','May','June',
-                   'July','August','September','October','November','December'];
+   The thing worth seeing first is NOT the health score. A branch that submits
+   two sessions a fortnight can score 100% on both, and the register will
+   agree with it. So the first panel is simply whether the branch inspected at
+   all, and every figure below it says how much of the period it rests on. */
+var _IT = null, _itLoading = false, _itLoaded = false, _IT_BR = '';
 
-function itMonthKey(v){
-  const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (m) return m[1] + '-' + m[2];
-  const t = Date.parse(String(v || ''));
-  if (isNaN(t)) return '';
-  const d = new Date(t);
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+function _itTab(name){
+  var t = _IT && _IT.tabs ? _IT.tabs[name] : null;
+  if (!t || !t.hdr) return { hdr: [], rows: [], objs: [] };
+  if (!t.objs) {
+    var ix = {};
+    t.hdr.forEach(function (h, i) { ix[String(h).trim()] = i; });
+    t.objs = (t.rows || []).map(function (r) {
+      var o = {};
+      t.hdr.forEach(function (h, i) { o[String(h).trim()] = r[i] == null ? '' : r[i]; });
+      return o;
+    });
+  }
+  return t;
 }
-function itMonthLabel(k){
-  const p = k.split('-');
-  return (IT_MONTHS[+p[1] - 1] || k) + ' ' + p[0];
-}
+function _itRows(name){ return _itTab(name).objs || []; }
+function _itNum(v){ var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; }
+function _itEsc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+  return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
 
-/* An icon per system, so a column can be found at a glance instead of read.
-   Matched on keywords rather than exact names, because the sheet spells them
-   differently from one branch to the next ("CCTV", "CCTV Cameras", "cctv"). */
-const IT_SYS_ICONS = [
-  [/cctv|camera|surveill/i, '📹'], [/desktop|laptop|computer|\bpc\b/i, '💻'],
-  [/smart ?board|projector|display|tv\b/i, '📽️'], [/printer|scanner|xerox|copier/i, '🖨️'],
-  [/network|wi-?fi|internet|router|switch|lan/i, '📶'], [/server|backup|storage|nas/i, '🗄️'],
-  [/biometric|access control|attendance/i, '🔐'], [/\bpa\b|intercom|announce|speaker|audio/i, '🔊'],
-  [/erp|digital ?campus/i, '🏫'], [/crm|extraaedge|lead/i, '📈'],
-  [/website|email|domain|digital asset/i, '🌐'], [/ups|inverter|power|battery/i, '🔋'],
-  [/tab|ipad/i, '📱'], [/software|licen[cs]e|antivirus/i, '🧩'], [/phone|mobile|telephone/i, '☎️']
+/* ── names, not ids: every panel shows Pocharam, never BR-PCH ── */
+var _IT_BRNAME = null, _IT_ASSET = null, _IT_CHECK = null;
+function itBrName(id){
+  if (!_IT_BRNAME) {
+    _IT_BRNAME = {};
+    _itRows('Cfg_Branches').forEach(function (r) {
+      _IT_BRNAME[r.Branch_ID] = r.Branch_Name || r.Branch_ID; });
+  }
+  return _IT_BRNAME[id] || id || '\u2013';
+}
+function itAsset(id){
+  if (!_IT_ASSET) {
+    _IT_ASSET = {};
+    _itRows('Cfg_Assets').forEach(function (r) { _IT_ASSET[r.Asset_ID] = r; });
+  }
+  return _IT_ASSET[id] || { Asset_Name: id || '\u2013', Category: '\u2013' };
+}
+function itCheck(id){
+  if (!_IT_CHECK) {
+    _IT_CHECK = {};
+    _itRows('Cfg_Checklist').forEach(function (r) { _IT_CHECK[r.Check_ID] = r; });
+  }
+  return _IT_CHECK[id] || {};
+}
+function itBranches(){
+  var order = ['Pocharam','Bachupally','Boduppal','Keesara','Gowdavalli'];
+  var seen = {}, out = [];
+  _itRows('Cfg_Branches').forEach(function (r) {
+    if (String(r.Active || 'Yes').toLowerCase() === 'no') return;
+    var n = r.Branch_Name || r.Branch_ID; if (!seen[n]) { seen[n] = 1; out.push(n); } });
+  return order.filter(function (b) { return seen[b]; })
+    .concat(out.filter(function (b) { return order.indexOf(b) < 0; }));
+}
+/* every panel filters through this one test, so the switch cannot reach some
+   visuals and miss others */
+function _itMine(r){ return !_IT_BR || itBrName(r.Branch_ID) === _IT_BR; }
+window.itSetBranch = function (b) { _IT_BR = b; _itRender(); };
+
+/* ── the period the data covers, read off the data itself ── */
+function itPeriod(){
+  var ds = [];
+  _itRows('Inspection_Log').forEach(function (r) { if (r.Date) ds.push(r.Date); });
+  _itRows('Session_Status').forEach(function (r) { if (r.Date) ds.push(r.Date); });
+  if (!ds.length) return null;
+  ds.sort();
+  var from = ds[0], to = ds[ds.length - 1];
+  var days = [], d = from;
+  var add = function (iso, n) {
+    var t = Date.UTC(+iso.slice(0,4), +iso.slice(5,7) - 1, +iso.slice(8,10)) + n * 864e5;
+    return new Date(t).toISOString().slice(0, 10); };
+  var guard = 0;
+  while (d <= to && guard++ < 400) { days.push(d); d = add(d, 1); }
+  return { from: from, to: to, days: days };
+}
+function _itShort(iso){
+  if (!iso) return '\u2013';
+  var M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return (+iso.slice(8,10)) + ' ' + M[(+iso.slice(5,7)) - 1];
+}
+var IT_SESSIONS = ['MORNING','EVENING'];
+
+/* ══ click-to-view ══ every count on this tab opens its own records ══ */
+function itOpen(title, sub, rows, cols){
+  if (typeof openModal !== 'function') return;
+  openModal(title, sub, rows || [], cols);
+}
+var IT_INSP_COLS = [
+  { key:'Branch', label:'Branch' }, { key:'Date', label:'Date' },
+  { key:'Session', label:'Session' }, { key:'Asset', label:'Asset' },
+  { key:'Category', label:'Category' }, { key:'Check', label:'Check' },
+  { key:'Status', label:'Status', pill:true }, { key:'Qty', label:'Qty affected' },
+  { key:'Note', label:'Note', maxW:'320px' }, { key:'By', label:'Recorded by' }
 ];
-function itSysIcon(name){
-  const t = String(name || '');
-  for (const [re, ic] of IT_SYS_ICONS) if (re.test(t)) return '<span style="font-size:17px">' + ic + '</span>';
-  return '<span style="font-size:17px">🖥️</span>';          // anything unrecognised
+function itInspRec(r){
+  var a = itAsset(r.Asset_ID), c = itCheck(r.Check_ID);
+  return { Branch: itBrName(r.Branch_ID), Date: r.Date, Session: r.Session,
+           Asset: a.Asset_Name, Category: a.Category || '\u2013',
+           Check: c.System || c.Morning_Focus || r.Check_ID,
+           Status: r.Status, Qty: r.Qty_Affected || '', Note: r.Note || '',
+           By: r.By_Email || '' };
 }
 
-/* The month-on-month movement table, and its drill-through. */
-function renderITMoved(){
-  const el = document.getElementById('it-moved');
-  if (!el) return;
-  const rows = window._IT_MOVED || [];
-  if (!rows.length){
-    el.innerHTML = '<tbody><tr><td class="no-data">No change against the previous check. ' +
-      'Either nothing was added or retired, or only one month has been recorded so far.</td></tr></tbody>';
-    return;
-  }
-  el.innerHTML = '<thead><tr><th style="text-align:left">Branch</th><th style="text-align:left">System</th>' +
-    '<th>Previous</th><th>Now</th><th>Change</th><th style="text-align:left">Between</th></tr></thead><tbody>' +
-    rows.map(r => {
-      const up = String(r.Change).startsWith('+');
-      return '<tr><td style="text-align:left"><span class="bd b' + r.Branch + '"></span> ' + r.Branch + '</td>' +
-        '<td style="text-align:left">' + itSysIcon(r.System) + ' ' + r.System + '</td>' +
-        '<td>' + r.Previous + '</td><td style="font-weight:700">' + r.Current + '</td>' +
-        '<td style="font-weight:800;color:' + (up ? '#059669' : '#DC2626') + '">' + r.Change + '</td>' +
-        '<td style="text-align:left;color:#64748B;font-size:11.5px">' +
-        itMonthLabel(r.From) + ' → ' + itMonthLabel(r.To) + '</td></tr>';
-    }).join('') + '</tbody>';
+/* ══ 1 · DID THE BRANCH INSPECT? ═════════════════════════════════════════
+   Sessions submitted against sessions possible — two a day, every day in the
+   period, for each branch. This is the panel the rest of the tab hangs off:
+   a branch that did not inspect has no findings, and no findings is not the
+   same as nothing wrong. */
+function itCoverage(){
+  var P = itPeriod(); if (!P) return null;
+  var brs = itBranches().filter(function (b) { return !_IT_BR || b === _IT_BR; });
+  var got = {};
+  _itRows('Session_Status').forEach(function (r) {
+    got[itBrName(r.Branch_ID) + '\u241f' + r.Date + '\u241f' + String(r.Session).toUpperCase()] = r; });
+  var per = brs.map(function (b) {
+    var done = 0, late = 0;
+    P.days.forEach(function (d) { IT_SESSIONS.forEach(function (s) {
+      var o = got[b + '\u241f' + d + '\u241f' + s];
+      if (o) { done++; if (String(o.On_Time).toLowerCase() === 'no') late++; } }); });
+    var due = P.days.length * IT_SESSIONS.length;
+    return { br: b, done: done, due: due, late: late, pct: due ? 100 * done / due : 0 };
+  }).sort(function (a, b) { return a.pct - b.pct; });
+  return { period: P, brs: brs, got: got, per: per,
+           done: per.reduce(function (s, x) { return s + x.done; }, 0),
+           due: per.reduce(function (s, x) { return s + x.due; }, 0) };
+}
+function itCovBand(p){ return p >= 90 ? '#16a34a' : p >= 60 ? '#f59e0b' : p >= 25 ? '#ea580c' : '#dc2626'; }
+window.itOpenSession = function (br, d, s){
+  var rows = _itRows('Inspection_Log').filter(function (r) {
+    return itBrName(r.Branch_ID) === br && r.Date === d &&
+           String(r.Session).toUpperCase() === s; }).map(itInspRec);
+  itOpen('IT \u00b7 ' + br + ' \u00b7 ' + _itShort(d) + ' \u00b7 ' + s.toLowerCase(),
+    rows.length ? rows.length + ' checks recorded in this session'
+                : 'no session was submitted \u2014 nothing was checked',
+    rows, IT_INSP_COLS);
+};
+window.itOpenBrSessions = function (br){
+  var rows = _itRows('Session_Status').filter(function (r) { return itBrName(r.Branch_ID) === br; })
+    .map(function (r) { return { Branch: itBrName(r.Branch_ID), Date: r.Date, Session: r.Session,
+      'Checks due': r.Checks_Due, 'Checks done': r.Checks_Done, OK: r.OK_Count,
+      Issues: r.Issue_Count, 'Health score': r.Health_Score,
+      'On time': r.On_Time, Locked: r.Locked, 'Submitted by': r.Submitted_By }; });
+  itOpen('IT \u00b7 ' + br + ' \u00b7 sessions submitted', rows.length + ' sessions', rows,
+    [{key:'Branch',label:'Branch'},{key:'Date',label:'Date'},{key:'Session',label:'Session'},
+     {key:'Checks due',label:'Checks due'},{key:'Checks done',label:'Checks done'},
+     {key:'OK',label:'OK'},{key:'Issues',label:'Issues'},
+     {key:'Health score',label:'Health score'},{key:'On time',label:'On time',pill:true},
+     {key:'Locked',label:'Locked'},{key:'Submitted by',label:'Submitted by'}]);
+};
+function itRenderCov(){
+  var host = document.getElementById('it-cov'); if (!host) return;
+  var C = itCoverage();
+  if (!C) { host.innerHTML = '<div class="it-none">No inspections have been recorded yet.</div>'; return; }
+  var P = C.period;
+  var head = '<div class="it-covhd"><span></span>' + P.days.map(function (d) {
+    return '<span title="' + _itEsc(d) + '">' + (+d.slice(8,10)) + '</span>'; }).join('') +
+    '<span class="tot">Done</span></div>';
+  var body = C.per.map(function (x) {
+    return '<div class="it-covrow"><span class="nm">' +
+      '<button onclick="itOpenBrSessions(' + JSON.stringify(x.br).replace(/"/g,'&quot;') + ')">' +
+      _itEsc(x.br) + '</button></span>' +
+      P.days.map(function (d) {
+        var cell = IT_SESSIONS.map(function (s) {
+          var o = C.got[x.br + '\u241f' + d + '\u241f' + s];
+          var cls = o ? (String(o.On_Time).toLowerCase() === 'no' ? 'late' : 'ok') : 'no';
+          return '<i class="' + cls + '" title="' + _itEsc(x.br + ' \u00b7 ' + d + ' \u00b7 ' +
+            s.toLowerCase() + (o ? (cls === 'late' ? ' \u00b7 submitted late' : ' \u00b7 submitted')
+                                 : ' \u00b7 not submitted')) + '" onclick="itOpenSession(' +
+            JSON.stringify(x.br).replace(/"/g,'&quot;') + ',' +
+            JSON.stringify(d).replace(/"/g,'&quot;') + ',' +
+            JSON.stringify(s).replace(/"/g,'&quot;') + ')"></i>'; }).join('');
+        return '<span class="cell">' + cell + '</span>'; }).join('') +
+      '<span class="tot"><b style="color:' + itCovBand(x.pct) + '">' + x.done + '</b>' +
+      '<em>of ' + x.due + '</em><u style="background:' + itCovBand(x.pct) + ';width:' +
+      x.pct.toFixed(1) + '%"></u></span></div>'; }).join('');
+  var pct = C.due ? 100 * C.done / C.due : 0;
+  host.innerHTML =
+    '<div class="it-covwrap" style="--itd:' + P.days.length + '">' + head + body + '</div>' +
+    '<div class="it-legend"><span><i class="ok"></i>submitted</span>' +
+    '<span><i class="late"></i>submitted late</span><span><i class="no"></i>not submitted</span>' +
+    '<span class="r">Two sessions a day, ' + _itShort(P.from) + ' \u2013 ' + _itShort(P.to) +
+    ' \u00b7 <b style="color:' + itCovBand(pct) + '">' + C.done + ' of ' + C.due +
+    '</b> submitted (' + Math.round(pct) + '%)</span></div>';
 }
 
-function viewITMoved(which){
-  const rows = (window._IT_MOVED || []).filter(r =>
-    which === 'added' ? String(r.Change).startsWith('+') : String(r.Change).startsWith('-'));
-  const n = rows.reduce((t, r) => t + Math.abs(+r.Change), 0);
-  openModal(which === 'added' ? '➕ Assets added since the previous check'
-                              : '➖ Assets retired since the previous check',
-    n + ' asset(s) across ' + rows.length + ' system(s)', rows,
-    [{key:'Branch',label:'Branch'},{key:'System',label:'System'},
-     {key:'Previous',label:'Previous count'},{key:'Current',label:'Now'},
-     {key:'Change',label:'Change'},{key:'From',label:'From'},{key:'To',label:'To'}],
-    { expr: which === 'added'
-        ? 'Σ of increases between each branch-and-system\'s previous check and its latest'
-        : 'Σ of decreases between each branch-and-system\'s previous check and its latest',
-      work: n + ' across ' + rows.length + ' system(s)',
-      note: 'A monthly check records the standing count, not what was bought — so this is the DIFFERENCE between two checks. A branch and system being checked for the first time shows no change, because there is nothing to compare it against.' });
+/* ══ 2 · ASSET POSITION ═══════════════════════════════════════════════════
+   Straight from the register. Working is only part of it: a branch holding
+   two hundred machines in store reads badly on "working ÷ total" and is not
+   in any trouble, so the states are shown side by side rather than folded
+   into one percentage. */
+var IT_STATES = [['Working','#16a34a'],['In_Use','#2563eb'],['In_Stock','#64748b'],
+                 ['Under_Repair','#f59e0b'],['Scrapped','#dc2626'],['Sold','#a855f7']];
+function itStockRec(r){
+  var a = itAsset(r.Asset_ID);
+  return { Branch: itBrName(r.Branch_ID), Asset: a.Asset_Name, Category: a.Category || '\u2013',
+           Working: r.Working, 'In use': r.In_Use, 'In stock': r.In_Stock,
+           'Under repair': r.Under_Repair, Scrapped: r.Scrapped, Sold: r.Sold,
+           Total: r.Total, 'Last updated': r.Last_Updated };
 }
-
-function renderITMonthly(){
-  const host = document.getElementById('it-monthly');
-  if (!host) return;
-  const D = _itData();
-  const health = (D.health || []).filter(r => fBranch === 'ALL' || r.Branch === fBranch);
-  const assets = (D.assets || []);
-  /* cleared first, so an early return below never leaves an earlier filter's tables on screen */
-  { const r0 = document.getElementById('it-monthly-rest'), c0 = document.getElementById('it-monthly-rest-card');
-    if (r0) r0.innerHTML = ''; if (c0) c0.style.display = 'none'; }
-
-  if (!health.length){
-    host.innerHTML = '<div style="padding:20px;color:#64748B;font-size:13px">' +
-      'No dated checks in the IT Data tab yet. Each row there needs a Date, a Branch, a System and ' +
-      'a Working count &mdash; that is what builds these monthly tables.</div>';
-    return;
-  }
-
-  /* Standing totals per branch and system, from the master. */
-  const master = {};
-  assets.forEach(r => { master[r.Branch + '|' + r.System] = r.Total; });
-
-  const months = [...new Set(health.map(r => itMonthKey(r.Date)).filter(Boolean))].sort().reverse();
-  const branches = [...new Set(health.map(r => r.Branch))].sort();
-  const systems  = [...new Set(health.map(r => r.System).filter(x => x && x !== '–'))].sort();
-
-  if (!months.length){
-    host.innerHTML = '<div style="padding:20px;color:#64748B;font-size:13px">' +
-      'The IT Data rows carry no usable Date, so they cannot be split by month.</div>';
-    return;
-  }
-
-  const cellHtml = (b, sys, mk) => {
-    const rows = health.filter(r => r.Branch === b && r.System === sys && itMonthKey(r.Date) === mk);
-    if (!rows.length) return '<td style="color:#CBD5E1" title="not checked this month">–</td>';
-    const work  = rows.reduce((a, r) => a + (r.Working || 0), 0);
-    const check = rows.reduce((a, r) => a + (r.Total || 0), 0);   // what the month's own check says
-    const own   = master[b + '|' + sys];                          // what the asset master says
-
-    /* THE MONTH'S OWN CHECK IS THE DENOMINATOR.
-
-       It used to be the asset master, which is a different sheet maintained at a
-       different time. Where the two disagreed the cell read things like
-       "203/195" — more computers working than the school owns, which is not a
-       state the world can be in. A count of working machines and the count they
-       were drawn from have to come from the same observation.
-
-       The master is still used when the check records no total of its own, and
-       a disagreement between the two is reported below rather than hidden: it
-       means one of the two sheets is out of date, and IT needs to know which. */
-    let tot = check > 0 ? check : ((own !== undefined && own !== null) ? own : 0);
-    let note = '';
-    if (check > 0 && own !== undefined && own !== null && own !== check){
-      note = ' · asset master says ' + own + ' — the two sheets disagree';
-      mismatches.push({ Branch: b, System: sys, Month: itMonthLabel(mk),
-        Checked: check, Master: own, Difference: check - own, Working: work });
-    }
-    /* Everything the check physically accounted for. Flooring at `work` alone
-       lost the machines it recorded as broken — a check reporting 84 working
-       and 2 down against a stale total of 50 came out as "84 of 84", quietly
-       dropping the two faults and showing a perfect 100%. The floor has to
-       include them. */
-    const down = rows.reduce((a, r) => a + (r.NotWorking || 0), 0);
-    const pend = rows.reduce((a, r) => a + (r.Pending || 0), 0);
-    const counted = work + down + pend;
-    if (counted > tot){
-      /* The check contradicts itself, or the total it carried is stale. Report
-         it rather than quietly capping: a row where the parts exceed the whole
-         is something somebody must correct at source. */
-      note += ' · the check accounted for ' + counted + ' units against a recorded total of ' + tot;
-      mismatches.push({ Branch: b, System: sys, Month: itMonthLabel(mk),
-        Checked: tot, Master: (own === undefined ? '–' : own), Difference: counted - tot,
-        Working: work, Issue: 'parts exceed the recorded total' });
-      tot = counted;
-    }
-    const pct = tot ? work / tot * 100 : null;
-    const col = pct === null ? '#64748B' : pct >= 95 ? '#059669' : pct >= 80 ? '#D97706' : '#DC2626';
-    const src = note || ((check > 0) ? '' : ' · total from the asset master; this check recorded none');
-    /* Keep the total this cell settled on. The drill-down used to work its own
-       out from the asset master, so a cell reading 245/245 opened under the
-       heading "245 working of 228". One number, decided once, used twice. */
-    window._IT_CELL = window._IT_CELL || {};
-    window._IT_CELL[b + '\u241f' + sys + '\u241f' + mk] =
-      { work: work, tot: tot, down: down, pend: pend, own: own, check: check, note: note };
-    return '<td style="font-weight:700;color:' + col + ';cursor:pointer" ' +
-      'title="' + work + ' working of ' + tot + (pct === null ? '' : ' · ' + Math.round(pct) + '%') + src + '" ' +
-      'onclick="viewITMonth(\'' + b.replace(/'/g, "\\'") + '\',\'' + sys.replace(/'/g, "\\'") + '\',\'' + mk + '\')">' +
-      work + '/' + tot + '</td>';
-  };
-
-  /* Collected while the cells are drawn, reported underneath. */
-  const mismatches = [];
-
-  const _blocks = months.map(mk => {
-    let rows = '';
-    branches.forEach(b => {
-      rows += '<tr><td style="text-align:left;font-weight:700"><span class="bd b' + b + '"></span> ' + b + '</td>' +
-        systems.map(sys => cellHtml(b, sys, mk)).join('') + '</tr>';
-    });
-    /* Group row: working and total added across branches, so the denominator
-       still reflects everything the group owns. */
-    let foot = '';
-    systems.forEach(sys => {
-      let w = 0, t = 0, seen = false;
-      branches.forEach(b => {
-        const rs = health.filter(r => r.Branch === b && r.System === sys && itMonthKey(r.Date) === mk);
-        if (!rs.length) return;
-        seen = true;
-        const bw = rs.reduce((a, r) => a + (r.Working || 0), 0);
-        const bd = rs.reduce((a, r) => a + (r.NotWorking || 0), 0);
-        const bp = rs.reduce((a, r) => a + (r.Pending || 0), 0);
-        const bc = rs.reduce((a, r) => a + (r.Total || 0), 0);
-        const own = master[b + '|' + sys];
-        /* Exactly the rule the cells use — largest of the register, the check's
-           own total, and what was physically counted — so this row can never
-           contradict the rows it totals. */
-        /* Same rule as the cells: the check's own total, the master only when
-           the check carried none, and never less than what was accounted for. */
-        let bt = bc > 0 ? bc : ((own !== undefined && own !== null) ? own : 0);
-        const bcount = bw + bd + bp;
-        if (bcount > bt) bt = bcount;
-        w += bw; t += bt;
-      });
-      foot += '<td style="font-weight:800">' + (seen ? w + '/' + t : '–') + '</td>';
-    });
-
-    return '<div style="padding:14px 18px 0"><div style="font-weight:800;color:#1B5E34;font-size:13px;' +
-      'background:#EAF4EE;border-left:4px solid #1B5E34;padding:7px 12px;border-radius:6px">' +
-      itMonthLabel(mk) + '</div></div>' +
-      /* The branch column is pinned. With a system per column the table scrolls
-         sideways, and once the branch name left the screen a reader could not
-         tell which row they were on. */
-      '<div style="overflow-x:auto;padding:10px 18px 18px"><table class="dt itfreeze" style="min-width:640px">' +
-      '<thead><tr><th style="text-align:left">Branch</th>' +
-      systems.map(sy => '<th>' + itSysIcon(sy) + '<br><span style="font-size:10.5px">' + sy + '</span></th>').join('') +
-      '</tr></thead><tbody>' + rows +
-      '<tr style="background:#F8FAFF;border-top:2px solid #E0E8FF">' +
-      '<td style="text-align:left;font-weight:800">All branches</td>' + foot + '</tr>' +
-      '</tbody></table></div>';
+var IT_STOCK_COLS = [{key:'Branch',label:'Branch'},{key:'Asset',label:'Asset'},
+  {key:'Category',label:'Category'},{key:'Working',label:'Working'},{key:'In use',label:'In use'},
+  {key:'In stock',label:'In stock'},{key:'Under repair',label:'Under repair'},
+  {key:'Scrapped',label:'Scrapped'},{key:'Sold',label:'Sold'},{key:'Total',label:'Total'},
+  {key:'Last updated',label:'Last updated'}];
+window.itOpenStock = function (cat, br){
+  var rows = _itRows('Asset_Stock').filter(function (r) {
+    if (!_itMine(r)) return false;
+    if (br && itBrName(r.Branch_ID) !== br) return false;
+    if (cat && (itAsset(r.Asset_ID).Category || '\u2013') !== cat) return false;
+    return true; }).map(itStockRec);
+  itOpen('IT \u00b7 assets' + (cat ? ' \u00b7 ' + cat : '') + (br ? ' \u00b7 ' + br : ''),
+    rows.length + ' register rows', rows, IT_STOCK_COLS);
+};
+function itRenderStock(){
+  var host = document.getElementById('it-stock'); if (!host) return;
+  var rows = _itRows('Asset_Stock').filter(_itMine);
+  if (!rows.length) { host.innerHTML = '<div class="it-none">No asset register rows for this selection.</div>'; return; }
+  var cats = {}, brs = {};
+  rows.forEach(function (r) {
+    var c = itAsset(r.Asset_ID).Category || '\u2013', b = itBrName(r.Branch_ID);
+    brs[b] = 1;
+    var o = cats[c] || (cats[c] = { c: c, by: {} , tot: 0 });
+    var t = o.by[b] || (o.by[b] = { w:0, u:0, s:0, rp:0, sc:0, sl:0, t:0 });
+    t.w += _itNum(r.Working); t.u += _itNum(r.In_Use); t.s += _itNum(r.In_Stock);
+    t.rp += _itNum(r.Under_Repair); t.sc += _itNum(r.Scrapped); t.sl += _itNum(r.Sold);
+    t.t += _itNum(r.Total); o.tot += _itNum(r.Total);
   });
-  /* The latest month stays in this card; "What changed since the previous check"
-     sits directly under it, and the earlier months follow in their own card —
-     so the comparison is read straight after the month it compares, without
-     scrolling past every earlier month first. */
-  host.innerHTML = _blocks[0] || '';
-  const _lbl = document.getElementById('it-monthly-cur-lbl'); if (_lbl) _lbl.textContent = months[0] ? itMonthLabel(months[0]) : 'latest month';
-  const _rest = document.getElementById('it-monthly-rest'), _restCard = document.getElementById('it-monthly-rest-card');
-  if (_rest) _rest.innerHTML = _blocks.slice(1).join('');
-  if (_restCard) _restCard.style.display = _blocks.length > 1 ? '' : 'none';
-
-  /* A disagreement between the monthly check and the asset master is a data
-     problem, not a display problem — it means one of the two sheets is out of
-     date. Naming the rows is what lets IT fix it; hiding it just moves the
-     wrong number somewhere else. */
-  if (mismatches.length){
-    const seen = {}, uniq = [];
-    mismatches.forEach(m => {
-      const k = m.Branch + '|' + m.System + '|' + m.Month;
-      if (!seen[k]) { seen[k] = 1; uniq.push(m); }
-    });
-    host.innerHTML +=
-      '<div style="margin:6px 18px 18px;padding:11px 14px;background:#FFF7ED;border:1px solid #FED7AA;' +
-        'border-radius:8px;color:#9A3412;font-size:12.5px;line-height:1.6;cursor:pointer" ' +
-        'onclick="viewITMismatch()">' +
-        '<b>' + uniq.length + ' asset count' + (uniq.length === 1 ? '' : 's') +
-        ' disagree between the monthly check and the IT Assets master.</b> ' +
-        'Where they disagree the larger count is used, so a cell can never read more working than it has ' +
-        'assets. A register smaller than the check usually means equipment was added and never registered. ' +
-        'Click to see which branches and systems, and reconcile the two sheets.' +
-      '</div>';
-    window._IT_MISMATCH = uniq;
-  } else {
-    window._IT_MISMATCH = [];
-  }
+  var bl = itBranches().filter(function (b) { return brs[b]; });
+  var cl = Object.keys(cats).sort(function (a, b) { return cats[b].tot - cats[a].tot; });
+  var cell = function (t, cat, b) {
+    if (!t || !t.t) return '<td class="it-na">\u2013</td>';
+    var pc = 100 * t.w / t.t;
+    var col = pc >= 95 ? '#16a34a' : pc >= 80 ? '#f59e0b' : '#dc2626';
+    return '<td class="it-c" onclick="itOpenStock(' + JSON.stringify(cat).replace(/"/g,'&quot;') +
+      ',' + JSON.stringify(b).replace(/"/g,'&quot;') + ')" title="' +
+      _itEsc(cat + ' \u00b7 ' + b + ' \u2014 ' + t.w + ' working, ' + t.u + ' in use, ' + t.s +
+        ' in stock, ' + t.rp + ' under repair of ' + t.t + ' held') + '">' +
+      '<b style="color:' + col + '">' + t.w + '</b><em>/' + t.t + '</em>' +
+      (t.rp ? '<u class="rp" title="under repair">' + t.rp + '</u>' : '') + '</td>'; };
+  var totOf = function (f) { return rows.reduce(function (s, r) { return s + _itNum(r[f]); }, 0); };
+  host.innerHTML = '<div class="it-scroll"><table class="dt it-t"><thead><tr><th>Category</th>' +
+    bl.map(function (b) { return '<th>' + _itEsc(b) + '</th>'; }).join('') +
+    '<th>All</th></tr></thead><tbody>' +
+    cl.map(function (c) {
+      var all = { w:0,u:0,s:0,rp:0,t:0 };
+      bl.forEach(function (b) { var t = cats[c].by[b]; if (t) {
+        all.w+=t.w; all.u+=t.u; all.s+=t.s; all.rp+=t.rp; all.t+=t.t; } });
+      return '<tr><td class="nm">' + _itEsc(c) + '</td>' +
+        bl.map(function (b) { return cell(cats[c].by[b], c, b); }).join('') +
+        cell(all, c, '') + '</tr>'; }).join('') +
+    '</tbody></table></div>' +
+    '<div class="it-legend">' + IT_STATES.map(function (s) {
+      var v = totOf(s[0]);
+      return '<span><i style="background:' + s[1] + '"></i>' + s[0].replace(/_/g,' ') +
+        ' <b>' + v.toLocaleString('en-IN') + '</b></span>'; }).join('') +
+    '<span class="r">Each cell is <b>working / held</b>; an amber number is stock under repair. ' +
+    'Tap any cell for its register rows.</span></div>';
 }
 
-function viewITMismatch(){
-  const rows = window._IT_MISMATCH || [];
-  openModal('\u26a0\ufe0f Asset counts that disagree between sheets',
-    rows.length + ' branch/system combination(s)', rows,
-    [{key:'Branch',label:'Branch'},{key:'System',label:'System'},{key:'Month',label:'Month'},
-     {key:'Working',label:'Working'},{key:'Checked',label:'Total in the check'},
-     {key:'Master',label:'Total in asset master'},{key:'Difference',label:'Difference'},
-     {key:'Issue',label:'Note'}],
-    { expr: 'rows where the monthly check\'s total differs from the IT Assets master, or where working exceeds the total recorded',
-      work: rows.length + ' combination(s) affected',
-      note: 'The matrix uses the month\'s own check, because the working count comes from the same observation. Where the master is the more current figure, update the check; where the check is right, update the master.' });
+/* ══ 3 · WHAT THE CHECKS FOUND ════════════════════════════════════════════
+   NA is kept apart from OK on purpose. "Not applicable" is not a pass — at
+   419 of 1,889 rows it is a quarter of everything recorded, and folding it
+   into OK would have read as a cleaner estate than the branches reported. */
+function itRenderChecks(){
+  var host = document.getElementById('it-checks'); if (!host) return;
+  var rows = _itRows('Inspection_Log').filter(_itMine);
+  if (!rows.length) { host.innerHTML = '<div class="it-none">No checks recorded for this selection.</div>'; return; }
+  var by = {};
+  rows.forEach(function (r) {
+    var a = itAsset(r.Asset_ID), k = a.Asset_Name;
+    var o = by[k] || (by[k] = { k:k, cat:a.Category || '\u2013', ok:0, na:0, iss:0, n:0, rows:[] });
+    var st = String(r.Status || '').toUpperCase();
+    if (st === 'OK') o.ok++; else if (st === 'ISSUE') o.iss++; else o.na++;
+    o.n++; o.rows.push(r);
+  });
+  var list = Object.keys(by).map(function (k) { return by[k]; })
+    .sort(function (a, b) { return (b.iss - a.iss) || (b.na - a.na) || (b.n - a.n); });
+  window._IT_CHK = by;
+  var bar = function (o) {
+    var seg = function (v, col) { return v ? '<i style="width:' + (100*v/o.n) + '%;background:' + col + '"></i>' : ''; };
+    return '<span class="it-bar">' + seg(o.ok,'#16a34a') + seg(o.na,'#94a3b8') + seg(o.iss,'#dc2626') + '</span>'; };
+  host.innerHTML = '<div class="it-scroll"><table class="dt it-t"><thead><tr>' +
+    '<th>Asset</th><th>Category</th><th>Checks</th><th>OK</th><th>Not applicable</th>' +
+    '<th>Issue</th><th>Spread</th></tr></thead><tbody>' +
+    list.map(function (o) {
+      var c = function (v, kind, col) {
+        return v ? '<td class="it-c" onclick="itOpenChecks(' + JSON.stringify(o.k).replace(/"/g,'&quot;') +
+          ',' + JSON.stringify(kind).replace(/"/g,'&quot;') + ')"><b style="color:' + col + '">' +
+          v + '</b></td>' : '<td class="it-na">\u2013</td>'; };
+      return '<tr><td class="nm">' + _itEsc(o.k) + '</td><td class="sub">' + _itEsc(o.cat) + '</td>' +
+        c(o.n,'','#0f172a') + c(o.ok,'OK','#16a34a') + c(o.na,'NA','#64748b') +
+        c(o.iss,'ISSUE','#dc2626') + '<td>' + bar(o) + '</td></tr>'; }).join('') +
+    '</tbody></table></div>' +
+    '<div class="it-legend"><span><i style="background:#16a34a"></i>OK</span>' +
+    '<span><i style="background:#94a3b8"></i>not applicable</span>' +
+    '<span><i style="background:#dc2626"></i>issue</span>' +
+    '<span class="r">Worst first. <b>Not applicable</b> is not a pass \u2014 it is a check the ' +
+    'branch said did not apply that session.</span></div>';
+}
+window.itOpenChecks = function (asset, status){
+  var o = window._IT_CHK && window._IT_CHK[asset];
+  var rows = (o ? o.rows : []).filter(function (r) {
+    return !status || String(r.Status || '').toUpperCase() === status; }).map(itInspRec);
+  itOpen('IT \u00b7 ' + asset + (status ? ' \u00b7 ' + status : ''),
+    rows.length + ' checks', rows, IT_INSP_COLS);
+};
+
+/* ══ 4 · ISSUES ══ and ══ 5 · TICKETS ════════════════════════════════════ */
+function itIssueRec(r){
+  var a = itAsset(r.Asset_ID);
+  return { Branch: itBrName(r.Branch_ID), Raised: r.Raised_Date, Asset: a.Asset_Name,
+           System: r.System || '\u2013', Criticality: r.Criticality, Escalation: r.Escalation,
+           Status: r.Status, 'Age (days)': r.Age_Days, Note: r.Issue_Note || '',
+           Resolved: r.Resolved_Date || '', Resolution: r.Resolution_Note || '' };
+}
+var IT_ISS_COLS = [{key:'Branch',label:'Branch'},{key:'Raised',label:'Raised'},
+  {key:'Asset',label:'Asset'},{key:'System',label:'System'},
+  {key:'Criticality',label:'Criticality',pill:true},{key:'Escalation',label:'Escalation',pill:true},
+  {key:'Status',label:'Status',pill:true},{key:'Age (days)',label:'Age (days)'},
+  {key:'Note',label:'Note',maxW:'300px'},{key:'Resolved',label:'Resolved'},
+  {key:'Resolution',label:'Resolution',maxW:'260px'}];
+function itIsOpenIssue(r){ return !/closed|resolved/i.test(String(r.Status || '')); }
+window.itOpenIssues = function (kind){
+  var rows = _itRows('Issue_Register').filter(_itMine).filter(function (r) {
+    if (kind === 'open') return itIsOpenIssue(r);
+    if (kind === 'closed') return !itIsOpenIssue(r);
+    if (kind) return String(r.Criticality || '').toLowerCase() === kind.toLowerCase();
+    return true; }).map(itIssueRec);
+  itOpen('IT \u00b7 issues' + (kind ? ' \u00b7 ' + kind : ''), rows.length + ' issues', rows, IT_ISS_COLS);
+};
+function itRenderIssues(){
+  var host = document.getElementById('it-issues'); if (!host) return;
+  var rows = _itRows('Issue_Register').filter(_itMine);
+  if (!rows.length) { host.innerHTML = '<div class="it-none">No issues have been raised for this selection.</div>'; return; }
+  var open = rows.filter(itIsOpenIssue), crit = {};
+  rows.forEach(function (r) { var c = r.Criticality || '\u2013'; crit[c] = (crit[c] || 0) + 1; });
+  var ages = open.map(function (r) { return _itNum(r.Age_Days); }).filter(function (v) { return v > 0; });
+  host.innerHTML = '<div class="it-mini">' +
+    '<button class="it-m" onclick="itOpenIssues(\'open\')"><b style="color:' +
+      (open.length ? '#dc2626' : '#16a34a') + '">' + open.length + '</b><span>still open</span></button>' +
+    '<button class="it-m" onclick="itOpenIssues(\'closed\')"><b style="color:#16a34a">' +
+      (rows.length - open.length) + '</b><span>closed</span></button>' +
+    '<button class="it-m" onclick="itOpenIssues(\'\')"><b>' + rows.length + '</b><span>raised in all</span></button>' +
+    '<button class="it-m" onclick="itOpenIssues(\'High\')"><b style="color:#ea580c">' +
+      (crit.High || 0) + '</b><span>high criticality</span></button>' +
+    '</div>' +
+    '<div class="it-scroll"><table class="dt it-t"><thead><tr><th>Branch</th><th>Raised</th>' +
+    '<th>Asset</th><th>Criticality</th><th>Status</th><th>Age</th></tr></thead><tbody>' +
+    rows.slice().sort(function (a, b) {
+      return (itIsOpenIssue(b) - itIsOpenIssue(a)) || String(b.Raised_Date).localeCompare(String(a.Raised_Date));
+    }).slice(0, 12).map(function (r) {
+      var o = itIsOpenIssue(r);
+      return '<tr><td class="nm">' + _itEsc(itBrName(r.Branch_ID)) + '</td>' +
+        '<td>' + _itEsc(_itShort(r.Raised_Date)) + '</td>' +
+        '<td>' + _itEsc(itAsset(r.Asset_ID).Asset_Name) + '</td>' +
+        '<td><span class="it-pill ' + (/high/i.test(r.Criticality) ? 'r' : 'a') + '">' +
+          _itEsc(r.Criticality || '\u2013') + '</span></td>' +
+        '<td><span class="it-pill ' + (o ? 'r' : 'g') + '">' +
+          _itEsc(String(r.Status || '').replace(/_/g,' ')) + '</span></td>' +
+        '<td>' + (_itNum(r.Age_Days) || '\u2013') + '</td></tr>'; }).join('') +
+    '</tbody></table></div>' +
+    (ages.length ? (function () { var w = Math.max.apply(null, ages);
+      return '<div class="it-legend"><span class="r">Oldest open issue <b>' + w + ' day' +
+        (w === 1 ? '' : 's') + '</b>.</span></div>'; })() : '');
+}
+function itTicketRec(r){
+  return { Branch: itBrName(r.Branch_ID), Raised: r.Date, Title: r.Title,
+           Category: r.Category, Priority: r.Priority, Status: r.Status,
+           'Raised by': r.Raised_By, 'Assigned to': r.Assigned_To || '',
+           Due: r.Due_At || '', Resolved: r.Resolved_At || '',
+           Resolution: r.Resolution || '', Reopens: r.Reopens || '0' };
+}
+var IT_TKT_COLS = [{key:'Branch',label:'Branch'},{key:'Raised',label:'Raised'},
+  {key:'Title',label:'Title',maxW:'260px'},{key:'Category',label:'Category'},
+  {key:'Priority',label:'Priority',pill:true},{key:'Status',label:'Status',pill:true},
+  {key:'Raised by',label:'Raised by'},{key:'Assigned to',label:'Assigned to'},
+  {key:'Due',label:'Due'},{key:'Resolved',label:'Resolved'},
+  {key:'Resolution',label:'Resolution',maxW:'240px'},{key:'Reopens',label:'Reopens'}];
+function itIsOpenTicket(r){ return !/resolved|closed/i.test(String(r.Status || '')); }
+window.itOpenTickets = function (kind){
+  var rows = _itRows('Tickets').filter(_itMine).filter(function (r) {
+    if (kind === 'open') return itIsOpenTicket(r);
+    if (kind === 'done') return !itIsOpenTicket(r);
+    if (kind === 'late') return !itIsOpenTicket(r) && r.Due_At && r.Resolved_At &&
+                                 String(r.Resolved_At) > String(r.Due_At);
+    if (kind) return String(r.Priority || '') === kind;
+    return true; }).map(itTicketRec);
+  itOpen('IT \u00b7 tickets' + (kind ? ' \u00b7 ' + kind : ''), rows.length + ' tickets', rows, IT_TKT_COLS);
+};
+function itRenderTickets(){
+  var host = document.getElementById('it-tickets'); if (!host) return;
+  var rows = _itRows('Tickets').filter(_itMine);
+  if (!rows.length) { host.innerHTML = '<div class="it-none">No tickets for this selection.</div>'; return; }
+  var open = rows.filter(itIsOpenTicket), done = rows.length - open.length;
+  var late = rows.filter(function (r) { return !itIsOpenTicket(r) && r.Due_At && r.Resolved_At &&
+    String(r.Resolved_At) > String(r.Due_At); }).length;
+  var pri = {}; rows.forEach(function (r) { var p = r.Priority || '\u2013'; pri[p] = (pri[p]||0)+1; });
+  var cat = {}; rows.forEach(function (r) { var c = r.Category || '\u2013'; cat[c] = (cat[c]||0)+1; });
+  var cl = Object.keys(cat).sort(function (a,b) { return cat[b]-cat[a]; }).slice(0, 7);
+  var mx = cl.length ? cat[cl[0]] : 1;
+  host.innerHTML = '<div class="it-mini">' +
+    '<button class="it-m" onclick="itOpenTickets(\'open\')"><b style="color:' +
+      (open.length ? '#dc2626' : '#16a34a') + '">' + open.length + '</b><span>open</span></button>' +
+    '<button class="it-m" onclick="itOpenTickets(\'done\')"><b style="color:#16a34a">' + done +
+      '</b><span>resolved</span></button>' +
+    '<button class="it-m" onclick="itOpenTickets(\'late\')"><b style="color:' +
+      (late ? '#ea580c' : '#16a34a') + '">' + late + '</b><span>past their due time</span></button>' +
+    '<button class="it-m" onclick="itOpenTickets(\'P1\')"><b style="color:#dc2626">' +
+      (pri.P1 || 0) + '</b><span>P1</span></button>' +
+    '</div>' +
+    '<div class="it-bars">' + cl.map(function (c) {
+      return '<button class="it-cb" onclick="itOpenTicketCat(' + JSON.stringify(c).replace(/"/g,'&quot;') +
+        ')"><span class="l">' + _itEsc(c) + '</span><span class="t"><i style="width:' +
+        (100*cat[c]/mx).toFixed(1) + '%"></i></span><span class="v">' + cat[c] + '</span></button>'; }).join('') +
+    '</div>';
+}
+window.itOpenTicketCat = function (c){
+  var rows = _itRows('Tickets').filter(_itMine)
+    .filter(function (r) { return (r.Category || '\u2013') === c; }).map(itTicketRec);
+  itOpen('IT \u00b7 tickets \u00b7 ' + c, rows.length + ' tickets', rows, IT_TKT_COLS);
+};
+
+/* ══ 6 · ASSET MOVEMENT ══════════════════════════════════════════════════ */
+function itRenderLedger(){
+  var host = document.getElementById('it-ledger'); if (!host) return;
+  var rows = _itRows('Asset_Ledger').filter(_itMine);
+  if (!rows.length) { host.innerHTML = '<div class="it-none">No asset movement recorded for this selection.</div>'; return; }
+  var by = {};
+  rows.forEach(function (r) { var t = String(r.Txn_Type || '\u2013').toUpperCase();
+    var o = by[t] || (by[t] = { t:t, n:0, qty:0 }); o.n++; o.qty += _itNum(r.Qty); });
+  var list = Object.keys(by).map(function (k) { return by[k]; })
+    .sort(function (a,b) { return b.n - a.n; });
+  host.innerHTML = '<div class="it-mini">' + list.map(function (o) {
+    return '<button class="it-m" onclick="itOpenLedger(' + JSON.stringify(o.t).replace(/"/g,'&quot;') +
+      ')"><b>' + o.n + '</b><span>' + _itEsc(o.t.toLowerCase()) + ' \u00b7 ' +
+      o.qty.toLocaleString('en-IN') + ' units</span></button>'; }).join('') + '</div>';
+}
+window.itOpenLedger = function (t){
+  var rows = _itRows('Asset_Ledger').filter(_itMine)
+    .filter(function (r) { return !t || String(r.Txn_Type||'').toUpperCase() === t; })
+    .map(function (r) { return { Branch: itBrName(r.Branch_ID), Date: r.Date,
+      Asset: itAsset(r.Asset_ID).Asset_Name, Type: r.Txn_Type, Qty: r.Qty,
+      From: r.From_State || '', To: r.To_State || '', Reference: r.Reference || '',
+      Remarks: r.Remarks || '', By: r.By_Email || '' }; });
+  itOpen('IT \u00b7 asset movement' + (t ? ' \u00b7 ' + t.toLowerCase() : ''),
+    rows.length + ' transactions', rows,
+    [{key:'Branch',label:'Branch'},{key:'Date',label:'Date'},{key:'Asset',label:'Asset'},
+     {key:'Type',label:'Type',pill:true},{key:'Qty',label:'Qty'},{key:'From',label:'From'},
+     {key:'To',label:'To'},{key:'Reference',label:'Reference'},
+     {key:'Remarks',label:'Remarks',maxW:'240px'},{key:'By',label:'By'}]);
+};
+
+/* ══ KPI ROW ═════════════════════════════════════════════════════════════ */
+function itRenderKpis(){
+  var host = document.getElementById('it-kpis'); if (!host) return;
+  var stock = _itRows('Asset_Stock').filter(_itMine);
+  var tot = stock.reduce(function (s,r) { return s + _itNum(r.Total); }, 0);
+  var work = stock.reduce(function (s,r) { return s + _itNum(r.Working); }, 0);
+  var rep = stock.reduce(function (s,r) { return s + _itNum(r.Under_Repair); }, 0);
+  var C = itCoverage();
+  var covPct = C && C.due ? 100 * C.done / C.due : null;
+  var iss = _itRows('Issue_Register').filter(_itMine).filter(itIsOpenIssue).length;
+  var tkt = _itRows('Tickets').filter(_itMine).filter(itIsOpenTicket).length;
+  var pct = tot ? 100 * work / tot : null;
+  var card = function (cls, ico, lbl, val, sub, fn) {
+    return '<div class="kc ' + cls + (fn ? ' clickable' : '') + '"' +
+      (fn ? ' onclick="' + fn + '"' : '') + '><div class="kc-ico">' + ico + '</div>' +
+      '<div class="kc-lbl">' + lbl + '</div><div class="kc-val">' + val + '</div>' +
+      '<div class="kc-sub">' + sub + '</div></div>'; };
+  host.innerHTML =
+    card('blue','\uD83D\uDDA5\uFE0F','Assets held', tot.toLocaleString('en-IN'),
+         'in the register \u00b7 click to view', "itOpenStock('','')") +
+    card('green','\u2705','Working', pct == null ? '\u2013' : Math.round(pct) + '%',
+         work.toLocaleString('en-IN') + ' of ' + tot.toLocaleString('en-IN')) +
+    card(covPct == null ? 'blue' : covPct >= 90 ? 'green' : covPct >= 60 ? 'amber' : 'red',
+         '\uD83D\uDCCB','Sessions submitted',
+         covPct == null ? '\u2013' : Math.round(covPct) + '%',
+         C ? C.done + ' of ' + C.due + ' possible \u00b7 two a day' : '') +
+    card(rep ? 'amber' : 'green','\uD83D\uDD27','Under repair', rep.toLocaleString('en-IN'),
+         'click to view', "itOpenStock('','')") +
+    card(iss ? 'red' : 'green','\u26A0\uFE0F','Open issues', iss,
+         'raised and not closed \u00b7 click to view', "itOpenIssues('open')") +
+    card(tkt ? 'amber' : 'green','\uD83C\uDFAB','Open tickets', tkt,
+         'on the desk \u00b7 click to view', "itOpenTickets('open')");
 }
 
-function viewITMonth(branch, system, mk){
-  const D = _itData();
-  const rows = (D.health || []).filter(r =>
-    r.Branch === branch && r.System === system && itMonthKey(r.Date) === mk);
-  /* The figure the matrix cell showed, if it drew this cell - so the heading
-     here always repeats the number that was clicked. */
-  const cell = (window._IT_CELL || {})[branch + '\u241f' + system + '\u241f' + mk];
-  const work = cell ? cell.work : rows.reduce((a, r) => a + (r.Working || 0), 0);
-  const own = (D.assets || []).filter(r => r.Branch === branch && r.System === system)
-                              .reduce((a, r) => a + (r.Total || 0), 0);
-  const tot = cell ? cell.tot : (own || rows.reduce((a, r) => a + (r.Total || 0), 0));
-  openModal('💻 ' + branch + ' — ' + system + ' · ' + itMonthLabel(mk),
-    work + ' working of ' + tot, rows,
-    [{key:'Branch',label:'Branch'},{key:'Date',label:'Date',date:true},{key:'System',label:'System'},
-     {key:'Total',label:'Total'},{key:'Working',label:'Working'},{key:'NotWorking',label:'Down'},
-     {key:'Pending',label:'Pending'},{key:'Remarks',label:'Remarks',maxW:'240px'}],
-    { expr: 'working % = working ÷ total assets × 100',
-      work: work + ' ÷ ' + tot + ' × 100 = ' + fxPct(work, tot),
-      note: (cell && cell.note) ? ('This is the figure on the matrix cell.' + cell.note.replace(/^ · /, ' — '))
-          : (cell && cell.check > 0) ? 'The total is what this month\'s check accounted for.'
-          : own ? 'The total is the standing count from the IT Assets tab, so it does not move month to month — only the working figure does.'
-                : 'No entry for this branch and system in the IT Assets tab, so the total is taken from this month\'s check.' });
-}
-
-function renderIT(){
-  _itAnimStyle();
-  try { renderITMonthly(); } catch(e){ console.error('IT monthly:', e && e.message); }
-  const D=_itData();
-  const bl=fBranch==='ALL'?'All Branches':fBranch;
-  const fn=document.getElementById('it-fn'); if(fn)fn.textContent=bl;
-  if(!document.getElementById('it-total')) return;
-  const healthAllSys=(D.health||[]).filter(r=>fBranch==='ALL'||r.Branch===fBranch);
-  const assetsAllSys=(D.assets||[]).filter(r=>fBranch==='ALL'||r.Branch===fBranch);
-  const baseAll=healthAllSys.length?healthAllSys:assetsAllSys;
-
-  // Populate the system-category dropdown from all systems present
-  const sel=document.getElementById('it-sys-sel');
-  const allSystems=[...new Set(baseAll.map(r=>r.System).filter(x=>x&&x!=='–'))].sort();
-  if(sel){
-    const cur=sel.value;
-    sel.innerHTML='<option value="ALL">All Systems</option>'+allSystems.map(s=>`<option value="${_escAttr(s)}">${s}</option>`).join('');
-    sel.value=(cur&&(cur==='ALL'||allSystems.includes(cur)))?cur:'ALL';
-  }
-  const sys=sel?sel.value:'ALL';
-  window._IT_SYS=sys;
-
-  // Update the animated logo + summary
-  const logoEl=document.getElementById('it-logo'); if(logoEl)logoEl.innerHTML=_itLogo(sys==='ALL'?'all systems':sys);
-
-  // Filter to the selected system
-  const health=(sys==='ALL')?healthAllSys:healthAllSys.filter(r=>r.System===sys);
-  const assets=(sys==='ALL')?assetsAllSys:assetsAllSys.filter(r=>r.System===sys);
-  const src=health.length?health:assets;
-  if(!src.length){
-    ['it-total','it-health','it-down','it-pend'].forEach(id=>setTxt(id,'–'));
-    const tb=document.getElementById('it-tbody'); if(tb)tb.innerHTML='<tr><td colspan="6" class="no-data">No IT data for this selection. (Add "IT Assets" &amp; "IT Data" sheets if empty.)</td></tr>';
-    ['it-branch','it-system'].forEach(id=>{const e=document.getElementById(id); if(e)mkChart(id,{type:'bar',data:{labels:[],datasets:[]},options:{responsive:true,maintainAspectRatio:true}});});
-    const su=document.getElementById('it-sys-summary'); if(su)su.textContent='';
+/* ══ the tab ═════════════════════════════════════════════════════════════ */
+function _itRender(){
+  var body = document.getElementById('it-body'), ldr = document.getElementById('it-loader');
+  if (!body) return;
+  if (!_itLoaded && _itLoading) { if (ldr) ldr.style.display = ''; body.style.display = 'none'; return; }
+  if (ldr) ldr.style.display = 'none';
+  body.style.display = '';
+  if (!_IT || !_IT.tabs) {
+    body.innerHTML = '<div class="it-none"><b>The IT inspection system has not been read yet.</b><br>' +
+      (window.__itErr ? _itEsc(window.__itErr) : 'If this stays, the Apps Script has not been redeployed since ' +
+       'the IT tab was repointed at the new workbook.') + '</div>';
     return;
   }
-  /* ── A MONTHLY CHECK IS A SNAPSHOT, NOT AN ADDITION ──
-     IT records the same branch and system every month: 120 CCTV cameras in
-     July, 120 again in August. Adding those rows together reported 5,898
-     assets for an estate of a few hundred — roughly the true figure multiplied
-     by the number of months on file.
-
-     Each branch-and-system pair is therefore reduced to its LATEST check, and
-     that is the estate. The month before it gives the movement: where the
-     count rose, equipment was added; where it fell, equipment was retired. */
-  const latestBy = rows => {
-    const best = {};
-    rows.forEach(r => {
-      const k = (r.Branch||'') + '|' + (r.System||'');
-      const mk = itMonthKey(r.Date);
-      if (!mk) return;
-      if (!best[k] || mk > best[k].mk) best[k] = { mk: mk, r: r };
-    });
-    return best;
-  };
-  const priorTo = (rows, cutoff) => {
-    const best = {};
-    rows.forEach(r => {
-      const k = (r.Branch||'') + '|' + (r.System||'');
-      const mk = itMonthKey(r.Date);
-      if (!mk || (cutoff[k] && mk >= cutoff[k].mk)) return;
-      if (!best[k] || mk > best[k].mk) best[k] = { mk: mk, r: r };
-    });
-    return best;
-  };
-
-  const curMap = latestBy(health);
-  const prvMap = priorTo(health, curMap);
-  const curRows = Object.keys(curMap).map(k => curMap[k].r);
-  /* No dated checks at all: fall back to the asset master so the tab still
-     reports something, and say so below. */
-  const useSnapshot = curRows.length > 0;
-  const basis = useSnapshot ? curRows : src;
-
-  const total=basis.reduce((s,r)=>s+(+r.Total||0),0);
-  const working=basis.reduce((s,r)=>s+(+r.Working||0),0);
-  const down=basis.reduce((s,r)=>s+(+r.NotWorking||0),0);
-  const pend=basis.reduce((s,r)=>s+(+r.Pending||0),0);
-
-  /* Movement against the previous check for the same branch and system. */
-  let added=0, removed=0, movedRows=[];
-  Object.keys(curMap).forEach(k => {
-    const cur=+curMap[k].r.Total||0;
-    const prv=prvMap[k]?(+prvMap[k].r.Total||0):null;
-    if (prv===null) return;                 // first ever check: not a change
-    const diff=cur-prv;
-    if (diff>0) added+=diff; else if (diff<0) removed+=-diff;
-    if (diff!==0) movedRows.push({ Branch:curMap[k].r.Branch, System:curMap[k].r.System,
-      Previous:prv, Current:cur, Change:(diff>0?'+':'')+diff,
-      From:prvMap[k].mk, To:curMap[k].mk });
-  });
-  /* Retirements first, largest first: equipment leaving the estate is the thing
-     that needs explaining, while additions are usually a purchase somebody
-     already approved. Within each group the biggest movement leads. */
-  movedRows.sort((a,b)=>{
-    const ca=+a.Change, cb=+b.Change;
-    const na=ca<0, nb=cb<0;
-    if(na!==nb) return na?-1:1;
-    return Math.abs(cb)-Math.abs(ca);
-  });
-  window._IT_MOVED=movedRows;
-  window._IT_CURROWS=curRows;
-  /* Drawn here, not at the top of renderIT: the table reads _IT_MOVED, which
-     does not exist until the comparison above has run. */
-  try { renderITMoved(); } catch(e){ console.error('IT movement:', e && e.message); }
-  setTxt('it-added', added?('+'+fi(added)):'0');
-  setTxt('it-removed', removed?('−'+fi(removed)):'0');
-  {
-    const months=[...new Set(Object.keys(curMap).map(k=>curMap[k].mk))].sort();
-    const label=months.length?itMonthLabel(months[months.length-1]):'';
-    setTxt('it-added-s', label?('added in '+label+' · click to view'):'no dated checks');
-    setTxt('it-removed-s', label?('retired in '+label+' · click to view'):'no dated checks');
-    setTxt('it-total-s', useSnapshot
-      ? ('as at ' + label + ' · click to view')
-      : 'from the asset master — no dated checks found');
-  }
-  const healthPct=total>0?Math.round(working/total*100):(health.length?Math.round(health.reduce((s,r)=>s+(+r.Health||0),0)/health.length):0);
-  setTxt('it-total',fi(total)); setTxt('it-health',healthPct+'%'); setTxt('it-down',fi(down)); setTxt('it-pend',fi(pend));
-  const su=document.getElementById('it-sys-summary');
-  if(su)su.innerHTML=(sys==='ALL'?'<strong>'+allSystems.length+'</strong> system categories':'<strong>'+sys+'</strong>')
-    +' · <span style="color:#059669;font-weight:700;">'+healthPct+'% healthy</span>';
-
-  // Assets by branch (for the selected system) — click to view
-  const scope=fBranch==='ALL'?['Bachupally','Boduppal','Gowdavalli','Keesara','Pocharam']:[fBranch];
-  /* The snapshot again: adding every month's check made each branch's bar
-     several times its real size. */
-  const srcB=basis;
-  const bTot={}; scope.forEach(b=>bTot[b]=srcB.filter(r=>r.Branch===b).reduce((s,r)=>s+(+r.Total||0),0));
-  const bLabels=scope.filter(b=>bTot[b]>0);
-  window._IT_BRANCHES=bLabels;
-  mkChart('it-branch',{type:'bar',data:{labels:bLabels,datasets:[{label:'Assets',data:bLabels.map(b=>bTot[b]),backgroundColor:'#1E4FD8',borderRadius:5,maxBarThickness:46}]},
-    options:{responsive:true,maintainAspectRatio:true,onClick:(e,el)=>{if(el&&el.length)viewIT('branch',bLabels[el[0].index]);},
-      plugins:{legend:{display:false},datalabels:{display:true,anchor:'end',align:'top',color:'#0F172A',font:{size:11,weight:'bold'},formatter:v=>fi(v)}},
-      layout:{padding:{top:18}},scales:{y:{beginAtZero:true,grid:{color:'#E0E8FF'}},x:{grid:{display:false}}}}});
-
-  // System health — working/down/pending; click a bar to view that system's records
-  const bySys={};
-  srcB.forEach(r=>{ const k=r.System||'–'; if(!bySys[k])bySys[k]={t:0,w:0,d:0,p:0}; bySys[k].t+=(+r.Total||0); bySys[k].w+=(+r.Working||0); bySys[k].d+=(+r.NotWorking||0); bySys[k].p+=(+r.Pending||0); });
-  const sysTop=Object.entries(bySys).sort((a,b)=>b[1].t-a[1].t).slice(0,12);
-  window._IT_SYSLABELS=sysTop.map(s=>s[0]);
-  mkChart('it-system',{type:'bar',data:{labels:sysTop.map(s=>s[0]),datasets:[
-    {label:'Working',data:sysTop.map(s=>s[1].w),backgroundColor:'#059669'},
-    {label:'Down',data:sysTop.map(s=>s[1].d),backgroundColor:'#DC2626'},
-    {label:'Pending',data:sysTop.map(s=>s[1].p),backgroundColor:'#F59E0B'}]},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:true,onClick:(e,el)=>{if(el&&el.length)viewIT('system',null,window._IT_SYSLABELS[el[0].index]);},
-      plugins:{legend:{position:'bottom',labels:{font:{size:10},usePointStyle:true}},datalabels:{display:false}},
-      scales:{x:{stacked:true,beginAtZero:true,grid:{color:'#E0E8FF'}},y:{stacked:true,grid:{display:false},ticks:{font:{size:10}}}}}});
-
-  // Lowest-health systems table (click a row to view that branch+system record)
-  const tb=document.getElementById('it-tbody');
-  if(tb){
-    const rows=srcB.map(r=>({...r,hp:(+r.Total>0&&r.Working!=null)?Math.round((+r.Working)/(+r.Total)*100):(+r.Health||0)}))
-      .filter(r=>+r.Total>0).sort((a,b)=>a.hp-b.hp).slice(0,14);
-    tb.innerHTML=rows.map(r=>{
-      const hc=r.hp>=90?'#059669':r.hp>=70?'#D97706':'#DC2626';
-      return `<tr style="cursor:pointer" onclick="viewIT('system','${_escAttr(r.Branch)}','${_escAttr(r.System)}')">
-        <td style="padding:8px 10px;border-bottom:1px solid #F1F5F9;"><span class="bd b${r.Branch}"></span> ${r.Branch}</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #F1F5F9;">${r.System}</td>
-        <td style="padding:8px 10px;text-align:center;border-bottom:1px solid #F1F5F9;">${fi(+r.Total||0)}</td>
-        <td style="padding:8px 10px;text-align:center;border-bottom:1px solid #F1F5F9;color:#059669;">${fi(+r.Working||0)}</td>
-        <td style="padding:8px 10px;text-align:center;border-bottom:1px solid #F1F5F9;color:#DC2626;">${fi(+r.NotWorking||0)}</td>
-        <td style="padding:8px 10px;text-align:center;border-bottom:1px solid #F1F5F9;font-weight:700;color:${hc}">${r.hp}%</td></tr>`;
-    }).join('')||'<tr><td colspan="7" class="no-data">No data</td></tr>';
+  /* the switch is rebuilt on every render so a branch that starts inspecting appears */
+  var sw = document.getElementById('it-sw');
+  if (sw) sw.innerHTML = '<div class="it-bsw"><span>BRANCH</span>' +
+    '<button class="' + (_IT_BR ? '' : 'on') + '" onclick="itSetBranch(\'\')">All branches</button>' +
+    itBranches().map(function (b) {
+      return '<button class="' + (_IT_BR === b ? 'on' : '') + '" onclick="itSetBranch(' +
+        JSON.stringify(b).replace(/"/g,'&quot;') + ')">' + _itEsc(b) + '</button>'; }).join('') +
+    '</div>';
+  var fn = document.getElementById('it-fn');
+  if (fn) fn.textContent = _IT_BR || 'All Branches';
+  try { itRenderKpis(); }    catch (e) { console.error('IT kpis:', e && e.message); }
+  try { itRenderCov(); }     catch (e) { console.error('IT coverage:', e && e.message); }
+  try { itRenderStock(); }   catch (e) { console.error('IT stock:', e && e.message); }
+  try { itRenderChecks(); }  catch (e) { console.error('IT checks:', e && e.message); }
+  try { itRenderIssues(); }  catch (e) { console.error('IT issues:', e && e.message); }
+  try { itRenderTickets(); } catch (e) { console.error('IT tickets:', e && e.message); }
+  try { itRenderLedger(); }  catch (e) { console.error('IT ledger:', e && e.message); }
+  var P = itPeriod(), foot = document.getElementById('it-foot');
+  if (foot) foot.innerHTML = P
+    ? 'Read from <b>PBES IT Inspection &amp; Asset System</b> \u00b7 ' +
+      _itShort(P.from) + ' \u2013 ' + _itShort(P.to) + ' \u00b7 ' +
+      _itRows('Inspection_Log').length.toLocaleString('en-IN') + ' checks recorded. ' +
+      'Every figure above opens the records behind it.'
+    : '';
+}
+function renderIT(){ if (window.loadIt) loadIt(false); else _itRender(); }
+async function loadIt(force){
+  if (_itLoading) return;
+  if (_itLoaded && !force) { _itRender(); return; }
+  _itLoading = true;
+  try { _itRender(); } catch (e) {}
+  try {
+    var session = null;
+    try { var sres = await sb.auth.getSession(); session = sres && sres.data && sres.data.session; }
+    catch (e) {}
+    if (!session) return;
+    var res = await _lazyFetch('it', force, session, 55000);
+    if (!res.ok) throw new Error('HTTP ' + res.status + ' from /api/data?section=it');
+    var d = await res.json();
+    if (d && d.error) throw new Error(d.message || 'Upstream error');
+    _IT = (d && d.IT_RAW) ? d.IT_RAW : null;
+    _IT_BRNAME = _IT_ASSET = _IT_CHECK = null;
+    _itLoaded = true; window.__itErr = '';
+  } catch (e) {
+    window.__itErr = String(e && e.message || e);
+  } finally {
+    _itLoading = false;
+    try { _itRender(); } catch (e) {}
   }
 }
-function viewIT(kind,branch,system){
-  const D=_itData(); const health=D.health||[]; const assets=D.assets||[];
-  /* The same snapshot the tiles count - each branch-and-system pair's latest
-     check, not every month's check added together. Without this a tile reading
-     3,923 assets opened records adding up to 18,795. */
-  const snap=(window._IT_CURROWS&&window._IT_CURROWS.length)?window._IT_CURROWS:null;
-  const base=snap||(health.length?health:assets);
-  // Honor the currently-selected system category (dropdown) unless a specific system was clicked.
-  const selSys=(window._IT_SYS && window._IT_SYS!=='ALL')?window._IT_SYS:null;
-  const sysFilter=system||selSys||null;
-  const bf=r=>(!branch)?(fBranch==='ALL'||r.Branch===fBranch):(r.Branch===branch);
-  let rows=base.filter(bf);
-  if(sysFilter) rows=rows.filter(r=>r.System===sysFilter);
-  if(kind==='down') rows=rows.filter(r=>(+r.NotWorking||0)>0);
-  else if(kind==='pending') rows=rows.filter(r=>(+r.Pending||0)>0);
-  const cols=[{key:'Branch',label:'Branch'},{key:'System',label:'System'},{key:'Total',label:'Total'},{key:'Working',label:'Working'},{key:'NotWorking',label:'Not Working'},{key:'Pending',label:'Pending'},{key:'Health',label:'Health %'},{key:'Remarks',label:'Remarks',maxW:'240px'}];
-  const bl=branch||(fBranch==='ALL'?'All Branches':fBranch);
-  const sysLabel=sysFilter?(' · '+sysFilter):'';
-  const title=kind==='down'?'🔴 Not-Working Assets':kind==='pending'?'⏳ Pending Assets':(kind==='system'&&system)?('🖥️ '+system):'🖥️ IT Assets';
-  /* The cards above count UNITS - one row can carry 245 cameras - so the
-     drill-down leads with the same figure and then says how many rows hold it. */
-  const _u=k=>rows.reduce((a,r)=>a+(+r[k]||0),0);
-  const units=kind==='down'?_u('NotWorking'):kind==='pending'?_u('Pending'):_u('Total');
-  const uLab=kind==='down'?'not working':kind==='pending'?'pending':'assets';
-  openModal(title,`${fi(units)} ${uLab} across ${rows.length} record(s) · ${bl}${sysLabel}`,rows,cols);
-}
+window.loadIt = loadIt;
+window._itRepaint = function () { try { _itRender(); } catch (e) {} };
+
 
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -43589,22 +43698,37 @@ function cgCollect(){
        A row with no usable date cannot be placed in time; it is kept only when
        the branch and system have no dated check at all, so a sheet without
        dates still reports something rather than nothing. */
-    const itAll = (window._IT && window._IT.health) ? window._IT.health.filter(r => r.Branch === b) : [];
-    const itLatest = {};
-    itAll.forEach(r => {
-      const k = String(r.System || '');
-      const t = cgDate(r.Date);
-      const cur = itLatest[k];
-      if (!cur) { itLatest[k] = { t: t, r: r }; return; }
-      if (t !== null && (cur.t === null || t > cur.t)) itLatest[k] = { t: t, r: r };
-    });
-    const it = Object.keys(itLatest).map(k => itLatest[k].r);
-    const itTot = it.reduce((a, r) => {
-      /* Never fewer than the check itself accounted for, or a branch can show
-         more working assets than it owns. */
-      const counted = cgNum(r.Working) + cgNum(r.NotWorking) + cgNum(r.Pending);
-      return a + Math.max(cgNum(r.Total), counted);
-    }, 0);
+    /* ── IT, FROM THE INSPECTION SYSTEM ── (30 December 2026)
+       The old two-tab feed is gone; this reads the asset register of the IT
+       app. Like syllabus above, that register arrives with its own tab, so it
+       is only here once the IT tab has been opened — reported as nothing
+       rather than as zero assets, which would read as a branch owning no
+       equipment. The shape handed on is unchanged, so every card, column and
+       drill-down below still reads total, down and rows. */
+    const itAll = (window._IT && window._IT.tabs && window._IT.tabs.Asset_Stock)
+      ? (function () {
+          var t = window._IT.tabs.Asset_Stock, ix = {};
+          t.hdr.forEach(function (h, i) { ix[String(h).trim()] = i; });
+          var brName = {};
+          var cb = window._IT.tabs.Cfg_Branches;
+          if (cb) { var bx = {}; cb.hdr.forEach(function (h, i) { bx[String(h).trim()] = i; });
+            (cb.rows || []).forEach(function (r) { brName[r[bx.Branch_ID]] = r[bx.Branch_Name]; }); }
+          var an = {};
+          var ca = window._IT.tabs.Cfg_Assets;
+          if (ca) { var ax = {}; ca.hdr.forEach(function (h, i) { ax[String(h).trim()] = i; });
+            (ca.rows || []).forEach(function (r) { an[r[ax.Asset_ID]] = r[ax.Asset_Name]; }); }
+          return (t.rows || []).map(function (r) {
+            return { Branch: brName[r[ix.Branch_ID]] || r[ix.Branch_ID],
+                     System: an[r[ix.Asset_ID]] || r[ix.Asset_ID],
+                     Total: r[ix.Total], Working: r[ix.Working],
+                     NotWorking: r[ix.Under_Repair],
+                     Date: r[ix.Last_Updated],
+                     Remarks: '' };
+          }).filter(function (r) { return r.Branch === b; });
+        })()
+      : [];
+    const it = itAll;
+    const itTot  = it.reduce((a, r) => a + cgNum(r.Total), 0);
     const itDown = it.reduce((a, r) => a + cgNum(r.NotWorking), 0);
     const itMonth = (() => {
       const ts = it.map(r => cgDate(r.Date)).filter(t => t !== null);
