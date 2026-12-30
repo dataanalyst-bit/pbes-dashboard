@@ -6,7 +6,7 @@
 //      name, trigger names and source workbook ids, which is operator
 //      information and no part of running a campus; and it needs no branch
 //      filter for the same reason — there is nothing in it belonging to a
-//      campus.   
+//      campus.
 // v7 — ?section=tlog → the GPS travel log behind the Transport tab's Travel
 //      Logs switch. Added to ALLOWED_SECTIONS, and branch-filtered in step 4:
 //      the rows name every vehicle and every movement time at every campus, and
@@ -528,6 +528,7 @@ export async function onRequestGet({ request, env }) {
   if (section === "term1") return withCookie(json(filterTablesByBranch(data, userBranch, "TERM1_RAW")));
   if (section === "ptm4")  return withCookie(json(filterTablesByBranch(data, userBranch, "PTM4_RAW")));
   if (section === "iit")   return withCookie(json(filterTablesByBranch(data, userBranch, "IIT_RAW")));
+  if (section === "it")    return withCookie(json(filterItByBranch(data, userBranch)));
   // The meeting transcript is one group-wide document with no branch column;
   // filtering it by branch would blank it for every principal.
   if (section === "meet")  return withCookie(json(data));
@@ -795,6 +796,55 @@ function filterTablesByBranch(data, branch, wrapper) {
     }
   });
   return { ...data, [wrapper]: out };
+}
+
+/* ── THE IT INSPECTION SYSTEM ── (30 December 2026)
+   IT_RAW nests its tables one level deeper than the other sections, under
+   .tabs, and it keys branches by ID (BR-PCH) rather than by name, so
+   filterTablesByBranch above cannot be pointed at it.
+
+   The checks, issues and tickets name the member of staff who raised them and
+   carry free-text notes about a campus's equipment, so a branch account gets
+   its own rows and no one else's. The Cfg_ tables are configuration — the
+   branch list, the asset catalogue, the checklist — and are the same for
+   everybody, so they pass through whole; without them the report could not
+   turn an ID into a name. */
+function filterItByBranch(data, branch) {
+  const src = data && data.IT_RAW;
+  if (!src || !src.tabs) return data;
+  // branch name on the account → the ID the IT app writes
+  let wantId = null;
+  const cb = src.tabs.Cfg_Branches;
+  if (cb && Array.isArray(cb.hdr) && Array.isArray(cb.rows)) {
+    const iId = cb.hdr.indexOf("Branch_ID"), iNm = cb.hdr.indexOf("Branch_Name");
+    if (iId >= 0 && iNm >= 0) {
+      for (const r of cb.rows) {
+        if (sameBranch(r[iNm], branch)) { wantId = String(r[iId]); break; }
+      }
+    }
+  }
+  const tabs = {};
+  Object.keys(src.tabs).forEach((name) => {
+    const tab = src.tabs[name];
+    if (!tab || !Array.isArray(tab.hdr) || !Array.isArray(tab.rows)) { tabs[name] = tab; return; }
+    if (name.indexOf("Cfg_") === 0) { tabs[name] = tab; return; }
+    const col = tab.hdr.indexOf("Branch_ID");
+    if (col < 0) { tabs[name] = tab; return; }
+    /* No ID for this account's branch means no match is possible. Sending the
+       unfiltered table would hand every campus's records over, so an empty
+       one goes instead and says why. */
+    const rows = wantId === null ? [] : tab.rows.filter((r) => String(r[col]) === wantId);
+    tabs[name] = { ...tab, rows };
+    if (tab.rows.length && !rows.length) {
+      tabs[name]._branchFilter = {
+        branch, before: tab.rows.length, after: 0,
+        note: wantId === null
+          ? "The branch on your account (" + branch + ") is not in the IT system's branch list."
+          : "No row in this tab belongs to " + branch + ".",
+      };
+    }
+  });
+  return { ...data, IT_RAW: { ...src, tabs } };
 }
 
 // ── Filters individual-record datasets down to one branch ──
