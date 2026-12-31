@@ -6889,6 +6889,28 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-it .it-cb .t i{display:block;height:100%;border-radius:5px;background:#2563eb}
 #pane-it .it-cb .v{text-align:right;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
 #pane-it .it-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+/* the drill-down list: two marks up front, the record on a tap */
+.cs-item{border:1px solid var(--bor);border-radius:12px;margin-bottom:8px;background:var(--sur);overflow:hidden}
+.cs-row{display:grid;grid-template-columns:auto minmax(140px,1fr) 128px 128px 22px;gap:12px;align-items:center;
+  width:100%;background:none;border:0;padding:11px 14px;cursor:pointer;font:inherit;text-align:left}
+.cs-row:hover{background:#F6F9FF}
+.cs-row .n{font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.25;min-width:0}
+.cs-row .n em{display:block;font-style:normal;font-size:11.5px;font-weight:500;color:var(--txm);
+  margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-row .s{text-align:right}
+.cs-row .s i{display:block;font-style:normal;font-size:10px;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--txl);font-weight:700;margin-bottom:2px}
+.cs-row .c{font-size:15px;color:var(--txl);text-align:center}
+.cs-sc{display:inline-block;font-size:14.5px;font-weight:800;font-variant-numeric:tabular-nums;
+  padding:2px 9px;border-radius:7px}
+.cs-sc em{font-style:normal;font-size:10.5px;font-weight:600;opacity:.65;margin-left:1px}
+.cs-sc.g{background:#DCFCE7;color:#166534}
+.cs-sc.a{background:#FEF3C7;color:#92400E}
+.cs-sc.r{background:#FEE2E2;color:#991B1B}
+.cs-sc.none{background:#F1F5F9;color:#94A3B8}
+.cs-det{padding:2px 14px 13px;border-top:1px solid var(--bor)}
+@media(max-width:620px){.cs-row{grid-template-columns:auto 1fr 22px;row-gap:8px}
+  .cs-row .s{grid-column:2/3;text-align:left}}
 .cs-hrcov{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin:2px 0 10px}
 .cs-hrcov>div{position:relative;background:#fff;border:1px solid #e2e8f0;border-radius:10px;
   padding:11px 13px 14px;overflow:hidden}
@@ -33403,10 +33425,52 @@ function _contIsMgmt() {
   return !role && !window._USER_BRANCH;
 }
 var _contPick2 = {}, _contPid = 0;
+/* ══ THE DRILL-DOWN: A LIST FIRST, THE DETAIL ON A TAP ══ (31 Dec 2026)
+
+   This used to print every person's full record at once. Opening "43 leaving"
+   produced forty-three expanded cards — employee id, qualification, their
+   reason, every observation, every R&R mark — and the one thing you actually
+   wanted to compare across them was buried.
+
+   So the list leads with the two numbers that matter when you are deciding
+   about a teacher: the lesson observation average out of 5, and the R&R mark
+   out of 100. Tap a row and that person's full record opens underneath.
+
+   The two scores are deliberately NOT combined. One is out of 5 and the other
+   out of 100, they come from different sheets and different observers, and a
+   single blended figure would hide which of the two is weak. A dash means no
+   mark under that name, which is not the same as a low one. */
+var _CS_OPEN = {};
+window.csRowToggle = function (id, i) {
+  var k = id + ':' + i, el = document.getElementById('csd-' + k);
+  var hd = document.getElementById('csh-' + k);
+  if (!el) return;
+  var open = el.style.display !== 'none';
+  el.style.display = open ? 'none' : '';
+  _CS_OPEN[k] = !open;
+  if (hd) hd.setAttribute('aria-expanded', open ? 'false' : 'true');
+  var car = document.getElementById('csc-' + k);
+  if (car) car.textContent = open ? '\u203A' : '\u2304';
+};
+function _csScorePill(v, max, band){
+  if (v == null) return '<span class="cs-sc none">\u2013</span>';
+  return '<span class="cs-sc ' + band + '">' + (Math.round(v * 10) / 10) +
+    '<em>/' + max + '</em></span>';
+}
 function contOpen(id) {
   var P = _contPick2[id]; if (!P || !P.rows.length) return;
   var e = _admEsc;
-  var body = P.rows.map(function (r) {
+  var one = P.rows.length === 1;
+  var body = P.rows.map(function (r, i) {
+    var k = id + ':' + i;
+    /* the two marks, each on its own scale */
+    var ob = (typeof CS_BY !== 'undefined' && CS_BY) ? CS_BY[csKeyOf(r)] : null;
+    var rn = (typeof CS_RNBY !== 'undefined' && CS_RNBY) ? CS_RNBY[csKeyOf(r)] : null;
+    var obV = ob && ob.avg != null ? ob.avg : null;
+    var rnV = rn && rn.avg != null ? rn.avg : null;
+    var obB = obV == null ? 'none' : obV >= 4 ? 'g' : obV >= 3 ? 'a' : 'r';
+    var rnB = rnV == null ? 'none' : rnV >= 85 ? 'g' : rnV >= 70 ? 'a' : 'r';
+
     var bits = [];
     [['Employee ID', r.empId], ['Designation', r.designation], ['Department', r.department],
      ['Joined', r.doj], ['Years at PBES', r.yearsService], ['Qualification', r.qualification],
@@ -33415,7 +33479,7 @@ function contOpen(id) {
         e(x[0]) + '</span> <b style="font-weight:600">' + e(x[1]) + '</b></span>'); });
     var notes = [];
     [['Their answer', r.answerRaw], ['Reason given', r.reason],
-     ['Proposed last day', r.lastDay], ['Satisfaction (1–5)', r.satisfaction],
+     ['Proposed last day', r.lastDay], ['Satisfaction (1\u20135)', r.satisfaction],
      ['Training wanted', r.training], ['Expectations', r.expectations],
      ['Concern for Management', r.concern], ['Wants a change of role', r.roleChange],
      ['Role preference', r.rolePref]].forEach(function (x) {
@@ -33423,24 +33487,34 @@ function contOpen(id) {
       if (v && !/^(na|n\/a|nil|no|none|-)$/i.test(v))
         notes.push('<div style="margin-top:5px"><span style="color:var(--txl)">' + e(x[0]) +
           '</span> &middot; ' + e(v) + '</div>'); });
-    return '<div style="border:1px solid var(--bor);border-radius:12px;padding:12px 14px;' +
-      'margin-bottom:10px;background:var(--sur)">' +
-      '<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:5px">' +
-        _admDot(r.branch) + '<b style="font-size:15.5px">' +
-        (e(r.name) || '<span style="color:var(--txm)">no name on the response</span>') + '</b>' +
-        '<span style="margin-left:auto;color:var(--txm);font-size:12.5px">' + e(r.branch) +
-        (r.timestamp ? ' · ' + e(r.timestamp) : '') + '</span></div>' +
+
+    var openNow = one || _CS_OPEN[k];
+    var head = '<button class="cs-row" id="csh-' + k + '" aria-expanded="' +
+      (openNow ? 'true' : 'false') + '" onclick="csRowToggle(' +
+      JSON.stringify(id).replace(/"/g,'&quot;') + ',' + i + ')">' +
+      '<span class="d">' + _admDot(r.branch) + '</span>' +
+      '<span class="n">' + (e(r.name) || 'no name on the response') +
+        '<em>' + e(r.branch) + (r.designation ? ' \u00b7 ' + e(r.designation) : '') + '</em></span>' +
+      '<span class="s"><i>Observation</i>' + _csScorePill(obV, 5, obB) + '</span>' +
+      '<span class="s"><i>R&amp;R</i>' + _csScorePill(rnV, 100, rnB) + '</span>' +
+      '<span class="c" id="csc-' + k + '">' + (openNow ? '\u2304' : '\u203A') + '</span>' +
+      '</button>';
+
+    var detail = '<div class="cs-det" id="csd-' + k + '"' + (openNow ? '' : ' style="display:none"') + '>' +
       (bits.length ? '<div style="font-size:13px;color:var(--txm);line-height:1.9">' +
-        bits.join('<span style="color:var(--bor)"> · </span>') + '</div>' : '') +
+        bits.join('<span style="color:var(--bor)"> \u00b7 </span>') + '</div>' : '') +
       (notes.length ? '<div style="font-size:13px;line-height:1.6;margin-top:7px">' +
         notes.join('') + '</div>' : '') +
       (typeof csObsBlock === 'function' ? csObsBlock(r) : '') +
       (typeof csHrBlock === 'function' ? csHrBlock(r) : '') +
       (typeof csRnBlock === 'function' ? csRnBlock(r) : '') +
-    '</div>';
+      '</div>';
+
+    return '<div class="cs-item">' + head + detail + '</div>';
   }).join('');
+
   _admModal(P.t, _admN(P.rows.length) + ' ' + (P.rows.length === 1 ? 'person' : 'people') +
-    ' · ' + P.s, body);
+    ' \u00b7 ' + P.s + (one ? '' : ' \u00b7 tap a name for the full record'), body);
 }
 
 /* The section is fetched when the tab is opened, like the other heavy tabs.
