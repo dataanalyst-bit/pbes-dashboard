@@ -6799,7 +6799,10 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 @media(max-width:900px){#pane-cont .cs-grid{grid-template-columns:minmax(0,1fr)}}
 #pane-cont .cs-mini.wide{grid-column:1/-1}
 #pane-cont .cs-mini h5{margin:0 0 9px;font-size:12px;font-weight:800;color:var(--tx);line-height:1.4}
-#pane-cont table.cs-t2{width:100%;border-collapse:collapse}
+#pane-cont table.cs-t2{width:100%;border-collapse:collapse;min-width:720px}
+/* these people tables now carry the other panel's columns too, so they
+   scroll sideways on a narrow screen instead of crushing the names */
+#pane-cont .cs-mini.wide{overflow-x:auto}
 #pane-cont table.cs-t2 th{font-size:10.5px;font-weight:800;color:var(--txm);text-align:left;
   padding:7px 9px;background:var(--bg);border-bottom:1px solid var(--bor);text-transform:uppercase;
   letter-spacing:.03em;white-space:nowrap}
@@ -6893,6 +6896,7 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-it .it-cb .v{text-align:right;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
 #pane-it .it-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
 /* the drill-down list: two marks up front, the record on a tap */
+.cs-people th em{font-style:normal;font-weight:600;opacity:.6;font-size:10px}
 .cs-why{font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:0 14px 9px;margin-top:-6px}
 .cs-why.c{color:#166534}
 .cs-why.w{color:#92400E}
@@ -33450,6 +33454,35 @@ var _contPick2 = {}, _contPid = 0;
    out of 100, they come from different sheets and different observers, and a
    single blended figure would hide which of the two is weak. A dash means no
    mark under that name, which is not the same as a low one. */
+/* ══ THE SAME FACTS, READ FROM EITHER SIDE ══ (31 December 2026)
+   The three panels below each answered one question and made you open a name
+   to get the rest: HR follow-up knew the decision but not the marks, lesson
+   observation knew the marks but not whether the teacher was leaving.
+
+   These helpers put the other side's columns into both tables, read from the
+   same joins the panels already use, so the two can never disagree. */
+function csMarkOf(r){
+  var ob = (typeof CS_BY   !== 'undefined' && CS_BY)   ? CS_BY[csKeyOf(r)]   : null;
+  var rn = (typeof CS_RNBY !== 'undefined' && CS_RNBY) ? CS_RNBY[csKeyOf(r)] : null;
+  var o = ob && ob.avg != null ? ob.avg : null;
+  var n = rn && rn.avg != null ? rn.avg : null;
+  return { obs: o, rnr: n,
+           obsB: o == null ? 'none' : o >= 4 ? 'g' : o >= 3 ? 'a' : 'r',
+           rnrB: n == null ? 'none' : n >= 85 ? 'g' : n >= 70 ? 'a' : 'r' };
+}
+function csMarkCell(v, max, band){
+  if (v == null) return '<td class="n"><span class="cs-pct">\u2013</span></td>';
+  return '<td class="n"><span class="cs-pct ' + band + '">' +
+    (max === 5 ? v.toFixed(2) : Math.round(v * 10) / 10) + '</span></td>';
+}
+/* the HR side of one person, for the observation table */
+function csHrOfRow(r){
+  var h = (typeof csHrOf === 'function') ? csHrOf(r) : null;
+  if (!h) return null;
+  var was = String(r.formAnswer !== undefined ? r.formAnswer : r.answer || '').toLowerCase();
+  return { st: h.st, rem: h.rem || h.prin || h.rec, raw: h.raw, fin: h.fin,
+           moved: !!(h.fin && was && h.fin !== was), was: was };
+}
 var _CS_OPEN = {};
 window.csRowToggle = function (id, i) {
   var k = id + ':' + i, el = document.getElementById('csd-' + k);
@@ -53686,7 +53719,10 @@ function csPaintObs(){
     ' member of staff who has been observed' + (CS_OBR ? ' at ' + csEsc(CS_OBR) : '') +
     ' \u2014 weakest mark first. Tap a name for their full record.</h5>' +
     '<table class="cs-t2 cs-people"><thead><tr><th>Name</th><th>Branch</th><th>Role</th>' +
-    '<th class="n">Lessons seen</th><th class="n">Average mark</th></tr></thead><tbody>' +
+    '<th class="n">Lessons seen</th><th class="n">Average mark</th>' +
+    '<th title="Whether HR has held the continuation discussion with them">HR status</th>' +
+    '<th title="What HR recorded as the teacher\u2019s final decision">Final decision</th>' +
+    '<th>HR discussion</th></tr></thead><tbody>' +
     list.map(function (p) {
       var id = csPick(p.t.name, p.t.branch + ' \u00b7 ' + CS_SUB[CS_OPICK] + ' \u00b7 ' +
         p.n + ' lessons seen \u00b7 average ' + p.avg.toFixed(2), [p.t.row]);
@@ -53696,7 +53732,27 @@ function csPaintObs(){
         '<td>' + csEsc(p.t.branch) + '</td><td class="rl">' + csEsc(p.t.role || '\u2013') + '</td>' +
         '<td class="n">' + p.n + '</td>' +
         '<td class="n"><span class="cs-pct ' + band(p.avg) + '">' + p.avg.toFixed(2) +
-        '</span></td></tr>'; }).join('') +
+        '</span></td>' +
+        (function () {
+          var h = csHrOfRow(p.t.row);
+          if (!h) return '<td>\u2013</td><td>\u2013</td><td>\u2013</td>';
+          /* A teacher who said they would continue is never called by HR, so a
+             blank here means "not needed", not "not done". Saying "pending" of
+             them would read as work outstanding that nobody owes. */
+          var needed = h.was === 'leave' || h.was === 'discuss';
+          var stTxt = h.st ? h.st : (needed ? 'pending' : '\u2014 not required');
+          var stCls = h.st ? (/complet/i.test(h.st) ? 'g' : 'a') : (needed ? 'a' : '');
+          return '<td>' + (stCls ? '<span class="cs-pill ' + stCls + '">' + csEsc(stTxt) + '</span>'
+                                 : '<span class="cs-mut">' + csEsc(stTxt) + '</span>') + '</td>' +
+            '<td>' + (h.raw
+              ? '<span class="cs-pill ' + (h.fin === 'stay' ? 'g' : h.fin === 'leave' ? 'r' : 'a') +
+                '">' + csEsc(h.raw) + '</span>' +
+                (h.moved ? '<span class="cs-chg">changed</span>' : '')
+              : '<span class="cs-mut">\u2013</span>') + '</td>' +
+            '<td class="rm">' + (h.rem ? csEsc(h.rem)
+              : '<span class="cs-mut">no remark written</span>') + '</td>';
+        })() +
+        '</tr>'; }).join('') +
     '</tbody></table>' +
     (S.per.length > 12 ? '<button class="cs-more" onclick="window.csObsMore()">' +
       (CS_OMORE ? 'Show the weakest 12' : 'Show all ' + S.per.length) + '</button>' : '') + '</div>';
@@ -54089,7 +54145,10 @@ function csHrPaint(){
       (CS_HBR ? ' at ' + csEsc(CS_HBR) : ' across all branches') +
       ' \u2014 ' + csEsc(set[3]) + '. Tap a name for their full record.</h5>' +
       '<table class="cs-t2 cs-people"><thead><tr><th>Name</th><th>Branch</th><th>Role</th>' +
-      '<th>Said on the form</th><th>Final decision</th><th>HR remark</th></tr></thead><tbody>' +
+      '<th>Said on the form</th><th>Final decision</th>' +
+      '<th class="n" title="Average lesson observation mark, out of 5">Obs <em>/5</em></th>' +
+      '<th class="n" title="Average R&amp;R observation mark, out of 100">R&amp;R <em>/100</em></th>' +
+      '<th>HR remark</th></tr></thead><tbody>' +
       shown.map(function (x) {
         var note = x.h.rem || x.h.prin || x.h.rec;
         var id = csPick(x.name, x.branch + ' \u00b7 form answer ' + lab(x.was) +
@@ -54102,6 +54161,8 @@ function csHrPaint(){
           '<td>' + csEsc(x.branch) + '</td><td class="rl">' + csEsc(x.role || '\u2013') + '</td>' +
           '<td>' + pill(x.was, 0) + '</td>' +
           '<td>' + pill(x.now, 1) + (x.moved ? '<span class="cs-chg">changed</span>' : '') + '</td>' +
+          (function () { var m = csMarkOf(x.row);
+            return csMarkCell(m.obs, 5, m.obsB) + csMarkCell(m.rnr, 100, m.rnrB); })() +
           '<td class="rm">' + (note ? csEsc(note)
             : '<span class="cs-mut">no remark written</span>') + '</td></tr>'; }).join('') +
       '</tbody></table>' +
