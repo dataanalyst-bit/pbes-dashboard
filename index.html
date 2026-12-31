@@ -9288,12 +9288,15 @@ table.cs-obt td.rm{white-space:normal;overflow-wrap:anywhere;min-width:280px;max
           <h3>Coordinator Performance and Ranking</h3></div></div>
         <div class="sub">Each coordinator scored on the stages they actually hold, from the branch allotment.
           A coordinator covering 6 to 10 is scored on 6–8 and 9–10 together; one holding Prep alone is scored on Prep.
-          Click a row to open the stage detail behind it. Prep coordinators appear only under Prep, not in CBSE or CAIE. These filters work with the global month and branch selections.</div>
+          Click a row to open the stage detail behind it. Pick as many stage bands as you like — a coordinator
+          shows if any of their stages is selected. These filters work with the global month and branch selections.</div>
         <div class="au-coord-switch" id="au-coord-switch" role="group" aria-label="Filter coordinator performance">
           <button type="button" data-co-filter="ALL" class="on" aria-pressed="true">ALL</button>
-          <button type="button" data-co-filter="PREP" aria-pressed="false">Prep</button>
-          <button type="button" data-co-filter="CBSE" aria-pressed="false">CBSE</button>
-          <button type="button" data-co-filter="CAIE" aria-pressed="false">CAIE</button>
+          <button type="button" data-co-filter="0" aria-pressed="false">Prep</button>
+          <button type="button" data-co-filter="1" aria-pressed="false">1 &amp; 2</button>
+          <button type="button" data-co-filter="2" aria-pressed="false">3 to 5</button>
+          <button type="button" data-co-filter="3" aria-pressed="false">6 to 8</button>
+          <button type="button" data-co-filter="4" aria-pressed="false">9 to 10</button>
         </div>
         <div id="au-coord"></div>
       </div>
@@ -26211,6 +26214,14 @@ window.AUDIT = (function () {
 
   /* the branch rail: it drives the page's own branch filter rather than keeping
      a second one, so the rail and the bar at the top can never disagree */
+  /* A campus that runs both curricula appears twice in the audit source,
+     once plainly and once as "<campus> CAIE". The plain one is the CBSE
+     stream, so name it: an unlabelled button next to a CAIE one reads as
+     the whole campus. Campuses with only one stream keep their own name. */
+  function railLabel(b){
+    if (/ CAIE$/.test(b)) return b;
+    return D.branches.indexOf(b + ' CAIE') >= 0 ? b + ' CBSE' : b;
+  }
   function railHTML(){
     var all = netT();
     return '<div class="au-rail"><div class="lbl">Branch</div>' +
@@ -26219,7 +26230,7 @@ window.AUDIT = (function () {
       D.branches.map(function (b) {
         var t = brT(b), v = t ? A.score(t) : null;
         return '<button data-b="' + esc(b) + '" class="' + (heatScope() === b ? 'on' : '') + '">' +
-          esc(b) + '<span>' + (v === null ? '\u2014' : Math.round(v) + '%') + '</span></button>';
+          esc(railLabel(b)) + '<span>' + (v === null ? '\u2014' : Math.round(v) + '%') + '</span></button>';
       }).join('') + '</div>';
   }
   function wireRail(host){
@@ -26512,13 +26523,23 @@ window.AUDIT = (function () {
     'Gowdavalli': 'Ms. Poonam Jha'
   };
   /* stage indices into A.GRADES = ['Prep','1 & 2','3–5','6–8','9–10'] */
-  var COORD_FILTER = 'ALL';
+  /* Which stage bands the coordinator table is showing. More than one may be
+     picked, so this is a set of indices; empty means every band. A
+     coordinator appears when any stage of theirs is in the set, because most
+     of them hold two bands and a strict reading would hide them from both. */
+  var COORD_STAGES = {};
+  function coordStagesOn(){
+    return Object.keys(COORD_STAGES).filter(function (k){ return COORD_STAGES[k]; });
+  }
   var COORDS = [
     { n:'Ms. Poornima Raman',           b:'Bachupally', r:'CBSE Coordinator, 6 to 10',       g:[3,4] },
     { n:'Ms. Racha Swetha',             b:'Bachupally', sourceB:'Bachupally CAIE', r:'CAIE Coordinator, Stage 3 and 4', g:[2] },
     { n:'Ms. M Nirmaladevi',            b:'Bachupally', sourceB:'Bachupally CAIE', r:'CAIE Coordinator, Stage 1 & 2', g:[1] },
     { n:'Ms. Mekapothula Ramya',        b:'Bachupally', sourceB:'Bachupally CAIE', r:'CAIE Early Years Coordinator', g:[0] },
-    { n:'Ms. Dharshini',                b:'Bachupally', sourceB:'Bachupally CAIE', r:'HM CAIE, Stage 6 to 9', g:[3,4] },
+    /* 31 Dec — name and remit corrected. Grade 5 sits in the audit sheet's
+       bundled "3–5" column, so that column is counted for her as it is for
+       the Pocharam pair above. */
+    { n:'Ms. Darshni Baghel',           b:'Bachupally', sourceB:'Bachupally CAIE', r:'Grades 5-9 Cambridge', g:[2,3,4] },
     /* Roster change, 18 Nov 2026 — Pocharam: Ms. Sumana Maheshwari joined for Grades 1 to 4 and
        Ms. Srivalli moved to Grades 5 to 8. The audit sheet scores Grades 3, 4
        and 5 in one column, so that column sits with both of them. */
@@ -26536,13 +26557,6 @@ window.AUDIT = (function () {
     { n:'Ms. Asra Khan',                b:'Gowdavalli', r:'EY Coordinator & Prep',           g:[0]   },
     { n:'Ms. Madhavi Das',              b:'Gowdavalli', r:'Primary Coordinator, 1 to 5',     g:[1,2] }
   ];
-  /* Keesara and Boduppal are CBSE-only campuses. For the mixed campuses,
-     sourceB marks the curriculum-specific CAIE audit source; an unqualified
-     physical branch assignment is CBSE. */
-  function coordCurriculum(c){
-    if (c.b === 'Keesara' || c.b === 'Boduppal') return 'CBSE';
-    return c.sourceB ? 'CAIE' : 'CBSE';
-  }
 
   /* k is the styling key only \u2014 the thresholds and labels are unchanged. */
   var AWARDS = [
@@ -26655,7 +26669,8 @@ window.AUDIT = (function () {
           '<td class="nm"><span class="aw-rank' + (RK[i] <= 3 ? ' m' + RK[i] : '') + '">' +
             (RK[i] <= 3 ? MED[RK[i]-1] : '<span class="n">' + RK[i] + '</span>') + '</span></td>' +
           '<td class="nm"><b>' + A.esc(x.name) + '</b>' +
-            '<span class="aw-sub">' + A.esc(x.role) + ' \u00b7 ' + A.esc(x.b) + '</span></td>' +
+            '<span class="aw-sub">' + A.esc(x.role) + ' \u00b7 ' +
+              A.esc(railLabel(x.sourceB)) + '</span></td>' +
           A.GRADES.map(function(g, gi){ return cell(x, gi); }).join('') +
           '<td style="font-weight:800">' + awPct(x.v) + '</td>' +
           '<td style="color:var(--txm)">' + x.n + '</td>' +
@@ -26676,14 +26691,16 @@ window.AUDIT = (function () {
     if (!elP || !elC) return;
     var sw = $('au-coord-switch');
     if (sw) {
+      var on = coordStagesOn();
       sw.querySelectorAll('button[data-co-filter]').forEach(function(btn){
-        var active = btn.getAttribute('data-co-filter') === COORD_FILTER;
+        var key = btn.getAttribute('data-co-filter') || 'ALL';
+        var active = key === 'ALL' ? !on.length : !!COORD_STAGES[key];
         btn.classList.toggle('on', active);
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         btn.onclick = function(){
-          var next = btn.getAttribute('data-co-filter') || 'ALL';
-          if (next === COORD_FILTER) return;
-          COORD_FILTER = next;
+          if (key === 'ALL') { COORD_STAGES = {}; }
+          else if (COORD_STAGES[key]) { delete COORD_STAGES[key]; }
+          else { COORD_STAGES[key] = 1; }
           renderAwards();
         };
       });
@@ -26727,13 +26744,8 @@ window.AUDIT = (function () {
       /* Match both the physical campus and a curriculum-specific CAIE source
          when the audit view is narrowed to one of those source branches. */
       if (only && (c.sourceB || c.b) !== only && c.b !== only) return false;
-      /* Prep is a separate coordinator category. Anyone assigned to the
-         Prep stage is shown under PREP, not duplicated in CBSE or CAIE. */
-      var hasPrepAssignment = c.g.indexOf(0) >= 0;
-      if (COORD_FILTER === 'PREP' && !hasPrepAssignment) return false;
-      if ((COORD_FILTER === 'CBSE' || COORD_FILTER === 'CAIE') && hasPrepAssignment) return false;
-      if (COORD_FILTER === 'CBSE' && coordCurriculum(c) !== 'CBSE') return false;
-      if (COORD_FILTER === 'CAIE' && coordCurriculum(c) !== 'CAIE') return false;
+      var pick = coordStagesOn();
+      if (pick.length && !c.g.some(function (i){ return COORD_STAGES[String(i)]; })) return false;
       return true;
     }).map(function(c){
       var sourceBranch = c.sourceB || c.b;
