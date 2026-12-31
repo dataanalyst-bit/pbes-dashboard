@@ -6704,7 +6704,10 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-cont .cs-hd .bar{width:1px;height:20px;background:rgba(255,255,255,.4)}
 #pane-cont .cs-hd .sub{font-size:13px;font-style:italic;font-weight:600;color:rgba(255,255,255,.88)}
 
-#pane-cont table.cs-t{width:100%;border-collapse:collapse}
+#pane-cont table.cs-t{width:100%;border-collapse:collapse;min-width:760px}
+/* eight columns no longer fit a narrow screen, so the table scrolls
+   sideways instead of crushing the branch names */
+#pane-cont .cs-tw{overflow-x:auto}
 #pane-cont table.cs-t th{font-size:11.5px;font-weight:800;color:#1e3a8a;text-align:center;
   padding:11px 10px;background:#eef4ff;border-bottom:1px solid var(--bor);white-space:nowrap}
 #pane-cont .cs-card.adm table.cs-t th{color:#14532d;background:#edfcf3}
@@ -6890,6 +6893,13 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-it .it-cb .v{text-align:right;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
 #pane-it .it-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
 /* the drill-down list: two marks up front, the record on a tap */
+.cs-why{font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:0 14px 9px;margin-top:-6px}
+.cs-why.c{color:#166534}
+.cs-why.w{color:#92400E}
+.cs-why.m{color:#1d4ed8}
+.cs-brk{background:#F4F7FF;border:1px solid #E0E8FF;border-radius:10px;padding:9px 13px;
+  margin-bottom:11px;font-size:12.5px;color:#334155;line-height:1.5}
+.cs-brk b{font-weight:800;color:#0f172a}
 .cs-item{border:1px solid var(--bor);border-radius:12px;margin-bottom:8px;background:var(--sur);overflow:hidden}
 .cs-row{display:grid;grid-template-columns:auto minmax(140px,1fr) 128px 128px 22px;gap:12px;align-items:center;
   width:100%;background:none;border:0;padding:11px 14px;cursor:pointer;font:inherit;text-align:left}
@@ -33488,6 +33498,20 @@ function contOpen(id) {
         notes.push('<div style="margin-top:5px"><span style="color:var(--txl)">' + e(x[0]) +
           '</span> &middot; ' + e(v) + '</div>'); });
 
+    /* ══ WHY THIS PERSON IS IN THIS LIST ══ (31 December 2026)
+       Bachupally reads 17 leaving while only 12 carry a final decision of
+       "Not Continue", and the gap is not an error: three said No and HR has
+       not reached them yet, and two asked to discuss and ended up leaving.
+       Without that on the row the figure cannot be checked against the
+       response sheet, so each name now carries the reason it is counted
+       where it is. */
+    var was = String(r.formAnswer !== undefined ? r.formAnswer : r.answer || '').toLowerCase();
+    var nowA = String(r.answer || '').toLowerCase();
+    var fin = String(r.finalAnswer || '').trim();
+    var why = '', whyC = '';
+    if (r.hrMoved) { why = 'moved from ' + (CS_LBL[was] || was).toLowerCase(); whyC = 'm'; }
+    else if (fin)  { why = 'HR confirmed'; whyC = 'c'; }
+    else if (was === 'leave' || was === 'discuss') { why = 'HR not yet spoken'; whyC = 'w'; }
     var openNow = one || _CS_OPEN[k];
     var head = '<button class="cs-row" id="csh-' + k + '" aria-expanded="' +
       (openNow ? 'true' : 'false') + '" onclick="csRowToggle(' +
@@ -33498,7 +33522,8 @@ function contOpen(id) {
       '<span class="s"><i>Observation</i>' + _csScorePill(obV, 5, obB) + '</span>' +
       '<span class="s"><i>R&amp;R</i>' + _csScorePill(rnV, 100, rnB) + '</span>' +
       '<span class="c" id="csc-' + k + '">' + (openNow ? '\u2304' : '\u203A') + '</span>' +
-      '</button>';
+      '</button>' +
+      (why ? '<div class="cs-why ' + whyC + '">' + e(why) + '</div>' : '');
 
     var detail = '<div class="cs-det" id="csd-' + k + '"' + (openNow ? '' : ' style="display:none"') + '>' +
       (bits.length ? '<div style="font-size:13px;color:var(--txm);line-height:1.9">' +
@@ -33513,8 +33538,23 @@ function contOpen(id) {
     return '<div class="cs-item">' + head + detail + '</div>';
   }).join('');
 
+  /* the same three reasons, counted, so the total reconciles on sight */
+  var tally = { c: 0, w: 0, m: 0 };
+  P.rows.forEach(function (r) {
+    var w2 = String(r.formAnswer !== undefined ? r.formAnswer : r.answer || '').toLowerCase();
+    if (r.hrMoved) tally.m++;
+    else if (String(r.finalAnswer || '').trim()) tally.c++;
+    else if (w2 === 'leave' || w2 === 'discuss') tally.w++;
+  });
+  var sum = [];
+  if (tally.c) sum.push('<b>' + tally.c + '</b> confirmed by HR');
+  if (tally.w) sum.push('<b>' + tally.w + '</b> HR has not spoken to yet');
+  if (tally.m) sum.push('<b>' + tally.m + '</b> moved here after the HR discussion');
+  var lead = (!one && sum.length > 1)
+    ? '<div class="cs-brk">' + _admN(P.rows.length) + ' in all \u2014 ' + sum.join(' \u00b7 ') + '</div>'
+    : '';
   _admModal(P.t, _admN(P.rows.length) + ' ' + (P.rows.length === 1 ? 'person' : 'people') +
-    ' \u00b7 ' + P.s + (one ? '' : ' \u00b7 tap a name for the full record'), body);
+    ' \u00b7 ' + P.s + (one ? '' : ' \u00b7 tap a name for the full record'), lead + body);
 }
 
 /* The section is fetched when the tab is opened, like the other heavy tabs.
@@ -53453,18 +53493,31 @@ function csKpi(T, A){
 }
 
 function csTable(rows, label, kind){
+  /* ══ TWO MORE COLUMNS ══ (31 December 2026)
+     pend — the people HR has still to speak to: they said they would leave or
+       wanted to discuss, and no final decision has been recorded for them yet.
+       They are counted in Leaving or Want to Discuss as well, because until HR
+       settles it that is still where they stand; this column says how much of
+       those two numbers is not yet settled.
+     d2l — the ones who asked to discuss and, after the discussion, are not
+       continuing. They have already left the Want to Discuss column and been
+       added to Leaving, so this is the trail of why those two numbers moved. */
   var by = {}, order = ['Bachupally','Boduppal','Keesara','Pocharam','Gowdavalli'];
   rows.forEach(function (r) {
     var b = r.branch; if (!b) return;
-    var o = by[b] || (by[b] = { b: b, all: [], stay: [], leave: [], discuss: [] });
+    var o = by[b] || (by[b] = { b: b, all: [], stay: [], leave: [], discuss: [], pend: [], d2l: [] });
     o.all.push(r);
     if (o[r.answer]) o[r.answer].push(r);
+    var was = String(r.formAnswer !== undefined ? r.formAnswer : r.answer || '').toLowerCase();
+    var fin = String(r.finalAnswer || '').trim();
+    if (!fin && (was === 'leave' || was === 'discuss')) o.pend.push(r);
+    if (was === 'discuss' && r.answer === 'leave') o.d2l.push(r);
   });
   var ks = order.filter(function (b) { return by[b]; })
     .concat(Object.keys(by).filter(function (b) { return order.indexOf(b) < 0; }));
   if (!ks.length) return '';
-  var tot = { b: 'All Branches', all: [], stay: [], leave: [], discuss: [] };
-  ks.forEach(function (k) { ['all','stay','leave','discuss'].forEach(function (f) {
+  var tot = { b: 'All Branches', all: [], stay: [], leave: [], discuss: [], pend: [], d2l: [] };
+  ks.forEach(function (k) { ['all','stay','leave','discuss','pend','d2l'].forEach(function (f) {
     tot[f] = tot[f].concat(by[k][f]); }); });
   var num = function (o, f, cls, title, sub) {
     var v = o[f].length;
@@ -53484,6 +53537,10 @@ function csTable(rows, label, kind){
       '<td>' + num(o, 'stay', 'ok', 'staying', 'willing to continue') + '</td>' +
       '<td>' + num(o, 'discuss', 'warn', 'want to discuss', 'asked to speak to the Management first') + '</td>' +
       '<td>' + num(o, 'leave', 'bad', 'leaving', 'not willing to continue') + '</td>' +
+      '<td>' + num(o, 'pend', 'warn', 'HR discussion pending',
+        'said they would leave or wanted to discuss, and HR has not recorded a final decision yet') + '</td>' +
+      '<td>' + num(o, 'd2l', 'bad', 'moved from want to discuss into leaving',
+        'asked to discuss, and after the HR discussion the final decision was not to continue') + '</td>' +
       '<td><span class="cs-pw"><span class="cs-pct ' + cls + '">' + (p == null ? '\u2013' : p + '%') +
       '</span><span class="cs-trk"><i style="width:' + (p || 0) + '%;background:' + col +
       '"></i></span></span></td></tr>'; };
@@ -53496,10 +53553,15 @@ function csTable(rows, label, kind){
       ? '<div class="cs-effn">Includes HR\u2019s final decision for <b>' + CS_EFF.applied +
         '</b> ' + (CS_EFF.applied === 1 ? 'teacher' : 'teachers') +
         ' who changed their mind after the discussion.</div>' : '') +
-    '<table class="cs-t"><thead><tr><th>Branch</th><th>Responses</th><th>Staying</th>' +
-    '<th>Want to Discuss</th><th>Leaving</th><th>Staying %</th></tr></thead><tbody>' +
+    '<div class="cs-tw"><table class="cs-t"><thead><tr><th>Branch</th><th>Responses</th><th>Staying</th>' +
+    '<th>Want to Discuss</th><th>Leaving</th>' +
+    '<th title="Said they would leave or wanted to discuss, and HR has not recorded a final ' +
+      'decision yet. Already counted in the two columns to the left.">HR Discuss Pending</th>' +
+    '<th title="Asked to discuss, and after the HR discussion the final decision was not to ' +
+      'continue. Already moved out of Want to Discuss and into Leaving.">Discuss \u2192 Leaving</th>' +
+    '<th>Staying %</th></tr></thead><tbody>' +
     ks.map(function (k) { return line(by[k]); }).join('') +
-    (ks.length > 1 ? line(tot, true) : '') + '</tbody></table></div>';
+    (ks.length > 1 ? line(tot, true) : '') + '</tbody></table></div></div>';
 }
 
 function csSide(T, A){
