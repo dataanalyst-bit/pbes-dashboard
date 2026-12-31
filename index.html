@@ -6896,6 +6896,14 @@ html[data-theme="dark"] #pane-iit  .fb-sc-card.negative .v { color: #ff8e8e }
 #pane-it .it-cb .v{text-align:right;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums}
 #pane-it .it-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
 /* the drill-down list: two marks up front, the record on a tap */
+#pane-cont .cs-spare{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;
+  padding:9px 12px;border:1px solid #fcd34d;background:#fffbeb;border-radius:9px;
+  font-size:11.5px;color:#92400e;line-height:1.5}
+#pane-cont .cs-spare .ic{font-size:13px}
+#pane-cont .cs-spare b{font-weight:800}
+#pane-cont .cs-spare button{margin-left:auto;border:1px solid #f59e0b;background:#fff;
+  color:#92400e;border-radius:7px;padding:4px 10px;font:inherit;font-weight:700;cursor:pointer}
+#pane-cont .cs-spare button:hover{background:#fef3c7}
 .cs-people th em{font-style:normal;font-weight:600;opacity:.6;font-size:10px}
 .cs-why{font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:0 14px 9px;margin-top:-6px}
 .cs-why.c{color:#166534}
@@ -53283,9 +53291,18 @@ var CS_TITLES={ms:1,mr:1,mrs:1,miss:1,smt:1,sri:1,dr:1,md:1,sir:1,madam:1,mam:1}
 var CS_COMMON={reddy:1,kumar:1,rao:1,devi:1,lakshmi:1,laxmi:1,sri:1,naidu:1,bai:1,begum:1,
                khan:1,singh:1,sharma:1,priya:1,krishna:1,raju:1,babu:1,prasad:1,kumari:1,
                gari:1,bee:1};
+/* programme and role words typed into the name field - "Mr. Vijay IIT",
+   "K. Sridhar Babu VP" - which belong to the job, not the person */
+var CS_ROLE={iit:1,neet:1,jee:1,foundation:1,vp:1,hm:1,hod:1,prt:1,tgt:1,pgt:1,
+             pet:1,nttt:1,incharge:1,coordinator:1,coord:1,trainer:1,
+             counsellor:1,counselor:1,librarian:1,warden:1};
+
 function csToks(n){
-  return String(n==null?'':n).toLowerCase().replace(/[^a-z]+/g,' ').split(' ')
+  var raw=String(n==null?'':n).toLowerCase().replace(/[^a-z]+/g,' ').split(' ')
     .filter(function(t){ return t && !CS_TITLES[t]; });
+  var cut=raw.filter(function(t){ return !CS_ROLE[t]; });
+  /* never let the role list eat the whole name */
+  return cut.length ? cut : raw;
 }
 function csStrong(t){ return t.filter(function(x){ return x.length>2; }); }
 function csShared(a,b){
@@ -53313,50 +53330,284 @@ function csJoinedSame(a,b){
   if (ja.length<8 || jb.length<8) return false;
   return jb.indexOf(ja)>=0 || ja.indexOf(jb)>=0;
 }
-function csBest(name, branch, cands, cross){
-  var a=csStrong(csToks(name)), aall=csToks(name);
-  if (!a.length) return null;
-  var lb=String(branch==null?'':branch).trim().toLowerCase();
-  var pool=cands.filter(function(c){ return c.branch===lb; }), scope='branch';
-  if (!pool.length){ pool=cands; scope='any branch'; }
-  var strict=(scope!=='branch');
-  var bb=null, bs=0, bi=0;
-  pool.forEach(function(c){
-    if (!c.tok.length) return;
-    var inter=csShared(a,c.tok);
-    if (csJoinedSame(a,c.tok)) inter=Math.max(inter, Math.min(a.length,c.tok.length));
-    if (!inter) return;
-    var mn=Math.min(a.length,c.tok.length), s=inter/Math.max(1,mn);
-    var sh=a.filter(function(x){ return c.tok.some(function(y){ return csSame(x,y); }); });
-    var extra=aall.filter(function(x){ return c.all.indexOf(x)>=0 && sh.indexOf(x)<0; });
-    if (!extra.length){
-      var inits=aall.filter(function(x){ return x.length===1; });
-      var rest=c.all.filter(function(y){ return !a.some(function(x){ return csSame(y,x); }); });
-      if (inits.some(function(i2){ return rest.some(function(y){ return y.charAt(0)===i2; }); }))
-        extra=['initial'];
+/* --- initials -------------------------------------------------------
+   One sheet abbreviates the part the other spells out, and it sits at
+   either end: "Divya M" is Divya Mukund Reddy Gari, "S.SAILAJA" is
+   Srinivasula Sailaja, "Kiranmai J" is Kiranmai Jagarlamudi. An initial
+   is a name part in its own right, so it counts both towards what
+   agrees and towards what there was to agree on - otherwise a name met
+   initial-and-all scores no better than one where only the given name
+   lines up, and "Y.Shireesha" would pass for "Katta Shireesha".        */
+function csClone(o){ var r={}, k; for (k in (o||{})) r[k]=o[k]; return r; }
+function csPairs(a, b){
+  var usedB = {}, usedA = {}, hit = 0;
+  a.forEach(function (x, i){
+    for (var j = 0; j < b.length; j++){
+      if (usedB[j]) continue;
+      if (csSame(x, b[j])){ usedB[j] = 1; usedA[i] = 1; hit++; return; }
     }
-    if (inter===1 && mn>1 && !extra.length)
-      s *= (sh.length && sh.every(function(x){ return CS_COMMON[x]; })) ? 0.2 : 0.45;
-    if (mn===1 && inter===1 && !extra.length){
-      var tok=null;
-      a.forEach(function(x){ if(!tok) c.tok.forEach(function(y){ if(!tok && csSame(x,y)) tok=x; }); });
-      var ok = !!tok && tok.length>=5 && !CS_COMMON[tok];
-      if (ok) ok = pool.filter(function(z){ return z.tok.some(function(y){ return csSame(tok,y); }); }).length<=3;
-      if (!ok) s *= 0.35;
-    }
-    if (extra.length) s += 0.05;
-    if (strict){
-      var distinct=sh.filter(function(x){ return x.length>=5 && !CS_COMMON[x]; });
-      if (inter<2 || !distinct.length) return;
-    }
-    if (s>bs){ bs=s; bb=c; bi=inter; }
   });
-  if (bs<0.6 && cross!==false && scope==='branch'){
-    var r2=csBest(name,'\u0000none',cands,false);
-    if (r2 && r2.score>=0.9 && r2.inter>=2)
-      return { cand:r2.cand, score:r2.score, scope:'another branch', inter:r2.inter };
+  return { hit: hit, usedA: usedA, usedB: usedB };
+}
+/* "Ch. Bharathi" and "K.R.vilasitha" abbreviate with two letters as often
+   as one, and a two-letter part is never a name on its own here. */
+function csInits(all){ return all.filter(function (x){ return x.length <= 2; }); }
+function csInitHit(aAll, cAll, aStrong, cStrong, usedA, usedB){
+  var hit = 0;
+  /* "RK" stands for Ravi Kulkarni and "SN" for S N, so a run of letters
+     is tried whole, as the start of one surname, and letter by letter. */
+  function spread(ini){
+    var out = [];
+    ini.forEach(function (x){
+      out.push(x);
+      if (x.length === 2){ out.push(x.charAt(0)); out.push(x.charAt(1)); }
+    });
+    return out;
   }
-  return bs>=0.6 ? { cand:bb, score:bs, scope:scope, inter:bi } : { cand:null, score:bs, scope:scope, inter:bi };
+  function pass(ini, words, used){
+    ini.forEach(function (raw){
+      /* the run whole first - "Ch" is one Cholleti, not a C and an H -
+         and only if that finds nothing, letter by letter */
+      var tries = [[raw]];
+      if (raw.length === 2) tries.push([raw.charAt(0), raw.charAt(1)]);
+      for (var t = 0; t < tries.length; t++){
+        var set = tries[t], mark = [], ok = 0;
+        set.forEach(function (i2){
+          for (var k = 0; k < words.length; k++){
+            if (used[k] || mark.indexOf(k) >= 0) continue;
+            if (words[k].indexOf(i2) === 0){ mark.push(k); ok++; return; }
+          }
+        });
+        if (ok === set.length){ mark.forEach(function (k){ used[k] = 1; }); hit += ok; return; }
+      }
+    });
+  }
+  /* only against parts no spelled-out match has already claimed */
+  pass(csInits(aAll), cStrong, csClone(usedB));
+  pass(csInits(cAll), aStrong, csClone(usedA));
+  /* both sheets abbreviate the same part: "S N Kathyayani" and
+     "SN KATHYAYANI" agree on the S and the N as well as on the name */
+  var ci = spread(csInits(cAll)), seen = {};
+  spread(csInits(aAll)).forEach(function (x){
+    for (var k = 0; k < ci.length; k++){
+      if (seen[k]) continue;
+      if (ci[k] === x){ seen[k] = 1; hit++; return; }
+    }
+  });
+  return hit;
+}
+
+/* --- subject agreement ----------------------------------------------
+   The continuation form carries a department and designation; the
+   observation and R&R sheets carry the subject of each lesson seen.
+   When the names alone leave two people in the running, the subject
+   decides - and when it disagrees outright, it holds a weak name
+   match back.                                                          */
+function csSubjSet(parts){
+  var out={}, any=false;
+  (parts||[]).forEach(function(p){
+    var lab=csSubject(p);
+    if (lab && lab!=='Not recorded' && lab!=='Other' && lab!=='Multiple subjects'){
+      out[lab]=1; any=true;
+    }
+  });
+  return any?out:null;
+}
+function csSubjAgree(hint, cand){
+  if (!hint || !cand) return 0;
+  var h=csSubjSet([hint]);
+  if (!h) return 0;
+  var c=cand._subj;
+  if (c===undefined){
+    c=cand._subj=csSubjSet((cand.rows||[]).map(function(r){
+      return r.subject!==undefined ? r.subject : (r.Subject||'');
+    }));
+  }
+  if (!c) return 0;
+  for (var k in h) if (c[k]) return 1;
+  return -1;                      /* both known and nothing in common */
+}
+
+/* --- the same name, written either way round ------------------------
+   "Pravallika Meenuga" and "Meenuga Pravallika" are one person, and so
+   are "Akshata R T" and "Ms. Akshata R T". When every part of the
+   shorter name is accounted for in the longer one, that is not a guess
+   and nothing else in the branch can outrank it.                       */
+function csCover(a, b){
+  var used = {}, hit = 0;
+  a.forEach(function (x) {
+    for (var j = 0; j < b.length; j++){
+      if (used[j]) continue;
+      if (csSame(x, b[j])){ used[j] = 1; hit++; return; }
+    }
+  });
+  return hit;
+}
+
+/* two rows of the same sheet naming one person */
+function csAlike(x, y){
+  if (!x.tok.length || !y.tok.length) return false;
+  var n = Math.min(x.tok.length, y.tok.length);
+  if (csPairs(x.tok, y.tok).hit < n) return false;
+  var xi = csInits(x.all).join(''), yi = csInits(y.all).join('');
+  return !xi || !yi || xi === yi;
+}
+
+function csBest(name, branch, cands, cross, hint){
+  var aall = csToks(name), a = csStrong(aall);
+  if (!a.length) return null;
+  var lb = String(branch == null ? '' : branch).trim().toLowerCase();
+  var pool = cands.filter(function (c){ return c.branch === lb; }), scope = 'branch';
+  if (!pool.length){ pool = cands; scope = 'any branch'; }
+  var strict = (scope !== 'branch');
+
+  /* how many people in this branch answer to each token, so a match on a
+     name six teachers share counts for less than a rare one */
+  var freq = pool._freq;
+  if (!freq){
+    freq = pool._freq = {};
+    pool.forEach(function (c){ c.tok.forEach(function (t){
+      var k = csFold(t); freq[k] = (freq[k] || 0) + 1; }); });
+  }
+
+  var scored = [];
+  pool.forEach(function (c){
+    if (!c.tok.length) return;
+    var pr = csPairs(a, c.tok);
+    /* csShared also counts one name part sitting inside another, which
+       catches "Nagajyothi" against "Naga Jyothi" but would also read
+       "Mr. Vijay" as Vijayashanti. Keep both counts and lean on the
+       stricter one. */
+    /* the whole name, just spaced differently: "Nagajyothi" / "Naga Jyothi" */
+    var joined = csJoinedSame(a, c.tok) ? Math.min(a.length, c.tok.length) : 0;
+    var firm = Math.max(pr.hit, joined);
+    var m = Math.max(firm, csShared(a, c.tok));
+    var ini = csInitHit(aall, c.all, a, c.tok, pr.usedA, pr.usedB);
+    /* An initial only ever corroborates a name; it never carries a match
+       on its own. Two initials agreeing on a first letter would otherwise
+       make "Poonam N" into "P R Sirisha Naidu". */
+    if (!m) return;
+
+    /* every part of a name counts, an initial included */
+    var ap = a.length + csInits(aall).length;
+    var cp = c.tok.length + csInits(c.all).length;
+    var mn = Math.min(ap, cp);
+    var mx = Math.max(ap, cp);
+    var sh = a.filter(function (x){ return c.tok.some(function (y){ return csSame(x, y); }); });
+    var rare = sh.filter(function (x){
+      return x.length >= 5 && !CS_COMMON[x] && (freq[csFold(x)] || 1) <= 2; });
+    var exact = sh.filter(function (x){ return c.tok.indexOf(x) >= 0; }).length;
+    var sub = csSubjAgree(hint, c);
+
+    /* tier 3 one shared name part, 2 several, 1 the whole name both ways.
+       "The whole name" has to include the initials: "Divya M" is not the
+       same as a bare "Divya", because the M is left unexplained and the
+       sheet holds a Divya Mukund the M does explain. */
+    var tier = 3;
+    var full = (ap === cp) && (Math.min(firm + ini, mn) === ap);
+    if (full) tier = 1;
+    else if (m + ini >= 2 || (m >= 1 && m + ini >= mn)) tier = 2;
+
+    /* How much of the shorter name is accounted for, and how many parts
+       agree outright. Both matter: one name part matching one name part
+       is a far weaker claim than two matching two, even though each is
+       "all of the shorter name".  */
+    var got = Math.min(m + ini, mn);
+    var s = 0.65 * (got / Math.max(1, mn)) + 0.35 * (Math.min(got, 3) / 3);
+    if (tier === 1) s = 1 + 0.001 * mn + (sub > 0 ? 0.01 : 0);   /* longer agreement wins ties */
+    else {
+      if (sub > 0) s += 0.12;
+      /* a name part few others in the branch carry is worth more than a
+         Reddy or a Kumar */
+      if (rare.length) s += 0.06 * Math.min(rare.length, 2);
+      /* spelled identically, not merely close */
+      if (exact) s += 0.03 * Math.min(exact, 2);
+      if (tier === 3){
+        if (!sh.length) s *= 0.25;
+        else if (rare.length) s *= (mn === 1 ? 0.95 : 0.70);
+        else if (sh.every(function (x){ return CS_COMMON[x]; })) s *= 0.18;
+        else s *= 0.42;
+        if (sub < 0) s *= 0.5;
+      } else if (sub < 0 && !rare.length) s *= 0.8;
+    /* One name part, spelled differently on each sheet, and nothing else
+       to go on: Kavya is not Kavitha however close the letters run. */
+    /* a distinctive name part, or the whole name agreeing letter for
+       letter across a different spacing, is evidence enough on its own */
+    var solid = !!joined || sh.some(function (x){ return x.length >= 7 && !CS_COMMON[x]; });
+    if (tier === 2 && m === 1 && !exact && !ini && !solid) s *= 0.6;
+    /* nothing matched as a name part, only as letters inside a longer one */
+    if (!firm) s *= 0.4;
+    /* a single short name part is thin evidence on its own: plenty of
+       people answer to Sam or Uma */
+    if (got <= 1 && !ini && !joined && sh.length){
+      var one = sh[0];
+      if (one.length < 5) s *= (one.length < 4 ? 0.35 : 0.7);
+    }
+    /* Both sheets abbreviate a part and the letters disagree: "D SAILAJA"
+       and "S.SAILAJA" are two Sailajas, not one. Where two spelled-out
+       parts already agree the doubt is much smaller - the odd one out is
+       as likely a class or section marker, as in "Sujatha Reddy PP2". */
+    if (tier > 1 && ini === 0 && csInits(aall).length && csInits(c.all).length)
+      s *= (firm >= 2 ? 0.85 : 0.55);
+      /* a long name met by a short one leaves parts unexplained */
+      if (tier === 2 && mx - mn >= 2 && !rare.length) s *= 0.9;
+    }
+    if (strict && m < 2 && !rare.length) return;
+    scored.push({ c: c, s: s, m: m + ini, rare: rare.length, sub: sub,
+                  tier: tier, exact: exact, ini: ini, firm: firm });
+  });
+
+  if (!scored.length) return { cand: null, score: 0, scope: scope, inter: 0 };
+  scored.sort(function (x, y){
+    return x.tier - y.tier || y.s - x.s || y.exact - x.exact || y.rare - x.rare; });
+  var top = scored[0];
+  var second = null;
+  for (var i = 1; i < scored.length; i++){
+    if (scored[i].tier === top.tier){ second = scored[i]; break; }
+  }
+
+  /* The same teacher typed in twice - "Kapila" and "Ms Kapila" - is one
+     person with her lessons split over two rows, not two candidates to
+     choose between. Put the lessons back together. */
+  var alike = scored.filter(function (x){
+    return x !== top && Math.abs(x.s - top.s) < 0.12 && csAlike(x.c, top.c); });
+  if (alike.length){
+    var rows = top.c.rows.slice();
+    alike.forEach(function (x){ rows = rows.concat(x.c.rows); });
+    top = { c: { branch: top.c.branch, raw: top.c.raw, tok: top.c.tok, all: top.c.all, rows: rows },
+            s: top.s, m: top.m, rare: top.rare, sub: top.sub, tier: top.tier,
+            exact: top.exact, ini: top.ini, firm: top.firm };
+    if (second && csAlike(second.c, top.c)) second = null;
+  }
+
+  /* Two people in the branch fit the name about equally well: say nothing
+     rather than credit one teacher's lessons to the other. The subject can
+     break such a tie; a bare name cannot. */
+  var certain = (top.tier === 1 && !top.ini);
+  if (!certain && second && top.s - second.s < 0.10){
+    if (!(top.sub > 0 && second.sub <= 0) && !(top.exact > second.exact))
+      return { cand: null, score: top.s, scope: scope, inter: top.m, tie: 1 };
+  }
+
+  /* "Divya M" where the branch holds a Divya Manasa and a Divya Mukund:
+     the same spelled-out part, and the initial fits either surname. */
+  if (top.ini && top.firm){
+    var rival = scored.filter(function (x){
+      return x !== top && x.ini && x.firm === top.firm && x.s >= top.s - 0.22 &&
+             !csAlike(x.c, top.c) && !(top.sub > 0 && x.sub <= 0); });
+    if (rival.length) return { cand: null, score: top.s, scope: scope, inter: top.m, tie: 1 };
+  }
+  if (top.s >= 0.55) return { cand: top.c, score: top.s, scope: scope, inter: top.m };
+
+  /* Nobody in the teacher's own branch fits. Staff do move between
+     campuses and the sheets are not always updated together, so look
+     across the group - but only accept a name that agrees in full. */
+  if (cross !== false && scope === 'branch'){
+    var r2 = csBest(name, '\u0000none', cands, false, hint);
+    if (r2 && r2.cand && r2.score >= 0.9 && r2.inter >= 2)
+      return { cand: r2.cand, score: r2.score, scope: 'another branch', inter: r2.inter };
+  }
+  return { cand: null, score: top.s, scope: scope, inter: top.m };
 }
 
 /* ---- subject names: 800-odd spellings into a dozen subjects ------------- */
@@ -53417,16 +53668,20 @@ function csJoinAll(T, A){
   var cands=csIndex();
   var all=[]; cands.forEach(function(c){ c.rows.forEach(function(r){ all.push(r.score); }); });
   var res={ leave:[], discuss:[], stay:[], school:csAvg(all), cands:cands.length,
-            admin:{matched:0, total:(A||[]).length} };
+            admin:{matched:0, total:(A||[]).length}, took:{}, spare:[] };
   CS_BY={};
   function attach(r, isAdmin){
-    var m=csBest(r.name, r.branch, cands, true);
+    /* the department and designation on the form, so the subject each
+       person teaches can settle the names it cannot */
+    var hint = [r.designation, r.department].filter(Boolean).join(' ');
+    var m=csBest(r.name, r.branch, cands, true, hint);
     var cand=m&&m.cand ? m.cand : null;
     /* An admin name is only matched when the role actually teaches, or when
        two parts of the name agree — otherwise one shared first name turns a
        floor in-charge into a teacher. */
     if (cand && isAdmin && !csIsAcademic(r.designation) && m.inter < 2) cand=null;
     var rows = cand ? cand.rows : [];
+    if (cand) res.took[cand.branch + '|' + cand.raw.toLowerCase()] = 1;
     var rec = { row:r, name:r.name, branch:r.branch,
                 role:r.designation||r.department||'', rows:rows,
                 matched:cand?cand.raw:null, scope:m?m.scope:null,
@@ -53440,7 +53695,24 @@ function csJoinAll(T, A){
     var rec=attach(r,false); if (res[a]) res[a].push(rec); });
   (A||[]).forEach(function(r){ var a=String(r.answer||'').toLowerCase();
     var rec=attach(r,true); if (res[a]) res[a].push(rec); });
+  res.spare = csSpare(cands, res.took, function (x){ return x.score; });
   return res;
+}
+/* Lessons whose teacher name reached nobody on the continuation form -
+   usually a spelling the two sheets do not share, sometimes somebody who
+   has already left. Worth showing: correcting the name in the source sheet
+   is what brings the marks in for good. */
+function csSpare(cands, took, val){
+  var out = [];
+  cands.forEach(function (c){
+    if (took[c.branch + '|' + c.raw.toLowerCase()]) return;
+    if (!c.rows.length) return;
+    var sc = c.rows.map(val).filter(isFinite);
+    out.push({ branch: c.rows[0].branch || c.branch, name: c.raw, n: c.rows.length,
+               avg: sc.length ? csAvg(sc) : null });
+  });
+  out.sort(function (a, b){ return b.n - a.n; });
+  return out;
 }
 function csStats(list){
   var withObs=list.filter(function(t){ return t.rows.length; });
@@ -53654,6 +53926,40 @@ window.csObsPick=function(k){ CS_OPICK=k; CS_OMORE=false; csPaintObs(); };
 window.csObsBranch=function(b){ CS_OBR=b; CS_OMORE=false; csPaintObs(); };
 window.csObsMore=function(){ CS_OMORE=!CS_OMORE; csPaintObs(); };
 
+/* --- names that did not line up -------------------------------------
+   Marks whose teacher name reached nobody on the continuation form. The
+   count is worth surfacing because the cure is in the source sheet: fix
+   the spelling there and the marks join for good. */
+function csSpareLine(spare, what, fn){
+  if (!spare || !spare.length) return '';
+  var n = 0; spare.forEach(function (x){ n += x.n; });
+  return '<div class="cs-spare"><span class="ic">\u26A0</span>' +
+    '<b>' + n.toLocaleString() + '</b> ' + what + ' sit under <b>' + spare.length +
+    '</b> name' + (spare.length === 1 ? '' : 's') +
+    ' that did not line up with the continuation form' +
+    '<button onclick="window.' + fn + '()">View the names</button></div>';
+}
+function csSpareOpen(spare, title, unit){
+  var rows = (spare || []).map(function (x){
+    var o = { 'Branch': x.branch, 'Name in the marks sheet': x.name };
+    o[unit] = x.n;
+    o['Average'] = x.avg == null ? '' : Math.round(x.avg * 100) / 100;
+    return o;
+  });
+  openModal(title, rows.length + ' name' + (rows.length === 1 ? '' : 's') +
+    ' in the marks sheet that no name on the continuation form matched \u2014 ' +
+    'correct the spelling in either sheet and these join by themselves',
+    rows, [{ key: 'Branch', label: 'Branch' },
+           { key: 'Name in the marks sheet', label: 'Name in the marks sheet' },
+           { key: unit, label: unit },
+           { key: 'Average', label: 'Average' }]);
+}
+window.csObsSpare = function (){
+  csSpareOpen(CS_OBS && CS_OBS.spare, 'Observation names that did not line up', 'Lessons');
+};
+window.csRnSpare = function (){
+  csSpareOpen(CS_RN && CS_RN.spare, 'R&R names that did not line up', 'Observations');
+};
 function csObsCard(){
   return '<div class="cs-card"><div class="cs-hd obs"><span class="ic">\uD83D\uDC41</span>' +
     '<h4>Lesson observation marks of the people behind each answer</h4><span class="bar"></span>' +
@@ -53711,7 +54017,8 @@ function csPaintObs(){
   if (!S.withObs.length)
     return void (host.innerHTML = sw + cmp +
       '<div class="cs-none">Nobody in this group has a record in the observation tracker' +
-      (CS_OBR ? ' at ' + csEsc(CS_OBR) : '') + '.</div>');
+      (CS_OBR ? ' at ' + csEsc(CS_OBR) : '') + '.</div>' +
+      csSpareLine(CS_OBS.spare, 'lesson observations', 'csObsSpare'));
 
   var band = function (v) { return v >= 4 ? 'g' : v >= 3.25 ? 'a' : 'r'; };
   var list = CS_OMORE ? S.per : S.per.slice(0, 12);
@@ -53767,7 +54074,8 @@ function csPaintObs(){
     (CS_OBS.admin && CS_OBS.admin.total ? ' Admin staff are included where the role teaches \u2014 ' +
       CS_OBS.admin.matched + ' of ' + CS_OBS.admin.total + ' are observed.' : '') + '</div>';
 
-  host.innerHTML = sw + cmp + who + foot;
+  host.innerHTML = sw + cmp + who + foot +
+    csSpareLine(CS_OBS.spare, 'lesson observations', 'csObsSpare');
 }
 
 
@@ -53810,13 +54118,18 @@ function csRnIndex(){
 function csRnJoin(T, A){
   var cands = csRnIndex();
   var all = []; cands.forEach(function (c) { c.rows.forEach(function (r) { all.push(parseFloat(r.Total)); }); });
-  var res = { leave: [], discuss: [], stay: [], school: csAvg(all), cands: cands.length, lessons: all.length };
+  var res = { leave: [], discuss: [], stay: [], school: csAvg(all), cands: cands.length,
+              lessons: all.length, took: {}, spare: [] };
   CS_RNBY = {};
   function attach(r, isAdmin){
-    var m = csBest(r.name, r.branch, cands, true);
+    /* the department and designation on the form, so the subject each
+       person teaches can settle the names it cannot */
+    var hint = [r.designation, r.department].filter(Boolean).join(' ');
+    var m = csBest(r.name, r.branch, cands, true, hint);
     var cand = m && m.cand ? m.cand : null;
     if (cand && isAdmin && !csIsAcademic(r.designation) && m.inter < 2) cand = null;
     var rows = cand ? cand.rows : [];
+    if (cand) res.took[cand.branch + '|' + cand.raw.toLowerCase()] = 1;
     var sc = rows.map(function (x) { return parseFloat(x.Total); }).filter(isFinite);
     var rec = { row: r, name: r.name, branch: r.branch,
                 role: r.designation || r.department || '', rows: rows,
@@ -53829,6 +54142,7 @@ function csRnJoin(T, A){
     var rec = attach(r, false); if (res[a]) res[a].push(rec); });
   (A || []).forEach(function (r) { var a = String(r.answer || '').toLowerCase();
     var rec = attach(r, true); if (res[a]) res[a].push(rec); });
+  res.spare = csSpare(cands, res.took, function (x){ return parseFloat(x.Total); });
   return res;
 }
 function csRnStats(list){
@@ -53931,7 +54245,8 @@ function csRnPaint(){
   if (!S.withObs.length)
     return void (host.innerHTML = sw + cmp +
       '<div class="cs-none">Nobody in this group has a mark in the R&amp;R observation tab' +
-      (CS_RBR ? ' at ' + csEsc(CS_RBR) : '') + '.</div>');
+      (CS_RBR ? ' at ' + csEsc(CS_RBR) : '') + '.</div>' +
+      csSpareLine(CS_RN.spare, 'R&amp;R observations', 'csRnSpare'));
 
   /* the eight headings, weakest first, each one clickable */
   var ch = CS_RNCOMP.map(function (c) { return { k: c[0], lab: c[1], max: c[2], o: S.comp[c[0]] }; })
@@ -53996,7 +54311,8 @@ function csRnPaint(){
     'These marks are out of 100 and are kept apart from the lesson observation marks out of 5 \u2014 ' +
     'the two are never averaged together.</div>';
 
-  host.innerHTML = sw + cmp + heads + who + foot;
+  host.innerHTML = sw + cmp + heads + who + foot +
+    csSpareLine(CS_RN.spare, 'R&amp;R observations', 'csRnSpare');
 }
 /* the R&R record of one person, appended to their card in the drill-down */
 function csRnBlock(r){
