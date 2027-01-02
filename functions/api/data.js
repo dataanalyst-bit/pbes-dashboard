@@ -1,6 +1,6 @@
 // functions/api/data.js
 // v8 — ?section=diag → the System Health monitor. Three things make it unlike
-//      every other section: it is NEVER served from the edge cache and never 
+//      every other section: it is NEVER served from the edge cache and never
 //      put into it (a stale health report is worse than none); it is refused
 //      to branch-scoped accounts, because it reports script properties by
 //      name, trigger names and source workbook ids, which is operator
@@ -73,15 +73,10 @@ const ALLOWED_SECTIONS = {
   // 16 Dec — the teacher and admin continuation consent responses. Refused to
   // branch-scoped accounts in step 1c, so there is no table filter for it.
   cont: 1,
-  // 17 Dec — teachers workload, AY 2026-27. The payload is WL_RAW.rows, which
-  // is not a {hdr,rows} table, so the generic branch filter below does not
-  // reach it; the tab scopes a branch account to its own campus client-side.
-  wl: 1,
-  // 22 Dec — External Collaborations Feedback. ECF_RAW.fb is a {hdr,rows}
-  // table carrying a Branch column, so the generic filter below scopes a
-  // principal to their own campus. The cross-branch comparison is the point of
-  // the tab, so only group-wide roles see all five.
-  ecf: 1
+  // 2 Jan — IT Inspection & Assets. Its tabs key the campus as Branch_ID
+  // holding a code (BR-PCH), not a branch name, so the generic table filter
+  // cannot scope it; filterItByBranch below resolves the code first.
+  it: 1
 };
 
 // Heavier than the main payload and most sections change only when marks are
@@ -101,7 +96,7 @@ const SECTION_TTL_SECONDS = 1800;
 /* pt1 joined on 14 December 2026. It was on the 1800s default, so the
    Examination Result tab could show a copy half an hour old — the
    "updated 17:21" people were seeing at 17:55. Two minutes, like adm27. */
-const SECTION_TTL_OVERRIDE = { syl: 120, sylc: 120, meet: 30, dm: 900, naa: 300, bio: 300, adm27: 120, auravya: 300, pt1: 120, cont: 300, wl: 900, ecf: 300 };
+const SECTION_TTL_OVERRIDE = { syl: 120, sylc: 120, meet: 30, dm: 900, naa: 300, bio: 300, adm27: 120, auravya: 300, pt1: 120, cont: 300 };
 
 // Column headers that carry the campus name, in the order they are looked for.
 // The three PT-1 tabs all use "Branch", but this keeps a rename from silently
@@ -442,38 +437,25 @@ export async function onRequestGet({ request, env }) {
     return withCookie(json(filterBioByBranch(bioData, userBranch)));
   }
 
-  // Annual Day feedback belongs to the branch that held the event. This used
-  // to be Bachupally alone; since 19 December 2026 the same section carries
-  // Keesara and Gowdavalli too, so the rule is applied PER EVENT rather than
-  // to the whole feed. A branch-scoped user keeps their own branch's event
-  // and gets the others emptied, instead of being handed nothing at all.
-  // Group-wide roles are unaffected and still see every event.
+  // Auravya feedback belongs only to Bachupally. Group-wide users retain
+  // access; a branch-scoped user from another campus receives an empty feed.
+  // The Apps Script payload contains anonymised rows and no parent identifiers.
   const AURAVYA_ALL_BRANCH = { management: 1, admin_manager: 1, hr: 1 };
-  if (section === "auravya" && userBranch && !AURAVYA_ALL_BRANCH[role]) {
+  if (section === "auravya" && userBranch &&
+      !sameBranch(userBranch, "Bachupally") && !AURAVYA_ALL_BRANCH[role]) {
     let auravyaData;
     try {
       auravyaData = await upstream.json();
     } catch (err) {
-      return json({ error: true, message: "Cached Annual Day payload unreadable: " + err.message }, 502);
+      return json({ error: true, message: "Cached Auravya payload unreadable: " + err.message }, 502);
     }
-    const strip = (ev) => {
-      if (!ev) return ev;
-      if (sameBranch(userBranch, ev.branch || "")) return ev;
-      return {
-        ...ev, rows: [], totalRows: 0,
-        accessNote: (ev.branch || "This branch") +
-          " Annual Day feedback is available only to " + (ev.branch || "that branch") + " users."
-      };
-    };
-    if (auravyaData && auravyaData.ANNUAL_ALL && Array.isArray(auravyaData.ANNUAL_ALL.events)) {
-      auravyaData.ANNUAL_ALL = {
-        ...auravyaData.ANNUAL_ALL,
-        events: auravyaData.ANNUAL_ALL.events.map(strip)
-      };
-    }
-    // kept in step for any older client still reading the single-event shape
     if (auravyaData && auravyaData.AURAVYA_RAW) {
-      auravyaData.AURAVYA_RAW = strip(auravyaData.AURAVYA_RAW);
+      auravyaData.AURAVYA_RAW = {
+        ...auravyaData.AURAVYA_RAW,
+        rows: [],
+        totalRows: 0,
+        accessNote: "Auravya feedback is available only to Bachupally branch users."
+      };
     }
     return withCookie(json(auravyaData || { AURAVYA_RAW: { rows: [], totalRows: 0 } }));
   }
@@ -528,6 +510,13 @@ export async function onRequestGet({ request, env }) {
   if (section === "term1") return withCookie(json(filterTablesByBranch(data, userBranch, "TERM1_RAW")));
   if (section === "ptm4")  return withCookie(json(filterTablesByBranch(data, userBranch, "PTM4_RAW")));
   if (section === "iit")   return withCookie(json(filterTablesByBranch(data, userBranch, "IIT_RAW")));
+  /* IT Inspection & Assets. Every data tab keys the campus as Branch_ID — a
+     code, not a name — so this needs its own filter. The Cfg_* tabs are left
+     whole on purpose: Cfg_Branches is the code→name lookup the dashboard
+     renders every row with, and the three of them hold asset types and
+     checklist definitions, no campus data. Ticket_Updates carries no Branch_ID
+     at all and is narrowed to the tickets that survived, so one campus's
+     ticket thread stays its own. */
   if (section === "it")    return withCookie(json(filterItByBranch(data, userBranch)));
   // The meeting transcript is one group-wide document with no branch column;
   // filtering it by branch would blank it for every principal.
@@ -764,6 +753,83 @@ function filterTlogByBranch(data, branch) {
   } };
 }
 
+/* ── IT Inspection & Assets ────────────────────────────────────
+   Shape: { IT_RAW: { generatedAt, source, tabs: { <Tab>: {hdr,rows} } } }.
+
+   Two things stop filterTablesByBranch being reused here. The tables sit one
+   level down under .tabs, and the campus column is Branch_ID carrying a code
+   (BR-PCH) where every other feed carries a name. Handed to the generic filter
+   as it stands it matches no header, passes everything through, and quietly
+   serves a principal all five campuses — which is why this is a filter of its
+   own rather than one more line in the list above. */
+const IT_KEEP_WHOLE = { Cfg_Branches: 1, Cfg_Assets: 1, Cfg_Checklist: 1 };
+
+function filterItByBranch(data, branch) {
+  const src = data && data.IT_RAW;
+  if (!src || !src.tabs) return data;
+  if (!branch) return data;                 // group-wide account: everything
+
+  // Resolve the account's branch NAME to the Branch_ID the rows carry.
+  const cfg = src.tabs.Cfg_Branches;
+  let want = null;
+  if (cfg && Array.isArray(cfg.hdr) && Array.isArray(cfg.rows)) {
+    const idC = cfg.hdr.indexOf("Branch_ID");
+    const nmC = cfg.hdr.indexOf("Branch_Name");
+    if (idC >= 0 && nmC >= 0) {
+      for (const r of cfg.rows) {
+        if (sameBranch(r[nmC], branch) || sameBranch(r[idC], branch)) {
+          want = String(r[idC]).trim();
+          break;
+        }
+      }
+    }
+  }
+  // Cfg_Branches missing, or the account's branch not listed in it: serve no
+  // campus rows rather than every campus's. An empty tab is a visible problem
+  // that names itself below; another campus's asset ledger sitting in a
+  // principal's browser is not.
+
+  const tabs = {};
+  const keptTickets = {};
+  Object.keys(src.tabs).forEach((name) => {
+    const tab = src.tabs[name];
+    if (IT_KEEP_WHOLE[name] || !tab || !Array.isArray(tab.hdr) || !Array.isArray(tab.rows)) {
+      tabs[name] = tab;
+      return;
+    }
+    const col = tab.hdr.indexOf("Branch_ID");
+    if (col < 0) { tabs[name] = tab; return; }   // Ticket_Updates: see below
+    const rows = want ? tab.rows.filter((r) => String(r[col]).trim() === want) : [];
+    tabs[name] = { ...tab, rows };
+    if (name === "Tickets") {
+      const tc = tab.hdr.indexOf("Ticket_ID");
+      if (tc >= 0) rows.forEach((r) => { keptTickets[String(r[tc]).trim()] = 1; });
+    }
+    // Same courtesy the other sections get: when the filter empties a tab, say
+    // why, so it reads as a branch-spelling problem rather than a bare "no rows".
+    if (tab.rows.length && !rows.length) {
+      tabs[name]._branchFilter = {
+        branch, branchId: want, before: tab.rows.length, after: 0,
+        note: want
+          ? "No row in this tab carries Branch_ID " + want + " (your account's campus)."
+          : "Your branch (" + branch + ") is not listed in the Cfg_Branches tab of the IT workbook, so no rows could be matched to it.",
+      };
+    }
+  });
+
+  // Ticket_Updates is keyed by Ticket_ID alone. Left as it arrives it would
+  // carry every campus's ticket comments.
+  const tu = src.tabs.Ticket_Updates;
+  if (tu && Array.isArray(tu.hdr) && Array.isArray(tu.rows)) {
+    const tc = tu.hdr.indexOf("Ticket_ID");
+    tabs.Ticket_Updates = tc < 0
+      ? { ...tu, rows: [] }
+      : { ...tu, rows: tu.rows.filter((r) => keptTickets[String(r[tc]).trim()]) };
+  }
+
+  return { ...data, IT_RAW: { ...src, tabs } };
+}
+
 function filterTablesByBranch(data, branch, wrapper) {
   const src = data && data[wrapper];
   if (!src) return data;
@@ -798,55 +864,6 @@ function filterTablesByBranch(data, branch, wrapper) {
   return { ...data, [wrapper]: out };
 }
 
-/* ── THE IT INSPECTION SYSTEM ── (30 December 2026)
-   IT_RAW nests its tables one level deeper than the other sections, under
-   .tabs, and it keys branches by ID (BR-PCH) rather than by name, so
-   filterTablesByBranch above cannot be pointed at it.
-
-   The checks, issues and tickets name the member of staff who raised them and
-   carry free-text notes about a campus's equipment, so a branch account gets
-   its own rows and no one else's. The Cfg_ tables are configuration — the
-   branch list, the asset catalogue, the checklist — and are the same for
-   everybody, so they pass through whole; without them the report could not
-   turn an ID into a name. */
-function filterItByBranch(data, branch) {
-  const src = data && data.IT_RAW;
-  if (!src || !src.tabs) return data;
-  // branch name on the account → the ID the IT app writes
-  let wantId = null;
-  const cb = src.tabs.Cfg_Branches;
-  if (cb && Array.isArray(cb.hdr) && Array.isArray(cb.rows)) {
-    const iId = cb.hdr.indexOf("Branch_ID"), iNm = cb.hdr.indexOf("Branch_Name");
-    if (iId >= 0 && iNm >= 0) {
-      for (const r of cb.rows) {
-        if (sameBranch(r[iNm], branch)) { wantId = String(r[iId]); break; }
-      }
-    }
-  }
-  const tabs = {};
-  Object.keys(src.tabs).forEach((name) => {
-    const tab = src.tabs[name];
-    if (!tab || !Array.isArray(tab.hdr) || !Array.isArray(tab.rows)) { tabs[name] = tab; return; }
-    if (name.indexOf("Cfg_") === 0) { tabs[name] = tab; return; }
-    const col = tab.hdr.indexOf("Branch_ID");
-    if (col < 0) { tabs[name] = tab; return; }
-    /* No ID for this account's branch means no match is possible. Sending the
-       unfiltered table would hand every campus's records over, so an empty
-       one goes instead and says why. */
-    const rows = wantId === null ? [] : tab.rows.filter((r) => String(r[col]) === wantId);
-    tabs[name] = { ...tab, rows };
-    if (tab.rows.length && !rows.length) {
-      tabs[name]._branchFilter = {
-        branch, before: tab.rows.length, after: 0,
-        note: wantId === null
-          ? "The branch on your account (" + branch + ") is not in the IT system's branch list."
-          : "No row in this tab belongs to " + branch + ".",
-      };
-    }
-  });
-  return { ...data, IT_RAW: { ...src, tabs } };
-}
-
 // ── Filters individual-record datasets down to one branch ──
 // KEEPS full (needed for the all-branch Head-to-Head comparison):
 //   TRACKER (care-call rate), OBS_DATA (observation completion), HR_RECORDS (HR overall),
@@ -865,11 +882,6 @@ function filterByBranch(data, branch) {
     "ADMIN_DATA", "PUR_DATA", "VIG_DATA", "OWNER_STATS",
     "COMBINED_ADM", "ADM1_DATA", "ADM2_DATA", "LEAD_DATES", "AVIS_DATA",
     "ADMP_DATA",
-    // RNR_OBS (29 December 2026) — the R&R observation marks out of 100. It
-    // names individual teachers and carries the observer's remarks, so a
-    // branch account sees only its own campus, unlike OBS_DATA above which is
-    // kept whole for the all-branch Head-to-Head completion figure.
-    "RNR_OBS",
   ];
   /* The observation log: a branch account sees its own branch's entries plus
      anything filed by a group-wide account (which carries no branch), since
