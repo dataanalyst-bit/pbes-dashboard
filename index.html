@@ -25671,11 +25671,52 @@ window.AUDIT = (function () {
     });
     return any ? t : null;
   }
-  /* In the scorecard, CAIE and CBSE variants represent one physical branch.
-     Keep their source names for filtering and audit detail, but aggregate the
-     underlying count tallies before calculating the displayed percentage. */
-  var SCORECARD_GROUPS = {};
-  function scorecardMembers(b) { return SCORECARD_GROUPS[b] || [b]; }
+  /* ── ONE CAMPUS, TWO SOURCE ROWS ── (1 January 2027)
+     A campus running both curricula is two rows in the audit sheet:
+     "Bachupally" (the CBSE stream) and "Bachupally CAIE". Two different
+     questions get asked about it, so there are two tallies and they must
+     never be confused:
+
+       campusMembers(b) / brT / brCatT — every stream of the physical campus,
+         counts pooled before the percentage. This is what the scorecard, the
+         month-on-month lines and the campus picker at the top of the page
+         mean by "Bachupally".
+       srcT / srcCatT — one source row exactly as the sheet records it. This
+         is what the heatmap rail means, because it offers CBSE and CAIE as
+         separate buttons.
+
+     Both used to run through one variable that the scorecard filled in while
+     it drew, so whichever panel rendered last decided what every other panel
+     counted. The rail was putting the pooled figure on its CBSE button —
+     Bachupally 93% where CBSE alone is 92%, Pocharam 86% where CBSE alone is
+     84% — and the heatmap under that button was built from the CAIE rows as
+     well, while the Table view beside it filtered on the exact source name
+     and so showed something else again. These are pure functions of
+     D.branches now, so no panel can change another panel's numbers. */
+  function campusMembers(b) {
+    var out = [b];
+    ['CAIE', 'CBSE'].forEach(function (suffix) {
+      var name = b + ' ' + suffix;
+      if (D.branches.indexOf(name) >= 0 && out.indexOf(name) < 0) out.push(name);
+    });
+    return out;
+  }
+  function scorecardMembers(b) { return campusMembers(b); }
+  /* the five physical campuses, in source order */
+  function campusList() {
+    var seen = {}, out = [];
+    D.branches.forEach(function (b) {
+      var c = b.replace(/\s+(?:CAIE|CBSE)$/i, '').trim();
+      if (!seen[c]) { seen[c] = 1; out.push(c); }
+    });
+    return out;
+  }
+  /* the source rows in view: every stream of the chosen campus, or all */
+  function sourceBranches() {
+    if (!VIEW.branch) return D.branches;
+    return campusMembers(VIEW.branch).filter(function (b) {
+      return D.branches.indexOf(b) >= 0; });
+  }
   function mergeBranchTallies(members, getter) {
     var out = A.blank(), any = false;
     members.forEach(function (b) {
@@ -25706,6 +25747,11 @@ window.AUDIT = (function () {
     return any ? t : null;
   }
   function brT(b) { return combine(function (m) { return scorecardTally(b, m); }); }
+  /* exactly one source row, never its sibling stream */
+  function srcT(b) { return combine(function (m) { return D.byBM[b + '\u241f' + m]; }); }
+  function srcCatT(b, c) {
+    return combine(function (m) { return D.byBMC[b + '\u241f' + m + '\u241f' + c]; });
+  }
   function brCatT(b, c) { return combine(function (m) {
     return mergeBranchTallies(scorecardMembers(b), function (member) {
       return D.byBMC[member + '\u241f' + m + '\u241f' + c];
@@ -25754,8 +25800,11 @@ window.AUDIT = (function () {
       if (cmpFrom) delta = A.score(scopeMonthT(toM)) - A.score(scopeMonthT(cmpFrom));
     }
 
+    /* Count campuses, as the scorecard lists them, not source rows: counting
+       both would have weighed Bachupally and Pocharam twice and, through the
+       pooled tally, have banded the same campus on two different numbers. */
     var bands = { ok: 0, review: 0, critical: 0, none: 0 };
-    D.branches.forEach(function (b) {
+    (VIEW.branch ? [VIEW.branch] : campusList()).forEach(function (b) {
       var x = brT(b);
       bands[A.band(x ? A.score(x) : null)]++;
     });
@@ -25855,17 +25904,8 @@ window.AUDIT = (function () {
 
   /* ══════════════════ 2. BRANCH SCORECARD ══════════════════ */
   function renderScorecard() {
-    SCORECARD_GROUPS = {};
-    var grouped = {};
-    branches().forEach(function (sourceName) {
-      var displayName = VIEW.branch ? sourceName : sourceName.replace(/\s+(?:CAIE|CBSE)$/i, '').trim();
-      if (!grouped[displayName]) grouped[displayName] = [];
-      grouped[displayName].push(sourceName);
-    });
-    Object.keys(grouped).forEach(function (displayName) {
-      SCORECARD_GROUPS[displayName] = grouped[displayName].slice();
-    });
-    var scorecardBranches = Object.keys(grouped);
+    /* one row per campus; brT pools that campus's streams behind it */
+    var scorecardBranches = VIEW.branch ? [VIEW.branch] : campusList();
     var rows = scorecardBranches.map(function (b) {
       var t = brT(b), sc = t ? A.score(t) : null;
       var hist = D.months.map(function (m) {
@@ -26228,7 +26268,7 @@ window.AUDIT = (function () {
       '<button data-b="" class="' + (heatScope() ? '' : 'on') + '">All branches' +
         '<span>' + (all ? Math.round(A.score(all)) + '%' : '\u2014') + '</span></button>' +
       D.branches.map(function (b) {
-        var t = brT(b), v = t ? A.score(t) : null;
+        var t = srcT(b), v = t ? A.score(t) : null;
         return '<button data-b="' + esc(b) + '" class="' + (heatScope() === b ? 'on' : '') + '">' +
           esc(railLabel(b)) + '<span>' + (v === null ? '\u2014' : Math.round(v) + '%') + '</span></button>';
       }).join('') + '</div>';
@@ -26253,7 +26293,7 @@ window.AUDIT = (function () {
   function renderHeatGrades(){
     var G = A.GRADES, scope = heatScope(), ex = SEC_EXP(), R = D.raw, ms = months();
     var ordered = D.cats.map(function (c) {
-      var t = scope ? brCatT(scope, c) : netCatT(c);
+      var t = scope ? srcCatT(scope, c) : netCatT(c);
       return { c: c, v: t ? A.score(t) : null, t: t };
     }).sort(function (a, b) { return (a.v === null ? 999 : a.v) - (b.v === null ? 999 : b.v); });
 
@@ -27165,8 +27205,8 @@ window.AUDIT = (function () {
 
   /* ══════════════════ 8. DATA QUALITY ══════════════════ */
   function renderQuality() {
-    var rows = branches().map(function (b) {
-      var t = brT(b) || A.blank();
+    var rows = sourceBranches().map(function (b) {
+      var t = srcT(b) || A.blank();
       return { b: b, t: t, cov: A.coverage(t) };
     }).sort(function (x, y) { return (x.cov === null ? 999 : x.cov) - (y.cov === null ? 999 : y.cov); });
 
@@ -27414,7 +27454,7 @@ window.AUDIT = (function () {
       };
     }).sort(function (x, z) { return (x.v === null ? 999 : x.v) - (z.v === null ? 999 : z.v); });
 
-    var tt = brCatT(b, c), sc = tt ? A.score(tt) : null;
+    var tt = srcCatT(b, c), sc = tt ? A.score(tt) : null;
     var html = '<table class="au-tbl"><thead><tr><th>Checklist item</th>' +
       (ms.length > 1 ? '<th>Month</th>' : '') +
       A.GRADES.map(function (g) { return '<th class="n">' + esc(g) + '</th>'; }).join('') +
@@ -53811,11 +53851,14 @@ function csKpi(T, A){
 
 function csTable(rows, label, kind){
   /* ══ TWO MORE COLUMNS ══ (31 December 2026)
-     pend — the people HR has still to speak to: they said they would leave or
-       wanted to discuss, and no final decision has been recorded for them yet.
-       They are counted in Leaving or Want to Discuss as well, because until HR
-       settles it that is still where they stand; this column says how much of
-       those two numbers is not yet settled.
+     pend — HR's list for the branch: everyone who answered the form with "No,
+       I am not willing to continue" or "I would like to discuss my
+       continuation with the Management".
+     NOTE pend is counted from the form answer, not the effective one, so it
+       stands still while Leaving and Want to Discuss move with HR's final
+       decision. Somebody HR has already won back is still counted here,
+       because HR did reach them; the column measures the size of the job, not
+       what is left of it.
      d2l — the ones who asked to discuss and, after the discussion, are not
        continuing. They have already left the Want to Discuss column and been
        added to Leaving, so this is the trail of why those two numbers moved. */
@@ -53826,8 +53869,7 @@ function csTable(rows, label, kind){
     o.all.push(r);
     if (o[r.answer]) o[r.answer].push(r);
     var was = String(r.formAnswer !== undefined ? r.formAnswer : r.answer || '').toLowerCase();
-    var fin = String(r.finalAnswer || '').trim();
-    if (!fin && (was === 'leave' || was === 'discuss')) o.pend.push(r);
+    if (was === 'leave' || was === 'discuss') o.pend.push(r);
     if (was === 'discuss' && r.answer === 'leave') o.d2l.push(r);
   });
   var ks = order.filter(function (b) { return by[b]; })
@@ -53855,7 +53897,8 @@ function csTable(rows, label, kind){
       '<td>' + num(o, 'discuss', 'warn', 'want to discuss', 'asked to speak to the Management first') + '</td>' +
       '<td>' + num(o, 'leave', 'bad', 'leaving', 'not willing to continue') + '</td>' +
       '<td>' + num(o, 'pend', 'warn', 'HR discussion pending',
-        'said they would leave or wanted to discuss, and HR has not recorded a final decision yet') + '</td>' +
+        'everyone HR has to reach \u2014 said they would not continue, or asked to discuss with ' +
+        'the Management; counted from the form answer, before any change of mind') + '</td>' +
       '<td>' + num(o, 'd2l', 'bad', 'moved from want to discuss into leaving',
         'asked to discuss, and after the HR discussion the final decision was not to continue') + '</td>' +
       '<td><span class="cs-pw"><span class="cs-pct ' + cls + '">' + (p == null ? '\u2013' : p + '%') +
@@ -53872,8 +53915,9 @@ function csTable(rows, label, kind){
         ' who changed their mind after the discussion.</div>' : '') +
     '<div class="cs-tw"><table class="cs-t"><thead><tr><th>Branch</th><th>Responses</th><th>Staying</th>' +
     '<th>Want to Discuss</th><th>Leaving</th>' +
-    '<th title="Said they would leave or wanted to discuss, and HR has not recorded a final ' +
-      'decision yet. Already counted in the two columns to the left.">HR Discuss Pending</th>' +
+    '<th title="Everyone HR has to reach: said they would not continue, or asked to discuss ' +
+      'with the Management. This is HR\u2019s full list for the branch, counted from the form ' +
+      'answer, so it does not shrink when somebody changes their mind afterwards.">HR Discuss Pending</th>' +
     '<th title="Asked to discuss, and after the HR discussion the final decision was not to ' +
       'continue. Already moved out of Want to Discuss and into Leaving.">Discuss \u2192 Leaving</th>' +
     '<th>Staying %</th></tr></thead><tbody>' +
